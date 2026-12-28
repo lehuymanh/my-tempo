@@ -1,12 +1,5 @@
 /**
- * Phòng thi, chế độ Luyện: vào một màn của phần nghe bằng thao tác tay (Next, Back, bấm số câu, Tiếp tục sau màn đáp án Part)
- * thì băng tới đúng chỗ của màn đó, và băng không kéo con trỏ về màn cũ (TA.exam.screenPlace, navAudio, resume; giao diện
- * js/features/exam.js: withAudio, player.place, ui.hold). Ba kiểu băng: băng theo Part (tapes), tệp theo câu/đoạn (clips), một
- * tệp liền (track); kể cả khi băng đang dừng và khi tải lại trang. Thi thật không có điều hướng tay trong phần nghe: không đổi.
- * Lỗi A (thử đầu cuối trong Chromium): Luyện, băng theo Part, bấm số 6 rồi Next → "Part 1: đáp án" → Tiếp tục: màn Directions
- * Part 2 hiện nhưng băng Part 1 phát tiếp từ 17,59 s, 1,5 s sau con trỏ nhảy về câu 6, hết băng Part 1 mới sang Part 2.
- * Cùng tệp: cụm Dừng / Nghe lại / Lùi 5 giây trên thanh công cụ (375 px: phiếu trả lời đóng vẫn bấm được), Directions của phiếu
- * trả lời có tiếng Việt, nút Ẩn giờ ≥ 24 × 24 px.
+ * Phòng thi Luyện: tua băng theo thao tác tay (tapes, clips, track) không kéo con trỏ ngược lại, cùng cụm nút điều khiển băng.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -11,6 +11,8 @@ API checked against faster-whisper 1.2.1:
 from __future__ import annotations
 
 import contextlib
+import importlib.util
+import logging
 import os
 import threading
 import time
@@ -31,6 +33,19 @@ MODEL_REPOS = {
 
 # Download size of each model, for the "first use" message (MB, measured on Hugging Face).
 MODEL_MB = {"small": 484, "small.en": 484, "base": 145, "base.en": 145}
+log = logging.getLogger(__name__)
+_silero_warned = False
+
+
+def _silero_vad_available() -> bool:
+    """True when faster-whisper's bundled Silero VAD ONNX file is present (stripped in builds)."""
+    try:
+        spec = importlib.util.find_spec("faster_whisper")
+        if spec is None or not spec.origin:
+            return False
+        return any((Path(spec.origin).parent / "assets").glob("silero_vad*.onnx"))
+    except Exception:
+        return False
 
 
 class Cancelled(RuntimeError):
@@ -291,15 +306,23 @@ class AsrEngine:
             allowed = ", ".join(DICTATION_PRESETS)
             raise ValueError(f"Mức chất lượng Whisper không hợp lệ: {quality!r} (chọn {allowed})")
         preset = DICTATION_PRESETS[quality]
+        global _silero_warned
+        use_vad = _silero_vad_available()
         kwargs: dict[str, Any] = {
             **preset,
-            "vad_parameters": dict(preset["vad_parameters"]),
             "language": "en",
             "word_timestamps": True,
-            "vad_filter": True,
+            "vad_filter": use_vad,
             "condition_on_previous_text": True,
             "initial_prompt": initial_prompt or DICTATION_INITIAL_PROMPT,
         }
+        if use_vad:
+            kwargs["vad_parameters"] = dict(preset["vad_parameters"])
+        else:
+            kwargs.pop("vad_parameters", None)
+            if not _silero_warned:
+                log.warning("Silero VAD ONNX missing; falling back to vad_filter=False")
+                _silero_warned = True
         with self._lock:
             if self._model is None:
                 self._model = self._load()

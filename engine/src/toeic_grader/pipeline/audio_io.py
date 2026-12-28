@@ -25,7 +25,7 @@ def load_wav(path: Path) -> np.ndarray:
 
 
 def highpass(x: np.ndarray, cutoff_hz: float, sr: int = SAMPLE_RATE) -> np.ndarray:
-    """Zero-phase 2nd-order Butterworth high-pass (the only filter SPEC §7.1 allows)."""
+    """Zero-phase 2nd-order Butterworth high-pass."""
     if cutoff_hz <= 0 or len(x) < 32:
         return x
     sos = butter(2, cutoff_hz, btype="highpass", fs=sr, output="sos")
@@ -52,7 +52,7 @@ def detect_beep_tail(
     """Seconds of leaked 1 kHz beep at the start of the window (0.0 if none).
 
     The exam beep is a 1 kHz tone; speaker-to-mic latency can leak its last ~0.2-0.35 s into
-    the recording (found in the Phase 1 real-mic acceptance run).
+    the recording.
     """
     frame = int(0.01 * sr)
     limit = min(len(x), int(search_s * sr))

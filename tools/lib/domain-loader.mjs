@@ -1,19 +1,4 @@
-/**
- * Nạp các script cổ điển của ứng dụng (js/core, js/domain: IIFE tự đăng ký vào window.TA) vào một ngữ cảnh `vm` của Node,
- * để công cụ dòng lệnh dùng CHÍNH mã của ứng dụng thay vì chép lại (như loadApp trong tools/test.mjs).
- *
- *   const TA = loadDomain();                               // lõi chép chính tả: TA.dictation
- *   const TA = loadDomain(['js/core/namespace.js', …]);    // tệp khác, theo đúng thứ tự trong index.html
- *
- * Kết quả trả về là đối tượng của ngữ cảnh vm: mảng, đối tượng khác "realm" với Node nên đừng dùng instanceof; khi cần
- * ghi ra tệp thì JSON.parse(JSON.stringify(x)).
- *
- * Bộ đệm theo gốc dự án + danh sách tệp + dấu của từng tệp (mtimeMs và cỡ, một lần fs.statSync mỗi tệp mỗi lần gọi):
- * không tệp nào đổi thì mọi lần gọi trả CÙNG một đối tượng (không nạp lại, không làm chậm test); có tệp js/ được sửa thì
- * lần gọi kế tiếp nạp lại và trả đối tượng mới. Nhờ vậy máy chủ chạy lâu (MCP, Nhip.cmd) thấy mã ứng dụng mới mà không
- * cần khởi động lại; nơi còn giữ đối tượng cũ vẫn dùng mã cũ cho tới lần gọi sau. Hạn chế: hệ tệp có độ chia thời gian
- * thô (FAT: 2 giây) mà tệp được sửa không đổi cỡ trong khoảng đó thì chưa thấy; lúc ấy khởi động lại là đủ.
- */
+/** Nạp script cổ điển js/core, js/domain vào `vm` Node kèm cache theo mtimeMs/cỡ (đối tượng khác realm, đừng dùng instanceof). */
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';

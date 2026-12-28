@@ -1,15 +1,4 @@
-/**
- * Chặng P6.2 + P6.4 bước 1 (docs/luu-tru/ke-hoach-p6-speaking.md):
- *   11. Trang đánh mốc kiểm như bộ máy (exams/timing.py): đoạn đề chồng sang câu trước, đoạn đề chồng
- *       "Trả lời mẫu"/"Giáo viên chữa" của bất kỳ câu nào, mốc Chuẩn bị ngoài đoạn đề cuối, mốc Đọc tài
- *       liệu sai chỗ: đều là lỗi chặn lưu (trước đây trang báo hợp lệ rồi bộ máy trả 422).
- *   12. Luyện lẻ câu 9–10 bằng video: làm lại câu không phải chờ lại 45 giây đọc tài liệu.
- *   13. Khung "Đang chuẩn bị tách đề…" ẩn khi chưa tách (CSS display:flex đè thuộc tính hidden).
- *   14. Danh sách lỗi dài ghi "và N mục khác" thay vì cắt im lặng ở 8 mục.
- *   15. (thấy khi chạy thật) Sau 45 giây đọc tài liệu, video câu 9 phát nhưng nhãn pha vẫn "Đọc tài liệu".
- *   P6.4. Trang xem lại: các dòng độ trôi chảy kèm mức tham chiếu (không phải ngưỡng ETS).
- * Lỗi 9–10 (hàng đợi phân tích, đoạn đuôi cũ) có test pytest trong engine/tests/test_api.py.
- */
+/** Kiểm thử đánh mốc chồng đoạn, luyện lẻ câu 9–10, tóm tắt lỗi dài và dòng độ trôi chảy tham khảo. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

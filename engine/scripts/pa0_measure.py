@@ -1,4 +1,4 @@
-"""Phase 5-PA, step PA0: measure phone models before any of them goes into the app.
+"""Measure phone models before any of them goes into the app.
 
 For each model variant (two wav2vec2 phone models in fp32 and INT8, ZIPA-CR small in fp32 and INT8):
 - speed (real-time factor) and peak RAM, also on a 60 s answer of yours;

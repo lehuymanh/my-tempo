@@ -1,27 +1,5 @@
 /**
- * Lõi chép chính tả: hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
- * Dùng chung cho trang chép (js/features/dictation.js), tab buổi học và CLI (tools/lib/dictation.mjs).
- * Bản ghi bài chép và tiến độ: js/domain/dictations.js (TA.dictations).
- *
- *   normalize(text, { detail })          → ['i', 'am', …]; detail: [{ t, w, n?, alt?, cliticS? }]
- *   words(text)                          → từ hiển thị (giữ dấu câu), cùng chỉ số w với normalize
- *   alignWords(ref, typed)               → [{ op: 'ok' | 'sub' | 'del' | 'ins' | 'typo', ref, typed, i, w, n, tw }]
- *   alignFirstMode(refWords, typed)      → so khớp chế độ chữ cái đầu (hỗ trợ co rút 2 chiều)
- *   score(ops)                           → { total, correct, typo, missing, extra, wrong, wer, ratio }
- *   compare(text, typed, { mode, ratio, seed }) → { ops, score, marks, extras, blanks }  (mode 'full' | 'first' | 'cloze')
- *   splitSentences(text)                 → [{ text, speaker?, flags?, unit }]
- *   segmentsFromTranscript(t, { duration, start, end, pad }) → [{ i, start, end, text, speaker?, confidence }]
- *   softWordLimit(maxWords)              → giới hạn từ mềm khi câu sắp kết thúc
- *   silenceBoundaries(samples, sampleRate, { win, minSilence, threshold }) → [{ start, end, dur, mid }] (+ .threshold dBFS)
- *   fitBoundaries(silences, sentences, duration) → [{ start, end, confidence, flag }]
- *   refineSegments(segments, silences, { duration }) → câu mới (mốc theo khoảng lặng)
- *   hintsFor(segment, level)             → { level, words, mask, slow?, reveal? }
- *   maskForMode(segment, mode, ratio, seed) → { mode, blanks, display, answers }
- *   schedule(queue, idx, ratio, rand)    → { queue, requeued, at }
- *   sourcesFromExercise(ex)              → nguồn tạo bài chép từ bài nghe có âm thanh và lời thoại
- *   progressOf(rec), effective(rec, seg), errorClass(mark, first), signature(audio, texts)
- *
- * Chuẩn hoá theo kiểu Whisper/jiwer: chữ thường, bỏ dấu câu, co rút 2 chiều, số chữ = chữ số, Anh = Mỹ, bỏ từ đệm.
+ * Lõi chép chính tả (hàm thuần, dùng chung trình duyệt & CLI): chuẩn hoá, so khớp, tách câu, khoảng lặng, gợi ý và tiến độ.
  */
 (function (TA) {
   'use strict';
@@ -255,11 +233,12 @@
   const letters = (s) => (String(s).match(/[\p{L}\p{N}]/gu) || []).length;
   const wordCount = (s) => words(s).filter(hasAlnum).length;
 
+  const has = (obj, k) => Object.hasOwn(obj, k);
   const asTok = (x) => (typeof x === 'string' ? { t: x } : { t: x.t, ...(x.alt ? { alt: x.alt.slice() } : {}) });
 
   /** Một mảnh (đã chữ thường, không còn dấu câu hai đầu) → các từ đã mở co rút. */
   function expand(w) {
-    const hit = Object.prototype.hasOwnProperty.call(CONTRACTIONS, w) ? CONTRACTIONS[w] : null;
+    const hit = has(CONTRACTIONS, w) ? CONTRACTIONS[w] : null;
     if (hit) return hit.map(asTok);
     if (!w.includes("'")) return [{ t: w }];
     let m = w.match(/^(.+)n't$/);
@@ -275,7 +254,7 @@
   const numStr = (s) => String(s).replace(/,/g, '');
   const leadingAposOf = (raw) => {
     const k = raw.replace(/'+$/g, '');
-    return Object.prototype.hasOwnProperty.call(LEADING_APOS, k) ? LEADING_APOS[k] : null;
+    return has(LEADING_APOS, k) ? LEADING_APOS[k] : null;
   };
 
   /** Một từ hiển thị → các từ chuẩn hoá (chưa gộp số, chưa đổi Anh → Mỹ). */
@@ -334,9 +313,9 @@
     while (j < toks.length) {
       const w = toks[j].t;
       if (w === 'zero') { if (last || any) break; return { value: 0, ordinal: false, end: j + 1 }; }
-      if (w in UNITS) { if (last === 'unit' || last === 'teen') break; cur += UNITS[w]; last = 'unit'; any = true; j += 1; continue; }
-      if (w in TEENS) { if (last && !['hundred', 'thousand', 'and'].includes(last)) break; cur += TEENS[w]; last = 'teen'; any = true; j += 1; continue; }
-      if (w in TENS) { if (last && !['hundred', 'thousand', 'and'].includes(last)) break; cur += TENS[w]; last = 'tens'; any = true; j += 1; continue; }
+      if (has(UNITS, w)) { if (last === 'unit' || last === 'teen') break; cur += UNITS[w]; last = 'unit'; any = true; j += 1; continue; }
+      if (has(TEENS, w)) { if (last && !['hundred', 'thousand', 'and'].includes(last)) break; cur += TEENS[w]; last = 'teen'; any = true; j += 1; continue; }
+      if (has(TENS, w)) { if (last && !['hundred', 'thousand', 'and'].includes(last)) break; cur += TENS[w]; last = 'tens'; any = true; j += 1; continue; }
       if (w === 'hundred') {
         if (!(cur % 100 >= 1 && cur % 100 <= 19 && cur < 100 && (last === 'unit' || last === 'teen'))) break;
         cur *= 100; last = 'hundred'; any = true; j += 1; continue;
@@ -345,10 +324,10 @@
         if (!(cur >= 1 && cur <= 999) || last === 'thousand') break;
         total += cur * 1000; cur = 0; last = 'thousand'; any = true; j += 1; continue;
       }
-      if (w === 'and' && (last === 'hundred' || last === 'thousand') && toks[j + 1] && (toks[j + 1].t in NUMBER_WORDS || toks[j + 1].t in ORDINALS)) {
+      if (w === 'and' && (last === 'hundred' || last === 'thousand') && toks[j + 1] && (has(NUMBER_WORDS, toks[j + 1].t) || has(ORDINALS, toks[j + 1].t))) {
         last = 'and'; j += 1; continue;
       }
-      if (w in ORDINALS) {
+      if (has(ORDINALS, w)) {
         const o = ORDINALS[w];
         const okAfter = !last || ['hundred', 'thousand', 'and'].includes(last) || (last === 'tens' && o < 10);
         if (!okAfter) break;
@@ -370,14 +349,14 @@
     const joined = [];
     for (let k = 0; k < toks.length; k++) {
       const a = toks[k], b = toks[k + 1];
-      const key = b ? JOIN[`${a.t} ${b.t}`] : null;
+      const key = b && has(JOIN, `${a.t} ${b.t}`) ? JOIN[`${a.t} ${b.t}`] : null;
       if (key) { joined.push({ t: key, w: a.w, n: b.w - a.w + b.n }); k += 1; } else joined.push(a);
     }
     toks = joined;
     // Số viết chữ → chữ số; số thứ tự → 1st, 2nd…
     const out = [];
     for (let k = 0; k < toks.length;) {
-      const num = (toks[k].t in NUMBER_WORDS || toks[k].t in ORDINALS || toks[k].t === 'a') ? parseNumber(toks, k) : null;
+      const num = (has(NUMBER_WORDS, toks[k].t) || has(ORDINALS, toks[k].t) || toks[k].t === 'a') ? parseNumber(toks, k) : null;
       if (num) {
         const last = toks[num.end - 1];
         out.push({ t: num.ordinal ? `${num.value}${ordinalSuffix(num.value)}` : String(num.value), w: toks[k].w, n: last.w - toks[k].w + last.n });
@@ -391,7 +370,7 @@
     const money = [];
     for (let k = 0; k < out.length; k++) {
       const [a, c, d, e, f] = [out[k], out[k + 1], out[k + 2], out[k + 3], out[k + 4]];
-      const cur = c && CENTS[c.t];
+      const cur = c && has(CENTS, c.t) ? CENTS[c.t] : null;
       if (cur && /^\d+$/.test(a.t)) {
         const hasAnd = d && d.t === 'and';
         const num = hasAnd ? e : d, unit = hasAnd ? f : e;
@@ -409,11 +388,11 @@
     out.push(...money);
     const res = [];
     for (const x of out) {
-      const t = (Object.prototype.hasOwnProperty.call(ABBR, x.t) && ABBR[x.t]) || (Object.prototype.hasOwnProperty.call(BRIT_AM, x.t) && BRIT_AM[x.t]) || x.t;
+      const t = (has(ABBR, x.t) && ABBR[x.t]) || (has(BRIT_AM, x.t) && BRIT_AM[x.t]) || x.t;
       if (FILLERS.has(t)) continue;
       const tok = { t, w: x.w };
       if (x.n > 1) tok.n = x.n;
-      if (x.alt) tok.alt = x.alt.map((a) => BRIT_AM[a] || a);
+      if (x.alt) tok.alt = x.alt.map((a) => (has(BRIT_AM, a) ? BRIT_AM[a] : a));
       if (x.cliticS) tok.cliticS = x.cliticS;
       res.push(tok);
     }
@@ -654,7 +633,7 @@
     if (leadingAposOf(raw)) return true;
     const key = raw.replace(/^'+|'+$/g, '');
     if (!key) return false;
-    if (Object.prototype.hasOwnProperty.call(CONTRACTIONS, key)) return true;
+    if (has(CONTRACTIONS, key)) return true;
     return key.includes("'") && /^(.+)(?:n't|'(?:ll|ve|re|m|d|s))$/.test(key);
   }
   /** Các dãy chữ cái đầu mở rộng hợp lệ của một từ co rút (vd. "I'm" → [['i','a']], "John's" → [['j','i'],['j','h']]). */

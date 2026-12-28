@@ -812,7 +812,6 @@ test('Không gọi mạng, không dùng TextDecoder, không ES modules; nạp đ
   const order = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(order.indexOf('js/domain/dictation-engine.js') >= 0 && order.indexOf('js/domain/dictation-engine.js') < order.indexOf('js/domain/subtitles.js'), 'subtitles.js sau dictation-engine.js');
   assert.ok(order.indexOf('js/domain/subtitles.js') < order.indexOf('data/content.js'), 'subtitles.js thuộc tầng domain (trước data/content.js)');
-  assert.deepEqual(Object.keys(plain(S)).sort(), [...Object.keys(plain(S))].sort());
   for (const fn of ['detect', 'decode', 'parse', 'clean', 'toSentences', 'group', 'difficulty', 'fromPaste', 'toVtt', 'load', 'analyze']) assert.equal(typeof S[fn], 'function', fn);
 });
 
@@ -868,4 +867,19 @@ test('refine: dung sai mềm tôn trọng dấu kết câu (20/21, 40 = 18+22) v
   assert.equal(pauseSplit.length, 2);
   assert.equal(pauseSplit[0].text.split(' ').length, 13);
   assert.equal(pauseSplit[1].text.split(' ').length, 13);
+});
+
+test('detect: json3 và whisper lớn hơn 30 KB vẫn nhận diện đúng định dạng, không rơi về text thường', () => {
+  const pad = 'x'.repeat(32000);
+  const j3 = JSON.stringify({ wireMagic: 'pb3', meta: pad, events: [{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: 'Hello world.' }] }] });
+  assert.ok(j3.length > 30000);
+  const d3 = S.detect(enc(j3), 'long.json');
+  assert.equal(d3.format, 'json3');
+  assert.equal(plain(S.parse(d3.text, d3.format))[0].text, 'Hello world.');
+
+  const wh = JSON.stringify({ text: pad, segments: [{ id: 0, start: 0, end: 2.5, text: 'Good morning.' }] });
+  assert.ok(wh.length > 30000);
+  const dw = S.detect(enc(wh), 'long.json');
+  assert.equal(dw.format, 'whisper');
+  assert.equal(plain(S.parse(dw.text, dw.format))[0].text, 'Good morning.');
 });

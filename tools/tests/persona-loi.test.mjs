@@ -1,13 +1,4 @@
-/**
- * Lỗi lõi do kiểm thử khám phá theo vai (persona) tìm ra, 2026-12-10:
- *   W3-V1. /api/tx lỗi (500, 413, mất mạng) → thao tác được giữ, tự gửi lại (lùi dần), cất vào hộp thư đi qua F5.
- *   W3-V2. 401 (mất cookie) → tự xin lại cookie rồi gửi lại; lời báo không nói sai "máy chủ vừa khởi động lại".
- *   W4-V1. Máy chủ chạy nhưng không ghi được (500) → lời báo nêu đúng nguyên nhân, kèm lỗi máy chủ trả về.
- *   W1-B2. Hai tab cùng ghi: tab có thao tác chờ gửi vẫn nạp thay đổi của tab kia sau khi gửi xong.
- *   W3-V8, W3-V9. Back/Forward lúc đang hỏi rời trang: một hộp hỏi, không ghi đè mục lịch sử trước.
- *   W3-V6, W4-V3. Bảng lệnh: Enter khi đang gõ IME không chạy lệnh; chưa nạp dữ liệu thì không mở.
- * Chạy trong vm với DOM, fetch, EventSource giả.
- */
+/** Kiểm thử hồi quy lõi trong vm: gửi lại /api/tx, xin lại cookie 401, đồng bộ 2 tab, Back/Forward và bảng lệnh. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

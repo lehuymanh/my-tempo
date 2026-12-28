@@ -706,7 +706,7 @@ test('router.guard & sw-writing-edit: chặn chuyển trang khi chưa lưu và c
 
 test('swLibrary: xoá nhiều đề giữ đủ nút khôi phục và tách đề cập nhật DOM tại chỗ', async () => {
   const { TA } = loadSwVm({ hasServerMeta: true });
-  // P0-2 (2026-12-20): xoá đề nay hỏi xác nhận trước (TA.ui.confirm) — test stub confirm = đồng ý và đếm số lần hỏi
+  // Xoá đề hỏi xác nhận trước (TA.ui.confirm); test giả lập đồng ý và đếm số lần hỏi
   let deleteConfirms = 0;
   TA.ui = { toast() {}, async confirm() { deleteConfirms += 1; return true; } };
 

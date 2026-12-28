@@ -1,4 +1,4 @@
-"""Stage 0: signal quality (SPEC §7.1) and capture-glitch detection (PLAN_PHASE_2 §13.2)."""
+"""Stage 0: signal quality and capture-glitch detection."""
 
 from __future__ import annotations
 

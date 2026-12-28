@@ -1,9 +1,4 @@
-/**
- * YouTube nhúng cho bài chép chính tả: chỉ chạy khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
- *
- * Dùng <iframe> youtube-nocookie.com điều khiển qua postMessage (không nạp script bên thứ ba), chỉ nhận message
- * đúng origin và source iframe, yêu cầu đồng ý (settings.dictation.youtubeConsent), giữ iframe qua các lần vẽ lại bằng park()/attach().
- */
+/** YouTube nhúng cho bài chép chính tả (chỉ chạy qua Nhip.cmd): iframe youtube-nocookie qua postMessage, giữ bằng park()/attach(). */
 (function (TA) {
   'use strict';
 
@@ -129,11 +124,7 @@
   // ---------- Bộ điều khiển ----------
   let channel = 0;
 
-  /**
-   * Bộ điều khiển một trình phát nhúng cho video `videoId` (null khi mã sai hoặc chưa được phép tạo iframe). opts.onEvent(kind, ctl):
-   * 'ready' | 'play' | 'stop' | 'error' | 'stalled' | 'slow' | 'state' | 'info'; thời gian: media.addEventListener('timeupdate').
-   * Iframe chỉ được tạo ở lần attach(box) đầu tiên.
-   */
+  /** Trình phát YouTube nhúng cho `videoId` (null khi mã sai hoặc chưa đồng ý); tạo iframe ở lần attach(box) đầu tiên. */
   function create(videoId, opts = {}) {
     if (!ID_RE.test(String(videoId || '')) || !canEmbed().ok) return null;
     const win = env.win();
@@ -338,11 +329,7 @@
       return Math.round(t * 1000) / 1000;
     }
 
-    /**
-     * Người học bấm phát ngay trên khung video (không qua nút của Nhịp) lúc đang chép một câu: đang ở giữa câu thì nghe tiếp từ đó,
-     * còn ở cuối câu hoặc ngoài câu thì nghe từ đầu câu. Cách nào cũng tự dừng ở cuối câu, không chạy sang câu sau (lộ câu sau).
-     * Chỉ nhận khi trình phát đã thật sự dừng (rested): tin "đang phát" còn trên đường lúc Nhịp vừa cho dừng thì không tính.
-     */
+    /** Người học tự bấm phát trên khung video lúc chép: tự dừng cuối câu; chỉ nhận khi trình phát đã dừng hẳn (rested). */
     function adopt() {
       const { from, stopAt, rate } = ctl.range;
       if (!shown() || ctl.status !== 'ready') return;

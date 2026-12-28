@@ -1,8 +1,5 @@
-// Cửa sổ báo thức (phần C): giao thức với script WPF, khung hình dựng sẵn, quản lý cửa sổ, vòng reo bằng đồng hồ giả, trình mở --trang.
-// Máy kiểm thử không phải Windows và không có PowerShell: phần Windows kiểm bằng hàm thuần, kiểm tĩnh các script .ps1 (chỉ ASCII,
-// C# 5, XAML đủ thẻ, lệnh và sự kiện khớp hai phía) và bản giả của tiến trình PowerShell. Chạy thật trên Windows: tools/bao-thuc-e2e.mjs.
-// Test không phụ thuộc tools/lib/alarm.mjs (người A) hay alarm-task.mjs (người B): nhận bản giả qua tham số; có tệp thật thì chạy thêm
-// một lượt với tệp thật (cuối tệp này).
+// Cửa sổ báo thức: giao thức WPF, khung hình, vòng reo bằng đồng hồ giả và trình mở --trang.
+// Phần Windows kiểm bằng hàm thuần, kiểm tĩnh script .ps1 và bản giả tiến trình PowerShell.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -620,11 +617,12 @@ test('ringCycle: máy bận (toàn màn hình, khoá) thì chờ 30 giây hỏi 
   assert.equal(win.shows.length, 0);
   // bật "vẫn reo khi toàn màn hình": 2 không chặn, 1 (khoá) vẫn chặn
   clock = fakeClock(); lib = fakeLib(); lib.st.cfg.ringFullscreen = true; win = fakeWin(clock, { states: [2] });
+  const tFs = clock.t;
   clock.after(3_000, () => win.emit({ type: 'nut', nut: 'thoi' }));
   await run(lib, win, clock);
   assert.equal(win.shows.length, 1);
   assert.equal(win.shows[0].v.silent, false);
-  assert.equal(win.shows[0].at, clock.t - (clock.t - win.shows[0].at));
+  assert.ok(win.shows[0].at - tFs < 5_000, 'bật reo khi toàn màn hình: hiện ngay, không chờ 30 giây');
 });
 
 test('ringCycle: lượt thử không chờ máy bận; quyết định "co-im" hiện không nhạc; "khong" thì không hiện gì', async () => {

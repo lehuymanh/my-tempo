@@ -65,11 +65,17 @@ def _scrub(value: Any) -> Any:
     return value
 
 
+def _reject_non_finite(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant: {token}")
+
+
 async def _read_json(request: Request, limit: int = MAX_JSON_BYTES) -> Any:
     """Capped JSON body, lone UTF-16 halves scrubbed like `_CleanJsonRequest.json()`."""
     try:
-        return _scrub(json.loads(await _read_body(request, limit)))
-    except ValueError as exc:  # JSONDecodeError, UnicodeDecodeError
+        return _scrub(
+            json.loads(await _read_body(request, limit), parse_constant=_reject_non_finite)
+        )
+    except ValueError as exc:  # JSONDecodeError, UnicodeDecodeError, non-finite constant
         raise HTTPException(400, "JSON không hợp lệ") from exc
 
 
@@ -77,7 +83,10 @@ class _CleanJsonRequest(Request):
     async def json(self) -> Any:
         if not hasattr(self, "_clean_json"):
             raw = await _read_body(self, MAX_JSON_BYTES)
-            self._clean_json = _scrub(json.loads(raw))
+            try:
+                self._clean_json = _scrub(json.loads(raw, parse_constant=_reject_non_finite))
+            except ValueError as exc:
+                raise HTTPException(400, "JSON không hợp lệ") from exc
         return self._clean_json
 
 

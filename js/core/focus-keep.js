@@ -1,15 +1,4 @@
-/**
- * Lưới giữ tiêu điểm bàn phím. Trang vẽ lại một khung (innerHTML), khoá nút trong lúc chờ, hoặc xoá mục vừa bấm thì trình
- * duyệt đưa tiêu điểm về <body>: người dùng bàn phím phải Tab lại từ đầu trang. Lưới này đưa tiêu điểm về, theo thứ tự:
- *   1. đúng nút đó sau khi vẽ lại, hoặc khi nút được mở khoá (cùng khoá nhận diện với router.focusKey);
- *   2. khung gần nhất còn lại quanh nút đó, và chờ tối đa WAIT_MS xem nút có hiện lại không.
- * Chỉ chạy khi tiêu điểm bị rơi. Người học bấm ra chỗ khác, hoặc trang tự đặt tiêu điểm, thì lưới không làm gì.
- * Hai trường hợp lưới buông tay: người học nhấn Tab đi quá nút cuối trang (tiêu điểm ra khỏi trang, về <body>: kéo ngược
- * thì Tab không bao giờ tới được nút ở đầu trang), và nút vừa được BẤM BẰNG CHUỘT mà mất đi (chuyển tiêu điểm sang nút
- * cùng khoá ở hàng kế tiếp thì phím Space sau đó bấm nhầm nút đó; người dùng chuột không cần lưới này).
- *
- *   TA.focusKeep.settle()   router gọi trước khi vẽ lại: tiêu điểm đang ở <body> do chủ động bỏ (blur) thì quên nút cũ
- */
+/** Lưới giữ tiêu điểm bàn phím khi vẽ lại/xoá/khoá nút; buông tay khi nhấn Tab đi ra hoặc thao tác bằng chuột. */
 (function (TA) {
   'use strict';
 

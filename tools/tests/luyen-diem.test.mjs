@@ -1,7 +1,5 @@
 /**
- * luyen-diem (luyen-chep-1, 5): điểm quy đổi 10–990 chỉ có khi lần làm phủ cả đề (mọi câu có đáp án của bài đều có mặt và
- * lần làm đã xong). Luyện vài Part, làm từng câu bỏ dở: chỉ số câu đúng. Điểm cũ do lần làm dở ghi vào bài không còn hiện
- * là "Điểm gần nhất" mà không xoá bản ghi nào; điểm gõ tay giữ nguyên.
+ * Điểm quy đổi 10–990 chỉ áp dụng khi lần làm phủ cả đề và đã xong; không ghi đè điểm gõ tay hay xoá bản ghi cũ.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-"""Voice activity (webrtcvad) and the timing evidence derived from it (SPEC §7.2)."""
+"""Voice activity (webrtcvad) and the timing evidence derived from it."""
 
 from __future__ import annotations
 

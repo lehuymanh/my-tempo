@@ -2,7 +2,7 @@
 
 Disk layout: <data_dir>/sessions/<session_id>/
     exam.json          snapshot of the manifest or timing file used
-    evidence/q<n>.json pipeline output (Phase 2)
+    evidence/q<n>.json pipeline output
     audio/q<n>.wav     response window, cut exactly at resp_s like the real test
     audio/q<n>_tail.wav  grace period after the window (overrun check only, never graded)
 """
@@ -117,7 +117,7 @@ class UploadResult:
     overrun_s: float
 
 
-# Browser diagnostics (PLAN_PHASE_2 §13.2) that turn into flags.
+# Browser diagnostics that turn into flags.
 MAX_SHORTFALL_S = 0.2
 
 
@@ -194,7 +194,7 @@ class SessionStore:
     def create(
         self, entry: ExamEntry, exam: TestPack | VideoExam, questions: list[int] | None = None
     ) -> str:
-        """`questions`: practise only these (PLAN_0_7_PRACTICE); None means the whole test."""
+        """`questions`: practise only these; None means the whole test."""
         items = exam.data["items"]
         qs = pick_questions([i["q"] for i in items], questions)
         session_id = _new_session_id()
@@ -358,7 +358,7 @@ class SessionStore:
                     (folder / main_rel).write_bytes(main_wav)
                     if tail_wav:
                         tail_file.write_bytes(tail_wav)
-                    else:  # an earlier take's tail would make this one look over time (P6 lỗi 10)
+                    else:  # an earlier take's tail would make this one look over time
                         tail_file.unlink(missing_ok=True)
                     break
                 except PermissionError as exc:  # Windows: sharing violation or read-only file

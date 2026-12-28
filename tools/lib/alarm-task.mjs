@@ -1,23 +1,6 @@
 /**
- * Lịch Windows của báo thức học (Task Scheduler): đặt, đọc lại, chạy thử, gỡ, đối chiếu lúc Nhịp khởi động.
- * Thiết kế: mục 8 và luật 15–21 của docs/ADR-009-bao-thuc.md; hợp đồng với tools/lib/alarm.mjs (cấu hình, quyết định reo).
- *
- *   taskName(root)                  → "Nhip TOEIC bao thuc" + ' ' + 8 ký tự băm của đường dẫn cài đã chuẩn hoá
- *   taskXml({ root, node, cfg, sid, build, now })
- *   setTask({ root, node, cfg, ps, now })      → { ok, name, fingerprint, nextRunAt, error }   (đặt rồi ĐỌC LẠI)
- *   readTask({ root, name, ps })               → { exists, enabled, nextRunAt, fingerprint, target }
- *   removeTask({ name, root, ps })             → chỉ xoá lịch đúng tên VÀ trỏ vào đúng thư mục
- *   runTask({ name, ps }), reconcile({ … }), schedulable({ root, dataDir, platform })
- *
- * Cách làm:
- * - Mọi lời gọi Windows đi qua `ps(script, env)` (bất đồng bộ, hạn 60 giây, makePs/defaultPs dùng startPs: không chặn máy chủ). Dữ liệu
- *   (tên, XML, đường dẫn) đi qua biến môi trường, không ghép vào mã lệnh; kết quả là một dòng JSON ở cuối stdout.
- * - An toàn với mọi ngôn ngữ Windows: không đọc chữ hiển thị của Windows. Chỉ đọc thuộc tính đối tượng (Exists, Enabled, State dạng số,
- *   DaysOfWeek dạng bit, StartBoundary theo dạng ISO, NextRunTime ra 'o'). Lỗi quy về mã HRESULT, câu báo do chính Nhịp viết.
- * - Lịch gọi `conhost.exe --headless node alarm.mjs` (Windows 10 1809 trở lên; không có cửa sổ đen), thấp hơn thì gọi thẳng node.
- *   Đăng nhập tương tác (InteractiveToken), quyền thường (LeastPrivilege), chạy cả khi dùng pin, chạy bù khi lỡ giờ (StartWhenAvailable).
- * - Tệp này chạy trong máy chủ Nhịp. Trình gỡ (tools/install.mjs, tools/setup/nhip-setup.ps1) KHÔNG nạp nó (danh sách SELF_FILES chỉ có
- *   bốn tệp), nên mã gỡ lịch được viết lại ở đó theo cùng luật: liệt kê theo tiền tố, so thư mục đích của hành động với thư mục cài.
+ * Đặt, đọc lại, chạy thử, gỡ và đối chiếu lịch Task Scheduler Windows (chạy qua biến môi trường, không ghép đường dẫn vào mã).
+ * Dùng `conhost.exe --headless` từ bản dựng 17763; chỉ xoá lịch đúng tên và trỏ vào đúng `root`.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -374,7 +357,7 @@ export function schedulable({ root, dataDir, platform = process.platform, exists
   if (!root) return { ok: false, reason: 'Chưa biết thư mục cài của Nhịp.' };
   const join = isWinPath(String(root)) ? path.win32.join : path.join;
   if (exists(join(root, '.git'))) return { ok: false, reason: 'Đây là thư mục đang phát triển (có .git), nên Nhịp không đặt lịch thật ở đây.' };
-  if (dataDir && normRoot(dataDir, { platform: 'x' }) !== normRoot(join(root, 'du-lieu'), { platform: 'x' })) {
+  if (dataDir && normRoot(dataDir, { platform }) !== normRoot(join(root, 'du-lieu'), { platform })) {
     return { ok: false, reason: 'Nhịp đang dùng thư mục dữ liệu riêng (--data), nên không đặt lịch thật.' };
   }
   return { ok: true, reason: '' };
@@ -386,16 +369,7 @@ async function machineNow() {
   try { const m = await import('./alarm.mjs'); return typeof m.machineId === 'function' ? m.machineId() : null; } catch { return null; }
 }
 
-/**
- * Lúc Nhịp khởi động, so cấu hình với lịch thật (thiết kế mục 8, luật 16–19). Trả cfg.task mới:
- *  - không đặt lịch được (không phải Windows, có .git, --data riêng): giữ nguyên;
- *  - khác máy hoặc tài khoản (cfg.machine ≠ dấu máy này): state 'other-machine', không đụng gì;
- *  - thư mục cũ trong cfg.task.root vẫn còn và khác thư mục này: đây là bản sao, state 'copy', không đặt lịch;
- *  - thư mục cũ đã mất (dời thư mục): xoá lịch cũ theo task.name đã lưu RỒI mới đặt lịch mới;
- *  - báo thức tắt: gỡ lịch của thư mục này nếu còn;
- *  - bật mà thiếu lịch hoặc lịch khác bản hiện tại: đặt lại; lịch bị tắt tay trong Windows: không tự bật, state 'disabled'.
- * exists, machine, build, sysRoot để kiểm thử.
- */
+/** Đối chiếu cấu hình với lịch Windows lúc khởi động (khác máy: other-machine; bản sao: copy; đã dời: gỡ lịch cũ rồi đặt lại; lịch tắt tay: disabled). */
 export async function reconcile({ root, dataDir, node, cfg, ps = defaultPs, now = Date.now(), platform = process.platform, exists = fs.existsSync, machine, build = windowsBuild() }) {
   const old = { ...blank, ...((cfg && cfg.task) || {}) };
   if (!schedulable({ root, dataDir, platform, exists }).ok) return old;

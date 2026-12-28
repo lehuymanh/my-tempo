@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Phòng thi trên máy (#/exam/:id, js/features/exam.js): Thi thật nền trắng, thanh xanh đậm; Luyện theo màu ứng dụng.
-   Màu và cỡ chữ nằm trong nhóm --exam-* ở css/tokens.css.
-   ========================================================================== */
+/* Phòng thi (#/exam/:id): Thi thật dùng nền trắng/thanh xanh đậm; Luyện ghi đè nhóm --exam-* trong tokens.css. */
 
 /* Trang thi: không hoạt ảnh; đang thi thì cả trang nền trắng và ẩn thanh đầu của ứng dụng (như phần mềm thi) */
 [data-page="exam"].page,
@@ -644,9 +641,7 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 }
 
-/* ==========================================================================
-   Tạo đề thi thử (#/mock/new, js/features/mock-new.js): bốn bước, lưới câu theo Part. Chỉ dùng token chung (sáng và tối).
-   ========================================================================== */
+/* Tạo đề thi thử (#/mock/new): bốn bước, lưới câu theo Part. */
 .mock-key { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.6; min-height: 9em; resize: vertical; }
 .mock-help summary { cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }
 .mock-help[open] summary { margin-bottom: var(--sp-2); }

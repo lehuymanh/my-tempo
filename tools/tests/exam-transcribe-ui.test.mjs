@@ -1,6 +1,5 @@
 /**
- * "Nhờ máy chép lời thoại" ở màn Xem lại (C3-12), phần giao diện: chỗ mời, nhãn nguồn, cụm câu dùng chung một bản, câu đã có lời thoại
- * thật không có chỗ này, Thi thật/lúc làm bài không có. Dữ liệu: tools/tests/exam-script-draft.test.mjs; máy chủ: mock-transcribe.test.mjs.
+ * Giao diện "Nhờ máy chép lời thoại" ở màn Xem lại: lời mời, nhãn nguồn, dùng chung theo cụm và trạng thái câu đã có lời thoại.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

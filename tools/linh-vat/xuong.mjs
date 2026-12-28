@@ -1,10 +1,4 @@
-/**
- * Bộ xương chuẩn của linh vật sinh bằng tools/linh-vat.mjs: khung 400 × 400, bàn chân ở 86 % (y = 344), khớp có toạ độ chuẩn,
- * thứ tự lớp, tám dáng. Mọi con xuong dùng cùng khung này nên cùng một bộ chuyển động (chuyen-dong.mjs) chạy được cho mọi loài.
- *
- *   Toạ độ: viewBox 0 0 400 400, gốc ở góc trên trái, y hướng xuống. Trái / phải theo màn hình (hậu tố T / P).
- *   Gốc đất G = (200, 344). Thân đứng trên G; đầu chồng lên đỉnh thân. Mọi tham số chỉ đổi cỡ và dáng, không đổi G.
- */
+/** Bộ xương chuẩn cho con xuong: viewBox 400 × 400, gốc đất (200, 344) ở 86%, hậu tố T/P theo màn hình. */
 
 export const KHUNG = Object.freeze({ rong: 400, cao: 400, x: 200, dat: 344, chan: 0.86 });
 

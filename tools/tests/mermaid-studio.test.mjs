@@ -1,7 +1,5 @@
 /**
- * Kiểm thử Mẫu 2 — Studio Sơ đồ Mermaid 2 cột + Framed Studio Block.
- * Bao phủ: TA.mermaidLite (mở rộng), TA.markdown (Framed Block + mermaidEdit),
- * TA.mermaidStudio (tích hợp native <dialog closedby="any">), notes.js, session/notes.js, index.html & CSS.
+ * Studio Sơ đồ Mermaid (TA.mermaidLite, TA.markdown, TA.mermaidStudio) và tích hợp vào notes.js, index.html, CSS.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

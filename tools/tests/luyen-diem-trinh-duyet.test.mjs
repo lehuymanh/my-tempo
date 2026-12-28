@@ -1,8 +1,5 @@
 /**
- * luyen-diem, đo bằng trình duyệt thật (Chromium + Playwright): làm từng câu ở #/quiz.
- *   - luyen-chep-1: câu cuối mà còn câu trống thì hỏi "Còn N câu chưa làm" (Làm tiếp / Kết thúc); Kết thúc sớm không quy điểm.
- *   - luyen-chep-12: bấm ô số câu bằng chuột rồi chọn đáp án thì Enter vẫn kiểm tra.
- * Không có Chromium thì bỏ qua.
+ * Kiểm thử #/quiz trên Chromium thật: hỏi khi kết thúc sớm còn câu trống và giữ Enter kiểm tra sau khi bấm số câu; bỏ qua nếu thiếu.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

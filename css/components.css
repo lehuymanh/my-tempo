@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Components — nút, trường nhập, thẻ, chip, tab, bảng, panel, hộp thoại, toast…
-   ========================================================================== */
+/* Components: nút, ô nhập, thẻ, chip, tab, bảng, panel, hộp thoại, toast. */
 
 /* ---------- Nút ---------- */
 .btn {
@@ -576,7 +574,7 @@ a.list-item:hover { text-decoration: none; }
 }
 
 /* ---------- Trạng thái rỗng ---------- */
-/* Trạng thái trống: nội dung ở giữa khung. Bản cũ căn trái nên trong khung rộng cả 1190 px chỉ có một cụm chữ ở góc, 60 % còn lại để trống */
+/* Căn giữa trạng thái trống để không dồn một góc trên khung rộng */
 .empty {
   display: flex;
   flex-direction: column;

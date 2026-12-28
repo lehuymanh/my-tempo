@@ -1,9 +1,4 @@
-/**
- * Bộ biểu tượng nội tuyến (SVG 24×24, nét 1.75) — không phụ thuộc thư viện ngoài.
- *   TA.icon('calendar')            → SafeHTML
- *   TA.icon('check', { size: 14 })
- * Thêm biểu tượng: bổ sung một khoá vào PATHS.
- */
+/** Bộ biểu tượng SVG nội tuyến 24×24 (TA.icon(name, { size })). */
 (function (TA) {
   'use strict';
 

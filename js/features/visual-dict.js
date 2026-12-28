@@ -1,12 +1,4 @@
-/**
- * Từ điển Hình ảnh "4800 Visual TOEIC Words" (#/visual-dict).
- * Giữ nguyên cốt lõi tranh minh hoạ sinh động & thiết kế sách gốc:
- *  - Hiển thị trang sách đã Việt hoá phần chữ Hàn (chuyển nhanh Bản Việt hoá / Bản gốc).
- *  - Công tắc "Tấm lọc đỏ": Hiện / Ẩn nghĩa tiếng Việt trong chính khoảng trắng từng ô từ để tự nhớ.
- *  - Bấm trực tiếp vào bất kỳ từ tiếng Anh nào trên trang → nghe phát âm Mỹ/Anh/chậm, xem tranh cắt phóng to,
- *    ghi chú ngữ pháp/dễ nhầm và thêm 1 chạm vào sổ ôn tập FSRS.
- * URL: #/visual-dict?stage=1&page=3&word=p003_w01&q=...
- */
+/** Từ điển hình ảnh "4800 Visual TOEIC Words" (#/visual-dict): bản Việt hoá/gốc, tấm lọc đỏ, nghe và thêm nhanh FSRS. */
 (function (TA) {
   'use strict';
 
@@ -35,11 +27,7 @@
   let lastSpot = null;
   const spotMove = (spot, sel, pageData) => (!spot || !lastSpot || lastSpot.page !== pageData.page ? 'new' : lastSpot.id === sel.id ? 'still' : 'switch');
 
-  /**
-   * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh, mép sáng mềm.
-   * Tranh 4800 có vật của từ nhỏ hơn khung (spot.target): khung tranh chỉ tối nhẹ, ô chữ và vật sáng hẳn, không vẽ thêm đường.
-   * Oxford: một đường cong mềm (connectorOf) có đầu mũi tên chữ V nhỏ. SVG viewBox 0–1000 kéo giãn theo trang.
-   */
+  /** Tô sáng từ đang chọn bằng lớp phủ SVG viewBox 0–1000 (tranh 4800 làm dịu khung khi có spot.target; Oxford vẽ mũi tên). */
   function renderSpot(spot, sel, pageData, move = 'new') {
     const prev = lastSpot;
     lastSpot = null;
@@ -501,11 +489,7 @@
     </div>`;
   }
 
-  /**
-   * Nghĩa Việt phủ lên ô chữ Hàn (`.vd-meaning`, đặt theo meaningBbox): chữ Việt thường dài hơn chữ Hàn, cỡ chữ cố định thì
-   * bị cắt (khoảng 1/5 số ô ở trang rộng 1017 px). Chọn cỡ chữ lớn nhất vừa ô (xuống dòng khi ô đủ cao); ở cỡ nhỏ nhất vẫn
-   * chật thì nới ngang ô (giữ tâm) nhưng không chạm từ, nghĩa bên cạnh (data-room), rồi mới thu chữ tiếp. Gọi lại khi trang đổi cỡ.
-   */
+  /** Căn cỡ chữ nghĩa Việt vừa ô `.vd-meaning`, nới ngang trong giới hạn data-room rồi mới thu tiếp khi đổi cỡ trang. */
   function fitMeanings(canvas) {
     const cw = canvas && canvas.clientWidth;
     if (!cw) return;

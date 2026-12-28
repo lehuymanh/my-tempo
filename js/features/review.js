@@ -1,13 +1,4 @@
-/**
- * Ôn tập thẻ — tự nhớ trước khi lật (retrieval practice), tự chấm (mặc định 2 nút Quên / Nhớ, bật 4 nút trong
- * Cài đặt), FSRS-6 lên lịch lần sau (spacing; SM-2 chọn lại được). Thẻ “Quên” quay lại sau 5–10 thẻ khác trong
- * cùng lượt đến khi nhớ được (successive relearning).
- * Mỗi từ tối đa 2 thẻ: thẻ chính Anh → Việt và thẻ thêm theo Cài đặt (Việt → Anh, nghe → nghĩa, điền từ, dạng từ).
- * Ảnh và emoji chỉ ở mặt sau, sau khi đã tự nhớ.
- * Phím tắt: Space lật thẻ · 1 Quên, 2 Nhớ (4 nút: 1–4) · R nghe · Shift R nghe chậm · Esc thoát.
- * URL: #/review            (thẻ đến hạn + thẻ mới trong giới hạn ngày)
- *      #/review?session=ID (chỉ từ của một buổi, bỏ giới hạn ngày)
- */
+/** Ôn tập thẻ (#/review, ?session=ID): FSRS-6/SM-2, thẻ chính + thẻ thêm; ảnh/emoji chỉ hiện ở mặt sau. */
 (function (TA) {
   'use strict';
 

@@ -1,16 +1,4 @@
-/**
- * Thời lượng và PCM của tệp nghe, không thư viện ngoài (cho lệnh `dictation`, docs/luu-tru/ke-hoach-v3.md §B1).
- *
- *   mediaDuration(file)          → giây | null (WAV, MP3, MP4/M4A/MOV, FLAC, WebM/MKV; định dạng khác hoặc tệp hỏng: null)
- *   wavDuration(buf, size?)      → giây | null (đầu RIFF: kích thước khối data / byteRate)
- *   mp3Duration(buf, size)       → giây | null (khung Xing/Info hoặc VBRI; không có thì ước theo bitrate của khung đầu, CBR)
- *   mp4Duration(read, size)      → giây | null (hộp moov/mvhd)
- *   flacDuration(buf)            → giây | null (STREAMINFO)
- *   webmDuration(buf)            → giây | null (EBML: Segment → Info → Duration × TimecodeScale; tệp ghi trực tiếp không có Duration thì null)
- *   readWavPcm(buf)              → { sampleRate, channels, samples: Float32Array (mono, −1…1), duration } (PCM 8/16/24/32 bit,
- *                                  float 32/64 bit, WAVE_FORMAT_EXTENSIBLE); không đọc được thì ném lỗi tiếng Việt
- *   wavBytes(samples, sampleRate) → Buffer WAV PCM 16 bit mono (dùng cho test và tệp tạm)
- */
+/** Thời lượng tệp nghe/nhìn (WAV, MP3, MP4/M4A/MOV, FLAC, WebM/MKV) và giải mã WAV PCM sang Float32 mono (không thư viện ngoài). */
 import fs from 'node:fs';
 
 const HEAD = 512 * 1024;
@@ -73,8 +61,10 @@ export function readWavPcm(buf) {
   if (!f || !data) throw new Error('tệp WAV thiếu khối fmt hoặc data');
   const { format, channels, sampleRate, bits } = f;
   const bytes = bits / 8;
-  if (!channels || !sampleRate || ![8, 16, 24, 32, 64].includes(bits)) throw new Error(`WAV ${bits} bit, ${channels} kênh: chưa đọc được`);
+  if (!channels || !sampleRate) throw new Error(`WAV ${bits} bit, ${channels} kênh: chưa đọc được`);
   if (format !== 1 && format !== 3) throw new Error(`WAV mã hoá kiểu ${format} (không phải PCM): chuyển sang PCM 16 bit`);
+  if (format === 3 && ![32, 64].includes(bits)) throw new Error(`WAV float ${bits} bit: chỉ hỗ trợ 32 hoặc 64 bit`);
+  if (format === 1 && ![8, 16, 24, 32, 64].includes(bits)) throw new Error(`WAV PCM ${bits} bit: chưa đọc được`);
   const block = bytes * channels;
   const end = Math.min(buf.length, data.pos + data.len);
   const frames = Math.floor((end - data.pos) / block);
@@ -84,6 +74,7 @@ export function readWavPcm(buf) {
     if (bits === 8) return (buf[p] - 128) / 128;
     if (bits === 16) return buf.readInt16LE(p) / 32768;
     if (bits === 24) return buf.readIntLE(p, 3) / 8388608;
+    if (bits === 64) return Number(buf.readBigInt64LE(p)) / 9223372036854775808;
     return buf.readInt32LE(p) / 2147483648;
   };
   for (let k = 0, p = data.pos; k < frames; k++, p += block) {
@@ -202,9 +193,17 @@ export function mp4Duration(read, size) {
         if (!c) return null;
         if (c.type === 'mvhd') {
           const d = read(q + c.head, 32);
+          if (d.length < 20) return null;
           const version = d[0];
-          const timescale = version === 1 ? d.readUInt32BE(20) : d.readUInt32BE(12);
-          const dur = version === 1 ? Number(d.readBigUInt64BE(24)) : d.readUInt32BE(16);
+          if (version === 1) {
+            if (d.length < 32) return null;
+            const timescale = d.readUInt32BE(20);
+            const dur = Number(d.readBigUInt64BE(24));
+            return timescale ? dur / timescale : null;
+          }
+          if (version !== 0) return null;
+          const timescale = d.readUInt32BE(12);
+          const dur = d.readUInt32BE(16);
           return timescale ? dur / timescale : null;
         }
         q += c.len;

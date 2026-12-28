@@ -1,4 +1,4 @@
-"""Nhịp 1 Chặng 1 v8 — Bộ test ĐỎ cho Python engine/:
+"""Kiểm thử sửa lỗi Python engine/:
 - Lỗi 3: path traversal ổ đĩa Windows (D:evil) trong SessionStore/WritingStore/Analyzer
 - Lỗi 4: MAX_JSON_BYTES (1 MB) bị bỏ qua trên các endpoint Pydantic (phải trả HTTP 413)
 - Lỗi 10: concurrency races (migrate BEGIN IMMEDIATE, ClaudeCodeGrader.stop khi proc is None,

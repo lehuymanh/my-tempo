@@ -1,7 +1,4 @@
-"""`toeic-app`: local web app and management commands.
-
-Phase 0 ships only the management commands; the web UI arrives in Phase 1.
-"""
+"""`toeic-app`: local engine server and management commands."""
 
 from __future__ import annotations
 
@@ -364,7 +361,7 @@ def asr_eval(
     ] = "small,small.en",
     config: ConfigOption = None,
 ) -> None:
-    """Đo WER trên giọng của bạn để chọn model (PLAN_PHASE_2 mục 8)."""
+    """Đo WER trên giọng của bạn để chọn model."""
     from toeic_grader.pipeline.asr_eval import (
         bootstrap_ci,
         corpus_wer,

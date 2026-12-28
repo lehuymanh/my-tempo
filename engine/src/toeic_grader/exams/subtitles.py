@@ -373,6 +373,7 @@ def fetch_youtube_subtitles(
         raise YtdlpUnavailable() from exc
 
     opts: dict[str, Any] = {
+        "ignoreconfig": True,
         "skip_download": True,
         "noplaylist": True,
         "quiet": True,

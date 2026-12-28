@@ -1,12 +1,4 @@
-/**
- * Phát âm tự nhiên cho từ vựng & câu ví dụ:
- *   1. Bản ghi giọng người thật (tệp trong tai-lieu/, trường vocab.audio) khi preferRecordings bật (mặc định).
- *   2. Giọng Neural Kokoro-82M offline qua engine/ (khi mở bằng Nhip.cmd và người học đã tải model).
- *   3. Giọng đọc của trình duyệt (Web Speech) với xếp hạng ưu tiên giọng Natural/Neural → Google → giọng hệ thống.
- *
- *   TA.speech.say(itemOrText, { speed, kind, accent }) → Promise<{ ok, source, accent, requested, note }>
- *   TA.ui.speak(...) gọi hàm này rồi hiện nhãn nhỏ khi phải đổi giọng ("giọng Mỹ thay cho giọng Úc").
- */
+/** Phát âm theo thứ tự: bản ghi thật (vocab.audio) → Kokoro-82M offline → Web Speech API. */
 (function (TA) {
   'use strict';
 

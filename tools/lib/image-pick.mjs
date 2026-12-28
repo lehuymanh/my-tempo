@@ -1,12 +1,4 @@
-/**
- * Chọn ảnh sát nghĩa và an toàn cho thẻ từ (ADR-004, quyết định 3). Hàm thuần, không gọi mạng (test được).
- *
- * 1. Khái niệm: tìm từ tiếng Anh VÀ nghĩa tiếng Việt trên Wikidata; mục có nhãn/bí danh tiếng Việt khớp nghĩa của giáo viên
- *    là khái niệm đúng ("crane" + "cần cẩu" → cần trục Q178692, không phải con sếu). Không khớp nghĩa: không đoán khái niệm.
- * 2. Ứng viên: ảnh đại diện của khái niệm (P18, do cộng đồng chọn) trước, rồi kết quả tìm trên Commons, Openverse.
- * 3. An toàn: bỏ ảnh có tiêu đề/chuyên mục gợi nội dung người lớn, bạo lực; trừ điểm logo, bản đồ, sơ đồ, ảnh chụp màn hình…
- * 4. Tệp: chỉ JPEG, PNG; kiểm tra cấu trúc từng khối và xoá siêu dữ liệu (EXIF có GPS, XMP, chú thích) trước khi lưu.
- */
+/** Hàm thuần chọn khái niệm Wikidata, xếp hạng an toàn ứng viên ảnh Commons/Openverse và xoá siêu dữ liệu JPEG/PNG. */
 import zlib from 'node:zlib';
 
 // ---------- So khớp nghĩa tiếng Việt ----------

@@ -1,11 +1,4 @@
-/**
- * Tự học Nói & Viết không cần chờ AI:
- *   - renderPracticeGuide(): khung gợi ý cấu trúc, cụm từ ăn điểm & bài mẫu (đóng sẵn trong <details>)
- *     hiển thị trong phòng luyện Speaking/Writing khi người học bật Chế độ tự luyện (?self=1).
- *   - renderSelfCheckCard(): bảng tự rà theo tiêu chí chấm ETS (danh sách tiêu chí, tự chấm điểm, đánh dấu cần luyện lại,
- *     ghi chú tự sửa, đối chiếu khung & bài mẫu) trong trang xem lại Speaking/Writing.
- *   - bindSelfCheckEvents(): nối sự kiện lưu/xoá tự đánh giá xuống SQLite bộ máy qua /api/sw/.../self-checks/{q}.
- */
+/** Tự học Nói & Viết: khung gợi ý (?self=1), thẻ tự rà ETS và đồng bộ /api/sw/.../self-checks/{q}. */
 (function (TA) {
   'use strict';
 
@@ -468,12 +461,7 @@
     }
   }
 
-  /**
-   * Cập nhật danh sách câu từ chuỗi HTML mới mà không dựng lại những gì không đổi:
-   * mỗi hàng chia thành phần tiêu đề, phần đề/điểm (data-sw-part="main"), khung tự rà ("self") và ghi chú nhanh ("note").
-   * Phần nào có HTML y như lần vẽ trước thì để nguyên; khung tự rà đang có thay đổi chưa lưu và ghi chú nhanh thì không bị vẽ đè.
-   * Hàng đang mở giữ nguyên trạng thái mở. Lần đầu (danh sách trống) vẽ cả danh sách, hàng mở theo `open`.
-   */
+  /** Vá từng phần (main/self/note) của danh sách câu: giữ nguyên phần không đổi, khung tự rà chưa lưu và ghi chú nhanh. */
   function patchRows(listEl, htmlText, { open = null } = {}) {
     if (!listEl) return;
     const tpl = document.createElement('template');
@@ -529,12 +517,7 @@
     for (const gone of oldRows.values()) gone.remove();
   }
 
-  /**
-   * Hai trang xem lại (Speaking, Writing) khi không tải được bài làm: lời báo + nút Thử lại, thay cho dòng "Đang tải…" cũ.
-   * Bộ máy đang khởi động (vừa bấm Khởi động lại, vừa mở Nhịp) thì nói rõ và tự tải lại khi bộ máy sẵn sàng, tối đa 2 phút.
-   *   box, lede: ô tổng kết và dòng phụ của trang; reload(): tải lại từ đầu; fallback: lời báo khi lỗi không có chữ.
-   * Trả { fail(err) }: gọi khi tải lỗi.
-   */
+  /** Xử lý lỗi tải bài xem lại (Speaking/Writing): báo lỗi + Thử lại, tự nạp lại khi bộ máy đang khởi động (tối đa 2 phút). */
   function loadGuard(ctx, { box, lede, reload, fallback, pollMs = 2000, maxMs = 2 * 60 * 1000 }) {
     let alive = true;
     let timer = null;

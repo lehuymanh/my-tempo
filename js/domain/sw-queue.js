@@ -1,11 +1,4 @@
-/**
- * Luyện nối tiếp nhiều đề ở Nói & Viết (#/sw/practice): danh sách đề người học đã chọn, thứ tự, đề đang làm,
- * đề đã nộp và đề phải bỏ qua. Hàm thuần (không chạm DOM) + lưu ở sessionStorage: đóng tab là mất, không sao.
- *
- * Mỗi đề vẫn tạo một phiên riêng ở bộ máy như khi làm lẻ; danh sách này chỉ nhớ thứ tự và tiến độ trong trình duyệt.
- * Dạng lưu: { v: 1, items: [{ id, kind, title }], active: '', results: { [id]: { status: 'done' | 'skipped', sessionId?, why?, manual? } } }
- * manual: người học tự bấm "Bỏ qua đề này" (đề lỗi tải); đối chiếu thư viện không đưa đề đó quay lại hàng chờ.
- */
+/** Hàng chờ luyện nối tiếp nhiều đề Nói & Viết (#/sw/practice), lưu ở sessionStorage (đóng tab là hết). */
 (function (TA) {
   'use strict';
 

@@ -1,19 +1,6 @@
 /**
- * Dữ liệu học trong SQLite (node:sqlite có sẵn trong Node ≥ 22.13; máy này Node 24). 0 thư viện.
- * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3), docs/thiet-ke-v2.html mục 3.
- *
- *   openDb(tệp, { readOnly })        → { db, st, file }   (tạo bảng nếu chưa có; WAL; readOnly cho MCP)
- *   importState(h, state, { client }) → số bản ghi; thay TOÀN BỘ dữ liệu bằng một trạng thái (sao lưu, lần đầu)
- *   applyOps(h, ops, client)         → rev mới; mọi thao tác trong MỘT giao dịch, lỗi thì không ghi gì
- *   assembleState(h, { logWindow })  → { rev, body }: chuỗi JSON đúng hình TA.store (nối chuỗi, không parse từng dòng)
- *   isEmpty(h), currentRev(h), backupTo(h, tệp), exportState(h) (JSON "Xuất sao lưu"), learnerInsights(h)
- *                                                  (lỗi sai, thẻ hay quên, ôn 30 ngày, chép chính tả: cho MCP nhip_learner_insights)
- *
- * Mỗi bản ghi của store là một dòng; cột `data` giữ nguyên bản ghi (JSON), vài trường chép ra cột để có chỉ mục.
- * Nhật ký ôn không giới hạn trên máy chủ; trang chỉ nhận `logWindow` lượt cuối (ứng dụng giữ tối đa TA.srs.LOG_CAP).
- * Nội dung lớp không nằm ở đây: vẫn là content/ → data/content.js.
- * Bản dữ liệu 4: bảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js); tạo bằng
- * CREATE TABLE IF NOT EXISTS nên nhip.db cũ được thêm bảng khi mở. Lần thi dở (`examRun`) nằm trong bản ghi bài tập.
+ * Dữ liệu học trong SQLite (`node:sqlite`, Node ≥ 22.13, WAL): importState, applyOps (1 giao dịch), assembleState, backupTo, exportState.
+ * Nhật ký ôn không giới hạn phía máy chủ (`assembleState` trả `logWindow` lượt cuối); nội dung lớp vẫn nằm ở content/ → data/content.js.
  */
 import fs from 'node:fs';
 import crypto from 'node:crypto';

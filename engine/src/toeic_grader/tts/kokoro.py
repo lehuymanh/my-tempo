@@ -248,12 +248,8 @@ def _default_session_factory(model_path: Path) -> Any:
     return _open_session(ort, model_path, _session_options(ort))
 
 
-# The optimized graph that onnxruntime builds at load time is saved once (ORT format, built at
-# ORT_ENABLE_EXTENDED, see _session_options) and then loaded with optimizations off, which
-# roughly halves the load (about 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
-# graph can hold layouts for this CPU and this onnxruntime build, so it is made on the learner's
-# own machine, named after the model's SHA-256, the onnxruntime version, the OS and the CPU type,
-# and thrown away (back to the original model) if it ever fails to load.
+# Cache the ORT-optimized graph per (model SHA-256, ort version, OS, CPU) to halve cold loads.
+# Falls back to the original model if loading the cached graph fails.
 OPTIMIZED_DIR_NAME = "tts-optimized"
 
 

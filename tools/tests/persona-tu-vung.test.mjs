@@ -1,13 +1,4 @@
-/**
- * Kiểm thử thăm dò theo persona (chị Lan, người đi làm học từ vựng TOEIC), 2026-12-10: các lỗi đã xác minh của Sổ từ vựng
- * và Ôn tập mà bộ test cũ không có.
- *   V1. Thẻ Điền từ: câu ví dụ có từ nhiều lần thì mặt trước che mọi lần (trước đây chỉ che lần đầu, lần sau lộ đáp án).
- *   V5. Số đếm: lượt "Luyện thêm" đếm thẻ khác nhau (không đếm bản chèn lại của thẻ vừa quên); trang Từ vựng ghi rõ
- *       số từ chưa có nghĩa (chưa vào ôn) trong ô "Chưa học", để khớp với số thẻ mới của Ôn tập/Hành trình.
- *   V3, V4 (form Thêm/Sửa từ: hỏi trước khi lưu từ trùng, hỏi trước khi Esc/bấm nền bỏ chữ đang gõ) cần DOM thật:
- *       kiểm bằng Playwright (.tmp/verify-vocab/); ở đây chỉ canh mã nguồn.
- * Chạy trong vm, không cần trình duyệt.
- */
+/** Kiểm thử Sổ từ vựng và Ôn tập trong vm: thẻ điền từ, số đếm luyện thêm/chưa học và canh mã form. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -152,7 +143,7 @@ test('V3, V4 Form Thêm/Sửa từ (canh mã nguồn; hành vi kiểm bằng Pla
   const start = src.indexOf('function vocab(');
   const body = src.slice(start, src.indexOf('// ---------- Nhập nhiều từ', start));
   assert.match(body, /const save = async \(again\)[\s\S]*?TA\.vocab\.findDuplicate\([\s\S]*?await TA\.ui\.confirm\(/, 'save hỏi trước khi lưu từ trùng');
-  // v7-0: phần chặn Esc/nền tách thành askClose() dùng chung với "Nhập nhiều từ"
+  // Phần chặn Esc/nền tách thành askClose() dùng chung với "Nhập nhiều từ"
   const helper = src.slice(src.indexOf('function askClose('), start);
   assert.match(body, /offClose = askClose\(el, api, \{ dirty,/, 'form Thêm/Sửa từ dùng askClose');
   assert.match(helper, /doc\.addEventListener\('keydown', onKeyCap, true\)/, 'Esc chặn ở pha capture khi form còn chữ');

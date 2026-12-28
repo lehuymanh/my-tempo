@@ -1,10 +1,4 @@
-/**
- * Sổ lỗi sai — học từ lỗi có phản hồi sửa sai (Metcalfe, 2017) & Mistake Drill (ôn xoáy 2 ngày khác nhau).
- * Lọc theo loại lỗi, Part, “rất chắc mà vẫn sai”, “chưa ôn lại”; ôn xoáy 5 hoặc 10 lỗi ngay tại chỗ; chuyển lỗi thành thẻ ôn.
- * URL: #/mistakes?view=open|all|fixed&type=grammar&scope=5&ex=<id bài>&confident=1&undrilled=1&n=60 (ex: chỉ lỗi của một đề, từ nút
- * "Lỗi của đề này" ở trang Đề & sách).
- * Vẽ PAGE lỗi mỗi lần ("Xem thêm" tăng n): sổ lỗi lớn dần theo số buổi, vẽ hết một lúc thì chậm (ADR-003).
- */
+/** Sổ lỗi sai (#/mistakes): lọc, ôn xoáy 5/10 lỗi, chuyển thành thẻ ôn; vẽ theo trang (n) để giữ mượt. */
 (function (TA) {
   'use strict';
 

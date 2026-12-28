@@ -1,10 +1,4 @@
-/**
- * Phòng thi, lúc làm bài (nhóm Phòng thi 2): dòng "chỉ nghe" cho Part 1–2 (GY-NDR-3), chọn nhiều Part khi Luyện (C3-02), gạch loại đáp án
- * (C3-07), thanh tốc độ, tiến 5 giây và lời thoại sau khi chọn đáp án khi Luyện nghe (C3-05). Quyết định giữ nguyên ở đây:
- *  - Mọi thứ mới chỉ có ở Luyện; Thi thật không có nút nào mới (bài kiểm khoá danh sách nút ở cuối tệp).
- *  - Gạch loại không bao giờ đổi điểm, không vào kết quả; chọn đúng đáp án đã gạch thì bỏ gạch.
- *  - Lời thoại chỉ có sau khi câu đó đã có đáp án (không lộ đáp án trước khi trả lời).
- */
+/** Kiểm thử phòng thi khi làm bài: chỉ nghe, chọn nhiều Part, gạch loại đáp án, thanh tốc độ và lời thoại. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -116,7 +110,7 @@ function room(mode, { over, at } = {}) {
   };
 }
 
-// ---------- GY-NDR-3: câu chỉ nghe ----------
+// ---------- Câu chỉ nghe ----------
 test('GY-NDR-3: Part 1 và 2 có một dòng "Chỉ nghe", số chữ cái theo số ô; Part 3–4 không có; ô vẫn chỉ chữ cái; nhóm ô trỏ tới dòng đó', () => {
   for (const mode of ['luyen', 'that']) {
     const R = room(mode, { at: 1 });
@@ -137,7 +131,7 @@ test('GY-NDR-3: Part 1 và 2 có một dòng "Chỉ nghe", số chữ cái theo 
   }
 });
 
-// ---------- C3-07: gạch loại đáp án ----------
+// ---------- Gạch loại đáp án ----------
 test('C3-07 (domain): gạch loại chỉ ở Luyện, đúng câu đang làm, không đổi điểm; chọn đáp án đã gạch thì bỏ gạch; không gạch được ô đang chọn', () => {
   const R = room('luyen', { at: 101 });
   const { X, ex } = R;
@@ -185,7 +179,7 @@ test('C3-07 (màn hình): Luyện có hàng nút Loại A–D (aria-pressed), ô
   assert.equal(R.ex.examRun.answers.q101.chosen, 1);
 });
 
-// ---------- C3-02: chọn nhiều Part ----------
+// ---------- Chọn nhiều Part ----------
 test('C3-02 (domain): tổ hợp Part bất kỳ cho Luyện; nhãn, giờ và số câu theo đúng các Part đã chọn; ô chọn đủ 7 Part là cả đề', () => {
   const T = load();
   const X = T.exam;
@@ -224,7 +218,7 @@ test('C3-02 (màn hình): nhóm "Từng Part" là ô đánh dấu (không phải
   assert.doesNotMatch(out, /name="scope" value="all" checked/, 'đã chọn Part thì không còn "Cả đề"');
 });
 
-// ---------- C3-05: Luyện nghe có tốc độ, tiến 5 giây, lời thoại sau khi chọn ----------
+// ---------- Luyện nghe có tốc độ, tiến 5 giây, lời thoại sau khi chọn ----------
 /** Loại nút trên màn: mỗi nút một nhãn "action:exit", "cmd:next", "answer", "strike"… (không lặp). */
 const BUTTONS = (html) => [...html.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]);
 const idsOf = (html) => [...new Set(BUTTONS(html).map((b) => {
@@ -342,7 +336,7 @@ test('Thi thật: không có nút, ô, hay lời thoại mới của Luyện (g�
   assert.deepEqual(idsOf(room('that', { at: 101 }).out()), ['action:exit', 'answer', 'cmd:ask', 'cmd:mark', 'cmd:next', 'cmd:review']);
   });
 
-// ---------- C3-11: dán lời thoại, chữ đề ở màn Xem lại ----------
+// ---------- Dán lời thoại, chữ đề ở màn Xem lại ----------
 test('C3-11 (domain): chỗ còn thiếu của đề (lời thoại Part 1–4, chữ Part 3–7) và mã buổi, mã bài từ contentKey', () => {
   const T = load();
   const X = T.exam;

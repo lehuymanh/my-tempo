@@ -1,7 +1,5 @@
 /**
- * may-cham, giao-dien-11: bảng dạng câu (TA.sw.TASKS) khớp thang chấm của bộ máy.
- * Câu 1-2 có hai tiêu chí (phát âm 3 + ngữ điệu 3) nên tối đa 6 điểm/câu; tổng Speaking 41, Writing 28.
- * Số của bộ máy đọc thẳng từ engine/src/toeic_grader/grading/validate.py (CRITERIA) và exams/timings.py.
+ * Bảng dạng câu (TA.sw.TASKS) khớp thang chấm và giới hạn thời gian của bộ máy Python (validate.py, timings.py).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

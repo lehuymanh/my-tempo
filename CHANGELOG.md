@@ -2,6 +2,21 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.13.0] — 2026-12-28
+
+Bản này nâng cấp toàn bộ 8 linh vật theo tạo hình mới mềm mại, đáng yêu hơn (thay gấu trúc Măng bằng chú gấu nâu bự Mật), dựng lại 32 khung báo thức Windows, vá lỗi toàn kho mã từ đợt audit 644 tệp, và tinh gọn chú thích mã nguồn.
+
+### Linh vật & khung báo thức Windows
+- **Thay gấu trúc (Măng) bằng gấu nâu bự Mật (`gaunau`):** khăn cổ xanh lá cài mặt giọt mật ong, cảnh rừng thu & hũ mật ong, tiếng kêu riêng (`keu-gaunau.wav`), tự chuyển cài đặt cũ `gautruc` sang `gaunau` để không mất lựa chọn.
+- **Nâng cấp tạo hình cả 8 linh vật** theo concept đã duyệt: tỉ lệ đầu–thân tròn kiểu *mochi*, mắt long lanh nhiều đốm sáng, má đào gạch bóng, viền ấm nổi rõ cả sáng lẫn tối.
+- **Sửa lỗi chuyển động & dựng lại 32 khung báo thức bằng Playwright/Chromium thật** (tổng 5,67 MB, 0 lỗi): sửa đảo duration/delay dáng ăn mừng của `capy`, sửa hướng quay tai cụp (`cup`) khi ăn mừng ở bộ khung `xuong`, và đồng bộ byte `danh-sach.json`/`danh-sach.js`.
+
+### Vá lỗi toàn diện (Audit 644/644 tệp mã nguồn)
+- **An toàn dữ liệu & đồng bộ:** chặn ghi đè `nhip.db` bằng dữ liệu trống khi `/api/state` lỗi tạm (401 tự `reauth()` 1 lần), giữ `setLog` cho thẻ còn sống khi merge 3 chiều outbox, khoá `w.edits` trong `dictation-new.js` theo `segKey` để không ghi đè câu trùng chữ, gắn token chống ghi chéo đề ở `exam-transcribe.js`, dọn timer `exam.js` và listener `alarm.js`/`sw-speaking-practice.js`.
+- **Bảo mật & độ bền công cụ (`tools/`, `Cai-dat-Noi-Viet.cmd`):** dừng ngay khi sai SHA-256 lúc cài, khoá `explain --missing --out` trong dự án, chặn zip-slip Windows (`dict-build.mjs`), giới hạn spin lock & chuẩn hoá `--data` (`alarm.mjs`), kiểm MIME & khoá ghi sau `exiter.sealed()` (`server.mjs`), sửa ReDoS tuyến tính (`pdf.mjs`), chặn OOM/stack overflow (`xlsx.mjs`, `docx.mjs`, `pptx.mjs`), kiểm CRC-32 (`zip.mjs`), chặn khoá `Object.prototype` (`schema.mjs`, `dictation-engine.js`, `vocab.js`), sửa `sniff()` phụ đề JSON > 30 KB (`subtitles.js`), `media-info.mjs`, `exam-pack.mjs`, `learner-dict.mjs`, `alarm-task.mjs`.
+- **Bộ máy Nói & Viết (`engine/`):** loại `TOEIC_ENGINE_KEY` khỏi env tiến trình con, fail-closed khi `engine_key` rỗng, chặn path traversal ở `export_pack()`/`restore()`, thêm `ignoreconfig: True` cho `yt-dlp`, file lock liên tiến trình cho timing, rollback `q*.png` ở `save_writing_exam`, tự lùi an toàn khi thiếu Silero VAD trên Windows, lọc `unheard`, gộp khoảng lặng chồng lấn `fluency`, chặn `NaN`/`Inf` và trả lỗi gọn cho `POST /api/exam/export`.
+- **Kiểm thử & tinh gọn chú thích:** sửa các test lỏng/rò tài nguyên trong `tools/tests/` và `engine/tests/`, bổ sung test hồi quy cho toàn bộ lỗi nghiêm trọng, và dọn gọn khối comment dài/tham chiếu kế hoạch cũ trên toàn bộ kho mã.
+
 ## [2.12.0] — 2026-12-28
 
 Bản này rà soát sửa lỗi toàn diện trên lõi ứng dụng, giao diện và bộ máy Nói & Viết, nâng cấp Chép chính tả & Đọc theo (Shadowing), thêm 5 hành động kèm âm thanh Web Audio cho linh vật, và làm gọn cửa sổ tra từ điển để đọc thoải mái và tắt nhanh hơn.

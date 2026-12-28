@@ -1,9 +1,4 @@
-/**
- * Ghi chú 1 dòng gắn câu — liên kết trực tiếp với TA.notes (state.notes[].ref).
- *   TA.quickNote.render(state, { ref, sessionId, tags, placeholder })
- *   TA.quickNote.bind(root, ctx)
- * Lưu bằng TA.store.update(..., { quiet: true }) và cập nhật trạng thái tại chỗ để không ngắt audio/cuộn.
- */
+/** Ghi chú 1 dòng gắn câu (TA.quickNote → TA.notes): lưu quiet và cập nhật tại chỗ để không ngắt audio/cuộn. */
 (function (TA) {
   'use strict';
 
@@ -136,13 +131,7 @@
     };
   }
 
-  /**
-   * Ghi chữ vào ô nhập lớn (textarea) mà Ctrl Z vẫn lùi được một bước.
-   * Gán el.value hay setRangeText làm trình duyệt xoá lịch sử hoàn tác, nên chọn đoạn rồi chèn bằng
-   * execCommand('insertText'); không chạy được thì mới ghi thẳng và tự bắn sự kiện input.
-   * replaceRange(el, start, end, text, { selStart, selEnd }): thay [start, end) bằng text, chọn lại [selStart, selEnd]
-   * (vị trí tính trong chuỗi mới; mặc định con trỏ nằm sau chữ vừa chèn).
-   */
+  /** Thay đoạn [start, end) trong textarea bằng execCommand('insertText') để giữ lịch sử hoàn tác Ctrl+Z (dự phòng gán trực tiếp). */
   function replaceRange(el, start, end, text, opts = {}) {
     if (!el) return false;
     const before = String(el.value);

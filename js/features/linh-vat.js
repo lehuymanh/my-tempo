@@ -1,8 +1,4 @@
-/**
- * Linh vật đi dạo (docs/ADR-008-linh-vat.md): DOM, kéo thả, 5 hành động, menu, âm thanh Web Audio
- * và mục Cài đặt (TA.linhVatUI). Dữ liệu và hình học thuần nằm ở js/domain/linh-vat.js (TA.linhVat).
- * Tự nấp khi isExamLocked(), ghi âm chép chính tả hoặc in; không đọc dữ liệu học.
- */
+/** Linh vật đi dạo (TA.linhVatUI): DOM, kéo thả, menu, Web Audio; tự nấp khi thi thật/ghi âm/in, không đọc dữ liệu học. */
 (function (TA) {
   'use strict';
 
@@ -94,6 +90,7 @@
   let tmNgu = 0;
   let tmNguBuoc = 0;       // nhịp chuyển sleep -> snooze của hành động Ngủ trưa
   let tmAct = 0;           // thu dọn dáng/act khi đang ngồi yên hoặc xem thử ngủ
+  let tmPet = 0;           // thu dọn hiệu ứng nhấn vuốt ve ngắn
   let tmKiem = 0;
   let tmDem = 0;
   let truoc = 0;
@@ -218,11 +215,7 @@
     return true;
   }
 
-  /**
-   * Trang vẽ lại (lật thẻ, mở phần mới, đổi kích cỡ) có thể đặt nút bấm ngay dưới con vật đang đứng yên: tự chọn chỗ chỉ kiểm lúc
-   * chọn đích, không kiểm chỗ đang đứng. Gọi sau mỗi lần trang đổi: đang đè lên nút thì dời sang chỗ trống gần nhất (đi, nhảy hoặc,
-   * khi không đi lại được, đặt thẳng). Con vật người học thả hoặc cho ngồi yên (P.ngoi) giữ nguyên chỗ, chỉ tránh nút tra từ.
-   */
+  /** Sau khi trang vẽ lại: nếu con vật đứng tự do đè lên nút thì dời sang chỗ trống gần nhất (trạng thái ngồi yên chỉ tránh nút tra từ). */
   function henKiem() {
     clearTimeout(tmKiem);
     tmKiem = setTimeout(kiemChoDau, 150);
@@ -288,11 +281,7 @@
       dung(600);
     }
   }
-  /**
-   * Mép đang đi, đo tối đa mỗi 100 ms: hình SVG đang chạy hoạt ảnh làm bố cục bẩn, nên mỗi lần đọc getBoundingClientRect trong
-   * vòng khung hình là một lần tính lại bố cục (đo được ~30 lần/giây lúc đi dạo). theoDoi() xoá bộ nhớ này khi trang cuộn/đổi.
-   * → { m: mép, trai: mép trái thật của thẻ, khuat: thẻ đã ra khỏi màn hình }.
-   */
+  /** Cache mép đang đi tối đa 100 ms để tránh đọc getBoundingClientRect gây tính lại bố cục liên tục khi SVG chạy hoạt ảnh. */
   let mepDiNho = null;
   function mepDangDi() {
     const t = performance.now();
@@ -547,14 +536,14 @@
 
   // ---------- Bộ tổng hợp âm thanh Web Audio (0 fetch, chạy ở file://, né hook play của alarm.js) ----------
   const HO_SO_AM = {
-    ket: { base: 660, wave: 'triangle', harm: 0.22, harmRatio: 2, cut: 2600, scale: [0, 4, 7, 12] },
-    mun: { base: 392, wave: 'triangle', harm: 0.28, harmRatio: 3, cut: 1650, scale: [0, 3, 7, 10] },
-    corgi: { base: 440, wave: 'triangle', harm: 0.3, harmRatio: 1.5, cut: 2100, scale: [0, 4, 7, 9] },
-    tho: { base: 587, wave: 'sine', harm: 0.26, harmRatio: 2, cut: 2800, scale: [0, 2, 4, 7] },
-    canhcut: { base: 784, wave: 'sine', harm: 0.24, harmRatio: 3, cut: 3600, scale: [0, 4, 7, 11] },
-    capy: { base: 294, wave: 'triangle', harm: 0.2, harmRatio: 2, cut: 1350, scale: [0, 2, 5, 7] },
-    ech: { base: 523, wave: 'sine', harm: 0.18, harmRatio: 2, cut: 1900, scale: [0, 4, 7, 10] },
-    gautruc: { base: 349, wave: 'sine', harm: 0.24, harmRatio: 2.5, cut: 1500, scale: [0, 2, 4, 7] },
+    ket: { base: 659.3, wave: 'triangle', harm: 0.24, harmRatio: 2, cut: 2700, scale: [0, 4, 7, 12], timbre: 'chirp' },
+    mun: { base: 392.0, wave: 'triangle', harm: 0.28, harmRatio: 3, cut: 1700, scale: [0, 3, 7, 10], timbre: 'meow' },
+    corgi: { base: 440.0, wave: 'triangle', harm: 0.26, harmRatio: 1.5, cut: 2150, scale: [0, 4, 7, 12], timbre: 'yip' },
+    tho: { base: 587.3, wave: 'sine', harm: 0.24, harmRatio: 2, cut: 2900, scale: [0, 2, 4, 7], timbre: 'hop' },
+    canhcut: { base: 784.0, wave: 'sine', harm: 0.22, harmRatio: 3, cut: 3800, scale: [0, 4, 7, 11], timbre: 'bell' },
+    capy: { base: 293.7, wave: 'triangle', harm: 0.18, harmRatio: 2, cut: 1280, scale: [0, 2, 5, 7], timbre: 'wood' },
+    ech: { base: 523.3, wave: 'sine', harm: 0.22, harmRatio: 2, cut: 2050, scale: [0, 4, 7, 10], timbre: 'pluck' },
+    gaunau: { base: 246.9, wave: 'triangle', harm: 0.25, harmRatio: 2, cut: 1280, scale: [0, 2, 4, 7], timbre: 'wood' },
   };
   const luKeu = Object.create(null);
 
@@ -658,23 +647,36 @@
         const t = ctx.currentTime + 0.01;
         const a = Math.max(0.15, Math.min(1, vol));
         if (act === 'dao') {
-          not(ctx, { ...p, t, dur: 0.09, f0: hz(p.base, s[0], j), f1: hz(p.base, s[1], j), amp: 0.52 * a, att: 0.008, rel: 0.05 });
-          not(ctx, { ...p, t: t + 0.1, dur: 0.1, f0: hz(p.base, s[1], j), f1: hz(p.base, s[2], j), amp: 0.45 * a, att: 0.008, rel: 0.06 });
+          not(ctx, { ...p, t, dur: 0.085, f0: hz(p.base, s[0], j), f1: hz(p.base, s[1], j), amp: 0.5 * a, att: 0.008, rel: 0.05 });
+          not(ctx, { ...p, t: t + 0.095, dur: 0.11, f0: hz(p.base, s[1], j), f1: hz(p.base, s[2], j), amp: 0.44 * a, att: 0.008, rel: 0.065 });
         } else if (act === 'bieu-dien') {
           [0, 1, 2, 3].forEach((k, i) => {
             const f = hz(p.base, s[k], j);
-            not(ctx, { ...p, t: t + i * 0.125, dur: i === 3 ? 0.28 : 0.14, f0: f, amp: (i === 3 ? 0.65 : 0.55) * a, att: 0.012, rel: i === 3 ? 0.18 : 0.07 });
+            const rel = p.timbre === 'bell' ? 0.24 : (i === 3 ? 0.2 : 0.075);
+            const att = p.timbre === 'flute' ? 0.025 : 0.01;
+            not(ctx, { ...p, t: t + i * 0.12, dur: i === 3 ? 0.3 : 0.145, f0: f, amp: (i === 3 ? 0.64 : 0.52) * a, att, rel });
           });
         } else if (act === 'dua') {
-          not(ctx, { ...p, t, dur: 0.12, f0: hz(p.base, s[0], j), f1: hz(p.base, s[2], j), amp: 0.58 * a, att: 0.009, rel: 0.06 });
-          not(ctx, { ...p, t: t + 0.13, dur: 0.13, f0: hz(p.base, s[2], j), f1: hz(p.base, s[0], j), amp: 0.52 * a, att: 0.009, rel: 0.07 });
-          not(ctx, { ...p, t: t + 0.27, dur: 0.15, f0: hz(p.base, s[1], j), f1: hz(p.base, s[3], j), amp: 0.6 * a, att: 0.008, rel: 0.09 });
+          if (p.timbre === 'meow') {
+            not(ctx, { ...p, t, dur: 0.19, f0: hz(p.base, s[0], j), f1: hz(p.base, s[2] + 1, j), amp: 0.54 * a, att: 0.02, rel: 0.08 });
+            not(ctx, { ...p, t: t + 0.18, dur: 0.21, f0: hz(p.base, s[2] + 1, j), f1: hz(p.base, s[1], j), amp: 0.48 * a, att: 0.018, rel: 0.12 });
+          } else if (p.timbre === 'yip') {
+            not(ctx, { ...p, t, dur: 0.09, f0: hz(p.base, s[0], j), f1: hz(p.base, s[2], j), amp: 0.58 * a, att: 0.006, rel: 0.045 });
+            not(ctx, { ...p, t: t + 0.1, dur: 0.11, f0: hz(p.base, s[1], j), f1: hz(p.base, s[3], j), amp: 0.6 * a, att: 0.006, rel: 0.065 });
+          } else {
+            not(ctx, { ...p, t, dur: 0.115, f0: hz(p.base, s[0], j), f1: hz(p.base, s[2], j), amp: 0.56 * a, att: 0.009, rel: 0.06 });
+            not(ctx, { ...p, t: t + 0.125, dur: 0.125, f0: hz(p.base, s[2], j), f1: hz(p.base, s[0], j), amp: 0.5 * a, att: 0.009, rel: 0.065 });
+            not(ctx, { ...p, t: t + 0.26, dur: 0.16, f0: hz(p.base, s[1], j), f1: hz(p.base, s[3], j), amp: 0.58 * a, att: 0.008, rel: 0.095 });
+          }
         } else if (act === 'ngu') {
-          not(ctx, { ...p, t, dur: 0.42, f0: hz(p.base, s[1], j), f1: hz(p.base, s[0], j), cut: p.cut * 0.65, harm: p.harm * 0.55, amp: 0.36 * a, att: 0.045, rel: 0.28 });
-          not(ctx, { ...p, t: t + 0.36, dur: 0.5, f0: hz(p.base, s[0], j), f1: hz(p.base, s[0] - 2, j), cut: p.cut * 0.55, harm: p.harm * 0.45, amp: 0.3 * a, att: 0.055, rel: 0.36 });
+          not(ctx, { ...p, t, dur: 0.44, f0: hz(p.base, s[1], j), f1: hz(p.base, s[0], j), cut: p.cut * 0.62, harm: p.harm * 0.52, amp: 0.34 * a, att: 0.05, rel: 0.3 });
+          not(ctx, { ...p, t: t + 0.38, dur: 0.52, f0: hz(p.base, s[0], j), f1: hz(p.base, s[0] - 2, j), cut: p.cut * 0.52, harm: p.harm * 0.42, amp: 0.28 * a, att: 0.06, rel: 0.38 });
         } else { // mung
+          const step = p.timbre === 'wood' ? 0.1 : p.timbre === 'yip' ? 0.072 : 0.082;
+          const att = p.timbre === 'flute' ? 0.022 : p.timbre === 'pluck' ? 0.005 : 0.009;
           [0, 1, 2, 3].forEach((k, i) => {
-            not(ctx, { ...p, t: t + i * 0.085, dur: i === 3 ? 0.32 : 0.15, f0: hz(p.base, s[k], j), amp: (i === 3 ? 0.68 : 0.52) * a, att: 0.009, rel: i === 3 ? 0.22 : 0.08 });
+            const rel = p.timbre === 'bell' && i === 3 ? 0.28 : (i === 3 ? 0.22 : 0.08);
+            not(ctx, { ...p, t: t + i * step, dur: i === 3 ? 0.34 : 0.145, f0: hz(p.base, s[k], j), amp: (i === 3 ? 0.66 : 0.5) * a, att, rel });
           });
         }
       } catch { duPhongAudio(ma, vol); }
@@ -817,6 +819,13 @@
         bamCuoi = now;
       }
       P.ngu = false;
+      if (ui.choi) {
+        clearTimeout(tmPet);
+        ui.choi.classList.remove('is-pet');
+        void ui.choi.getBoundingClientRect();
+        ui.choi.classList.add('is-pet');
+        tmPet = setTimeout(() => { tmPet = 0; if (ui.choi) ui.choi.classList.remove('is-pet'); }, 340);
+      }
       chayHanhDong(act, { keu: true });
       if (P.ngoi && act !== 'dao') nguGat();
     }
@@ -851,9 +860,10 @@
   function moMenu(x, y) {
     const m = buildMenu();
     truocMenu = document.activeElement;
+    const con = LV.conOf(cai().con);
     const acts = LV.HANH_DONG.map((a) => `<button type="button" class="linh-vat__menu-act" role="menuitem" data-lv-thu-act="${a.id}" title="${a.moTa}">${a.ten}</button>`).join('');
     const cmds = LV.menuMuc(P.ngoi).map((it) => `<button type="button" class="menu__item" role="menuitem" data-lv-menu="${it.id}">${it.nhan}</button>`).join('');
-    m.innerHTML = `<div class="linh-vat__menu-nhan">5 hành động</div><div class="linh-vat__menu-acts">${acts}</div>${cmds}`;
+    m.innerHTML = `<div class="linh-vat__menu-nhan">${con ? `${con.ten} · ` : ''}5 hành động</div><div class="linh-vat__menu-acts">${acts}</div>${cmds}`;
     m.hidden = false;
     boQuaTieuDiem = 0;
     const w = m.offsetWidth;
@@ -952,12 +962,14 @@
     clearTimeout(tmKiem); tmKiem = 0;
     clearTimeout(tm); tm = 0;
     clearTimeout(tmAct); tmAct = 0;
+    clearTimeout(tmPet); tmPet = 0;
     clearTimeout(tmNgu); tmNgu = 0;
     clearTimeout(tmNguBuoc); tmNguBuoc = 0;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (keo) { clearTimeout(keo.lau); keo = null; }
     dongMenu();
     datAct(ui.choi, '');
+    if (ui.choi) ui.choi.classList.remove('is-pet');
     if (ui.root) { ui.root.classList.remove('is-dragging'); ui.root.hidden = true; }
   }
 
@@ -1197,15 +1209,19 @@
       if (!ma || !s) return;
       (cardTimers[ma] || []).forEach(clearTimeout);
       cardTimers[ma] = [];
+      const setPressed = (activeId) => {
+        card.querySelectorAll('[data-lv-card-act]').forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.lvCardAct === activeId)));
+      };
+      setPressed(act);
       const dangMap = { dao: 'hop', 'bieu-dien': 'ring', mung: 'cheer', dua: 'idle', ngu: 'sleep' };
       dat(s, dangMap[act] || 'cheer');
       datAct(choi, act);
       amThanh.phatHanhDong(ma, act);
       if (act === 'ngu') {
         cardTimers[ma].push(setTimeout(() => { if (s.isConnected) dat(s, 'snooze'); }, 2200));
-        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); } }, 5200));
+        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); setPressed(''); } }, 5200));
       } else {
-        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); } }, act === 'bieu-dien' ? 3200 : 2200));
+        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); setPressed(''); } }, act === 'bieu-dien' ? 3200 : 2200));
       }
     };
     veLai();
@@ -1245,6 +1261,7 @@
     const off2 = TA.bus.on('linh-vat:doi', () => { if (sec.isConnected) setTimeout(veLai, 0); });
     ctx.cleanup(() => {
       Object.values(cardTimers).forEach((list) => list.forEach(clearTimeout));
+      sec.querySelectorAll('[data-lv-card-act][aria-pressed="true"]').forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
       if (io) io.disconnect();
       if (typeof off === 'function') off();
       if (typeof off2 === 'function') off2();

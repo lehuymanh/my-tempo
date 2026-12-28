@@ -1,15 +1,5 @@
 #!/usr/bin/env node
-/**
- * CLI cục bộ cho Từ điển Hình ảnh "4800 Visual TOEIC Words" (lưu trong tai-lieu/visual-toeic/, không vào git).
- *   node tools/visual-dict.mjs extract <đường-dẫn-pdf> [--force]
- *   node tools/visual-dict.mjs detect --pages 2-25 [--debug-dir <dir>] [--json-out <file>]
- *   node tools/visual-dict.mjs render [--stage 1] [--with-meanings]
- *   node tools/visual-dict.mjs build <đường-dẫn-pdf> [--stage 1]
- *   node tools/visual-dict.mjs status
- *   node tools/visual-dict.mjs pack [--from <thư-mục-có-catalog.js>] [--out <tệp.zip>] [--book 4800|oxford]   gói dữ liệu sách (cả hai hoặc một sách) thành một tệp .zip
- *   node tools/visual-dict.mjs catalog [--root <thư-mục-visual-toeic>] [--out <tệp>]      dựng lại catalog.js từ data/stage-*.json (Node thuần, không cần Python, không dựng ảnh)
- *   node tools/visual-dict.mjs words-merge --in <thư-mục-lô> [--root <thư-mục>] [--force] [--dry-run]   gộp lô từ (Stage chỉ có từ) thành data/stage-NN.json
- */
+/** CLI cục bộ dựng/đóng gói Từ điển Hình ảnh trong tai-lieu/visual-toeic/: extract | detect | render | build | status | pack | catalog | words-merge. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

@@ -1,8 +1,5 @@
 /**
- * Nhóm "cai-dat-cua-so" (đợt 4): nhiều cửa sổ, Cài đặt, sao lưu, giao diện chung.
- *  giao-dien-chung-1: hai cửa sổ cùng mất kết nối rồi cùng đóng: hộp thư đi mỗi cửa sổ một khoá, lần mở sau gửi đủ cả hai,
- *                     gộp phần sửa khác ô, báo khi cùng ô.
- * Chạy trong vm với DOM, fetch, EventSource giả (giống persona-loi.test.mjs, nhưng nhiều tab dùng chung localStorage).
+ * Nhóm "cai-dat-cua-so": nhiều cửa sổ, Cài đặt, sao lưu, giao diện chung trong vm dùng chung localStorage.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,6 +42,7 @@ function newServer(state) {
           if (i >= 0) this.state.vocab[i] = o.value; else this.state.vocab.push(o.value);
         } else if (o.op === 'put' && o.coll === 'meta') this.state[o.id] = o.value;
         else if (o.op === 'del' && o.coll === 'vocab') this.state.vocab = this.state.vocab.filter((v) => v.id !== o.id);
+        else if (o.op === 'setLog' && o.coll === 'reviewLog') this.state.reviewLog = Array.isArray(o.values) ? o.values : [];
         this.rev += 1;
       }
     },
@@ -597,5 +595,72 @@ test('remote.files.get và files.all tự reauth + retry 1 lần khi gặp 401; 
     fileFails = true;
     const empty = await tab.TA.storage.files.all();
     assert.deepEqual(plain(empty), [], 'files.all bắt lỗi trả []');
+  } finally { tab.dispose(); }
+});
+
+test('tải dữ liệu lỗi HTTP 500: init() từ chối rõ và KHÔNG gọi /api/import (không xoá DB)', async () => {
+  const server = seedServer();
+  let importCalls = 0;
+  server.onFetch = async (u, _opts, resp) => {
+    if (u === '/api/state') return resp(500, { ok: false, error: 'lỗi DB' });
+    if (u === '/api/import') { importCalls += 1; return resp(200, { ok: true, rev: 2 }); }
+    return null;
+  };
+  const tab = loadTab(server);
+  try {
+    await assert.rejects(() => tab.TA.store.init(), (e) => e.status === 500 && /HTTP 500/.test(e.message));
+    assert.equal(importCalls, 0, 'không được ghi đè DB khi tải /api/state thất bại');
+    assert.equal(server.imported, undefined);
+  } finally { tab.dispose(); }
+});
+
+test('/api/state trả 401: tự reauth() đúng 1 lần rồi tải thành công', async () => {
+  const server = seedServer();
+  let cookieValid = false;
+  let headCalls = 0;
+  let stateCalls = 0;
+  server.onFetch = async (u, opts, resp) => {
+    if (u === '/' && opts.method === 'HEAD') {
+      headCalls += 1;
+      cookieValid = true;
+      return resp(200, {});
+    }
+    if (u === '/api/state') {
+      stateCalls += 1;
+      if (!cookieValid) return resp(401, { ok: false, error: '401' });
+    }
+    return null;
+  };
+  const tab = loadTab(server);
+  try {
+    await tab.TA.store.init();
+    assert.equal(headCalls, 1);
+    assert.equal(stateCalls, 2);
+    assert.equal(tab.TA.store.get().vocab.length, 2);
+  } finally { tab.dispose(); }
+});
+
+test('replayOutbox khi rev máy chủ đã tiến vẫn giữ setLog cho thẻ còn sống', async () => {
+  const server = seedServer();
+  const storage = makeStorage();
+  // Máy chủ tiến rev lên 3 sau khi thẻ w-deleted đã bị xoá ở nơi khác
+  server.apply([
+    { op: 'put', coll: 'vocab', id: 'w-agenda', value: { ...word(server, 'w-agenda'), note: 'ghi chú mới' } },
+    { op: 'put', coll: 'vocab', id: 'w-vendor', value: { ...word(server, 'w-vendor'), note: 'đã sửa' } },
+  ]);
+  const liveRow = { t: 1000, c: 'w-agenda', g: 3 };
+  const deadRow = { t: 1001, c: 'w-deleted', g: 3 };
+  storage.setItem('nhip-toeic:outbox:old', JSON.stringify({
+    at: '2026-12-28T00:00:00.000Z', baseRev: 1, bases: {},
+    ops: [{ op: 'setLog', coll: 'reviewLog', values: [liveRow, deadRow] }],
+  }));
+  const tab = loadTab(server, { storage });
+  try {
+    await tab.TA.store.init();
+    const sent = server.applied.filter((o) => o.op === 'setLog' && o.coll === 'reviewLog');
+    assert.equal(sent.length, 1);
+    assert.deepEqual(plain(sent[0].values), [liveRow]);
+    assert.deepEqual(plain(server.state.reviewLog), [liveRow]);
+    assert.deepEqual(boxKeys(storage), []);
   } finally { tab.dispose(); }
 });

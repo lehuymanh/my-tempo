@@ -9,8 +9,7 @@ checks; progress is read back from the database.
 What leaves the machine is what the paste-into-Claude way sends: the grading prompt, the
 transcripts and numbers of a Speaking test (never audio), or the typed answers and pictures of a
 Writing test. Claude Code keeps no transcript of the run (`--no-session-persistence`) and the app
-does not log the stream. ANTHROPIC_API_KEY is removed from the child's environment, so Claude
-Code always uses the plan login, never a billed key.
+does not log the stream. ANTHROPIC_API_KEY and TOEIC_ENGINE_KEY are removed from the child env.
 """
 
 from __future__ import annotations
@@ -82,6 +81,7 @@ def find_claude() -> Argv | None:
 def child_env() -> dict[str, str]:
     env = dict(os.environ)
     env.pop("ANTHROPIC_API_KEY", None)
+    env.pop("TOEIC_ENGINE_KEY", None)
     return env
 
 
@@ -246,9 +246,7 @@ class ClaudeCodeGrader:
             return self.writing.questions(session_id), self.writing.grades(session_id)
         if missing := self.grades.unanalyzed(session_id):
             raise ClaudeCodeError(
-                "Chưa phân tích xong câu "
-                + ", ".join(map(str, missing))
-                + ". Đợi phân tích xong."
+                "Chưa phân tích xong câu " + ", ".join(map(str, missing)) + ". Đợi phân tích xong."
             )
         return self.grades.questions(session_id), self.grades.grades(session_id)
 

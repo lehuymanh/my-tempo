@@ -1,11 +1,4 @@
-/**
- * Gói đề thi thử (buổi + tệp nghe/ảnh) thành một zip để chép sang máy cài Nhịp.
- * Không vào git, không vào gói phát hành. Nhập ở trang Bài tập → Nhập gói đề… (cần mở bằng biểu tượng Nhịp).
- *
- *   packExam({ sessionDir, mediaDir, out }) → { out, bytes, id, title, exercises, questions, files, skipped }
- *   installExamPack(zipPath, { root, build }) → { id, title, exercises, questions, files, backup, kept, answersChanged, localOnly }
- *   mergeLocalSession(pack, local)            nhập lại vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống
- */
+/** Đóng gói (`packExam`), cài đặt (`installExamPack`) và gộp giữ dữ liệu cục bộ (`mergeLocalSession`) cho gói đề thi thử (.zip). */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -43,9 +36,16 @@ function writeBuf(stream, buf) {
 function pipeFile(stream, file) {
   return new Promise((resolve, reject) => {
     const rs = fs.createReadStream(file);
-    rs.on('error', reject);
-    rs.on('end', resolve);
-    rs.on('data', (c) => { if (!stream.write(c)) rs.pause(), stream.once('drain', () => rs.resume()); });
+    let done = false;
+    const onFail = (err) => { if (done) return; done = true; rs.destroy(); stream.off('error', onFail); reject(err); };
+    const onEnd = () => { if (done) return; done = true; stream.off('error', onFail); resolve(); };
+    rs.on('error', onFail);
+    stream.on('error', onFail);
+    rs.on('end', onEnd);
+    rs.on('data', (c) => {
+      if (done) return;
+      if (!stream.write(c)) { rs.pause(); stream.once('drain', () => { if (!done) rs.resume(); }); }
+    });
   });
 }
 

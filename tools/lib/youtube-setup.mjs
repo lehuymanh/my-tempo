@@ -1,11 +1,4 @@
-/**
- * Cài hoặc cập nhật trình tải YouTube của bộ máy Nói & Viết (docs/luu-tru/ke-hoach-p6-speaking.md, P6.1).
- * YouTube hay đổi cách phát video nên yt-dlp cần cập nhật thường xuyên; máy đã cài Nói & Viết trước bản 2.2.0 chưa có
- * phần YouTube. Một nút trong trang (POST /api/sw-youtube-setup, tools/server.mjs) chạy, chỉ khi người học bấm:
- *   uv sync --inexact --no-dev --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs   (trong engine/)
- * --inexact: không gỡ gói nào đang có; uv tải gói từ PyPI (yt-dlp: Unlicense, yt-dlp-ejs, deno: MIT; engine/LICENSES.md).
- * uv được dò như trình cài Nói & Viết (Cai-dat-Noi-Viet.cmd, tools/mac/cai-noi-viet.sh).
- */
+/** Cài/cập nhật yt-dlp và yt-dlp-ejs trong engine/ qua `uv sync --inexact --no-dev --extra youtube` (chỉ chạy khi người học bấm). */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

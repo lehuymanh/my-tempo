@@ -1,14 +1,4 @@
-/**
- * Gặp lại trong đề: tìm câu tiếng Anh thật chứa một từ trong các bài người học ĐÃ LÀM XONG (đề ETS, bài tập lớp…).
- * Số lần gặp từ trong ngữ cảnh tương quan với mức học (Uchihara et al., 2019; docs/nghien-cuu-on-tu-vung.md).
- *
- * - Chỉ bài có status 'done': đề chưa làm không bị lộ (câu Part 5 được điền đáp án đúng vào chỗ trống).
- * - Nguồn câu: đề bài có chỗ trống ___ điền bằng lựa chọn đúng (chỉ khi có đáp án, không đoán); đoạn văn Part 6/7 tách
- *   thành câu, chỗ trống "(131) ___" điền bằng lựa chọn đúng của câu 131 (không có đáp án thì bỏ câu đó); câu hỏi Part 3/4/7
- *   và lựa chọn đúng dài từ 3 từ.
- * - So khớp theo TA.vocab.clozeRe (cùng luật với thẻ điền từ: dạng biến đổi, cụm nhiều từ, bỏ phần trong ngoặc).
- * Không gọi mạng; chỉ đọc state.exercises trên máy.
- */
+/** Gặp lại trong đề: trích câu thật từ bài đã làm xong (status 'done') khớp TA.vocab.clozeRe, không gọi mạng. */
 (function (TA) {
   'use strict';
 

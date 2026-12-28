@@ -1,12 +1,4 @@
-/**
- * Studio Sơ đồ Mermaid 2 cột (Mẫu 2) — dùng chung cho Ghi chép & Cornell buổi học.
- * Dùng native <dialog closedby="any"> + showModal() (không gắn role="dialog"/aria-modal, không khoá overflow body).
- *
- *   TA.mermaidStudio.open({ mode: 'create'|'edit', code, title, onCommit })
- *   TA.mermaidStudio.openLightbox({ code, title })
- *   TA.mermaidStudio.copyCode(code)
- *   TA.mermaidStudio.bindEditable({ container, getMarkdown, setMarkdown, onMutated })
- */
+/** Studio Sơ đồ Mermaid 2 cột (TA.mermaidStudio): dùng native <dialog closedby="any"> + showModal(). */
 (function (TA) {
   'use strict';
 

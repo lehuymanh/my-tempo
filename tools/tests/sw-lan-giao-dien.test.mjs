@@ -1,7 +1,4 @@
-/**
- * Nhóm Nói & Viết, giao diện (GY-NV-1..5, C4-04, C4-07): toast có nút đóng khi hiện lâu hoặc báo lỗi,
- * sw-self-check dùng đúng khoá { type }, beep() không treo khi AudioContext bị tạm dừng.
- */
+/** Kiểm thử giao diện Nói & Viết: toast, tự đánh giá, beep(), chữ trên màn và thư viện đề. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 // ---------------------------------------------------------------------------
-// GY-NV-2: toast
+// Toast
 // ---------------------------------------------------------------------------
 function loadToast() {
   const timers = [];
@@ -122,8 +119,7 @@ test('C4-07: beep() trả lời trong ~2 giây dù AudioContext tạm dừng (on
 });
 
 // ---------------------------------------------------------------------------
-// GY-NV-3: chữ trên màn (đã chốt: "mốc" thành "chỗ bắt đầu từng câu"; giữ "bộ máy Nói & Viết" nhưng
-// lần đầu ở mỗi màn có lời giải thích; "Claude" chỉ ở chỗ hướng dẫn kết nối và trong lời nhắn dán cho Claude)
+// Chữ trên màn Nói & Viết
 // ---------------------------------------------------------------------------
 function codeLines(rel) {
   return read(rel).split('\n').map((l, i) => ({ n: i + 1, t: l }))
@@ -157,7 +153,7 @@ test('GY-NV-3: lần đầu nhắc "bộ máy Nói & Viết" ở màn xem lại 
 
 test('GY-NV-3: "Claude" trong mô tả đổi thành "trợ lý AI"; còn ở chỗ hướng dẫn kết nối', () => {
   const lib = read('js/features/sw-library.js');
-  assert.ok(!/hoàn thiện\.<\/p>/.test(lib) || !/bạn hoặc Claude/.test(lib), 'mô tả nhập đề Writing không nhắc Claude');
+  assert.ok(!/bạn hoặc Claude/.test(lib), 'mô tả nhập đề Writing không nhắc Claude');
   assert.ok(!/Nhờ Claude đánh dấu/.test(lib));
   assert.ok(!/Nhờ Claude điền giúp/.test(read('js/features/sw-writing-edit.js')));
 });
@@ -189,7 +185,7 @@ function loadLib() {
 const EXAM = (over = {}) => ({ id: 'video:de-1', kind: 'video', title: 'Đề thử', ready: true, builtin: false, renamable: true, ...over });
 
 // ---------------------------------------------------------------------------
-// GY-NV-1: danh sách đề lên trên, khối Thêm đề gập lại
+// Danh sách đề và khối Thêm đề
 // ---------------------------------------------------------------------------
 test('GY-NV-1: danh sách đề nằm trước khối Thêm đề; khối Thêm đề là <details> gập sẵn, giữ nguyên hai thẻ nhập', () => {
   const TA = loadLib();
@@ -214,7 +210,7 @@ test('GY-NV-1: mã mở khối Thêm đề khi có việc đang chạy, máy tr�
 });
 
 // ---------------------------------------------------------------------------
-// GY-NV-4: thẻ đề, nút chính tách khỏi nút ít dùng
+// Thẻ đề và menu thao tác ít dùng
 // ---------------------------------------------------------------------------
 test('GY-NV-4: Đổi tên, Xuất gói đề, Tách đề, Xoá đề nằm trong menu "Thao tác khác"; Làm bài, Luyện câu ở ngoài', () => {
   const TA = loadLib();
@@ -252,7 +248,7 @@ test('GY-NV-4: menu thả không bị cắt bởi content-visibility của thẻ
 });
 
 // ---------------------------------------------------------------------------
-// GY-NV-5: nút mờ có lý do ngay cạnh
+// Nút mờ có lý do ngay cạnh
 // ---------------------------------------------------------------------------
 test('GY-NV-5: "Tạo đề Writing" mờ khi chưa chọn tệp, có dòng lý do và aria-describedby', () => {
   const TA = loadLib();

@@ -55,7 +55,7 @@ def test_video_import_routes_require_origin(app):
 
 
 def test_json_bodies_are_capped(app):
-    """Pentest F-14: JSON bodies are read with a cap (413), declared or chunked."""
+    """JSON bodies are read with a cap (413), declared or chunked."""
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     origin = {"Origin": "http://127.0.0.1:8765", "Content-Type": "application/json"}
     big = b'{"exam_id": "' + b"x" * (1024 * 1024 + 10) + b'"}'

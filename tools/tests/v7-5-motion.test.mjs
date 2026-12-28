@@ -1,16 +1,4 @@
-/**
- * Kiểm thử hợp đồng Chuyển động & Giao diện v7-5 (L3, L4, L5):
- * - boot.js: áp data-motion từ localStorage trước lần vẽ đầu
- * - motion.js: LEVELS = ['full','subtle','off'], apply(), level(), isFull(), reduced(),
- *              countUp() chỉ rAF khi isFull() & huỷ _countRaf cũ, stagger() chỉ gắn .motion-in khi isFull()
- * - app.js: đồng bộ TA.motion.apply(settings.motion) lúc boot và store:change
- * - router.js: View Transitions khi chuyển route thật & !reduced(), tuyệt đối tắt ở phòng thi/Speaking/Writing (Q4)
- * - ui.js: toast hover-pause (tạm dừng khi hover/focus, tiếp tục phần còn lại khi rời)
- * - CSS L4: --media-bg đồng nhất 3 khối, @font-face size-adjust, scaleX(var(--pct)), 3 mức data-motion,
- *           hit-area .sw-mk-tl-handle >= 24px, safe-area-inset-bottom, @media print, 100dvh, touch-action, overscroll-behavior, mw-pop-in
- * - Features L5: settings.js mục Chuyển động, views.js --pct, review.js mouse-only flip,
- *                dashboard.js / sw-review.js / sw-writing-review.js countUp có điều kiện ctx.animate && TA.motion.isFull()
- */
+/** Kiểm thử hệ thống chuyển động (boot, motion, app, router, toast hover-pause, CSS và tính năng). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -202,7 +190,7 @@ test('v7-5.2 motion.js: LEVELS, apply(), level(), isFull(), reduced(), countUp()
 });
 
 // ============================================================================
-// 3. app.js & router.js (View Transitions + Q4 guard)
+// 3. app.js & router.js (View Transitions)
 // ============================================================================
 
 test('v7-5.3 app.js & router.js: áp settings.motion lúc boot/store:change; View Transitions tắt ở phòng thi và SW (Q4)', () => {
@@ -211,7 +199,16 @@ test('v7-5.3 app.js & router.js: áp settings.motion lúc boot/store:change; Vie
 
   const routerSrc = read('js/core/router.js');
   assert.match(routerSrc, /startViewTransition/, 'router.js phải hỗ trợ document.startViewTransition');
-  assert.match(routerSrc, /exam|sw-speaking-practice|sw-writing-practice|focus/, 'router.js phải loại trừ phòng thi / Speaking / Writing khỏi View Transitions (Q4)');
+  const setMatch = routerSrc.match(/const STATIC_PAGE_IDS\s*=\s*new Set\(\[([^\]]+)\]\)/);
+  assert.ok(setMatch, 'router.js phải khai báo STATIC_PAGE_IDS');
+  for (const id of ['exam', 'sw-speaking-practice', 'sw-writing-practice', 'sw-marker']) {
+    assert.ok(setMatch[1].includes(`'${id}'`), `STATIC_PAGE_IDS phải chứa ${id}`);
+  }
+  assert.match(
+    routerSrc,
+    /const useVT =[\s\S]*?!isStaticRoute\(prevPath,\s*prevPage\)\s*&&\s*!isStaticRoute\(path,\s*page\)[\s\S]*?!prevFocusMode\s*&&\s*!focusMode/,
+    'useVT phải loại trừ trang tĩnh (phòng thi / Speaking / Writing / đánh mốc) và focus mode',
+  );
 });
 
 // ============================================================================

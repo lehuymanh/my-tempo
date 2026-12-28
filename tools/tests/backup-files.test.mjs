@@ -1,12 +1,5 @@
 /**
- * Sao lưu kèm tệp (js/domain/backup.js) và kho tệp (js/core/storage.js, js/core/remote.js, js/core/upload.js);
- * docs/luu-tru/ke-hoach-v3.md mục 0.2, dòng 1(c) và 10.
- *  - exportData({ includeFiles }): tệp lớn, video, phần vượt tổng bị bỏ qua và ghi vào filesSkipped, KHÔNG BAO GIỜ bị đọc blob;
- *    hỏi lại trước khi đọc tệp nào; parse nhận bản sao lưu có filesSkipped; hộp thoại khôi phục nêu số bài chép và tệp thiếu.
- *  - TA.storage.files.list(): chỉ siêu dữ liệu, ở cả IndexedDB (giả lập) lẫn chế độ máy chủ.
- *  - files.restore (chế độ máy chủ): tệp > 16 MB đi qua TA.upload.send (chia khúc), tệp nhỏ giữ một PUT; tên và kiểu của Blob
- *    không có .name truyền qua tuỳ chọn name, type.
- * Chạy trong vm, không trình duyệt, không mạng: Blob, FileReader, IndexedDB, fetch, XMLHttpRequest đều là bản giả.
+ * Sao lưu kèm tệp (backup.js) và kho tệp (storage.js, remote.js, upload.js) trong vm giả lập, không trình duyệt hay mạng.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,10 +1,4 @@
-/**
- * Bài tập & kết quả, sổ lỗi sai.
- *  - Mỗi bài có thể ghi “dự đoán % đúng” trước khi làm → so sánh với kết quả thật
- *    để luyện tự đánh giá (Bjork, Dunlosky & Kornell, 2013).
- *  - Lỗi sai ghi mức tự tin lúc chọn; lỗi “rất chắc mà vẫn sai” được đánh dấu
- *    vì sửa những lỗi này mang lại hiệu quả cao (hypercorrection — Metcalfe, 2017).
- */
+/** Bài tập, kết quả, dự đoán % đúng và sổ lỗi sai (gồm mức tự tin để đánh dấu lỗi hypercorrection). */
 (function (TA) {
   'use strict';
 

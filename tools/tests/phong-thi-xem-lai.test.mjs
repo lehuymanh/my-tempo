@@ -1,8 +1,4 @@
-/**
- * Phòng thi, phần xem lại và thẻ đề (nhóm Phòng thi 1): lời giải thích hai chế độ trên thẻ đề (GY-NDR-2), lưới câu và lọc theo Part ở
- * màn Xem lại (C3-04, C3-08), đoạn văn Part 6–7 in một lần cho cả cụm câu (C3-09), tổng kết câu sai của quiz giữ lời giải thích và lời
- * thoại (C3-10), bản sửa lời giải thích của người học ở lớp phủ riêng (C3-13). Đề là bài mẫu của kho hoặc tự đặt.
- */
+/** Kiểm thử xem lại đề và thẻ đề: hai chế độ giải thích, lưới/lọc Part, cụm đoạn văn và lớp phủ sửa giải thích. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

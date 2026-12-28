@@ -1,14 +1,6 @@
 /**
- * Bộ chuyển động chung của linh vật sinh bằng tools/linh-vat.mjs: một bộ keyframes cho đủ tám dáng
- * (idle, ring, sleep, snooze, cheer, hop, held, land), chạy cho mọi loài; chỉ biên độ đổi theo bộ phận của con.
- *
- * Luật (docs/ADR-008-linh-vat.md):
- *   --b là một phách (giây); dáng ring chạy theo phách (chu kỳ b hoặc 2b). Bàn chân ở 86 % (y = 344).
- *   hop: một chu kỳ 0,52 giây; 0 % là lúc chạm đất; phần bay 22–80 % (ga = 0 ngoài khoảng đó).
- *   .canh và .che ẩn khi đi dạo (css/linh-vat.css). Mọi class bị giới hạn dưới .<mã>; id, keyframes mang tiền tố <mã>-.
- *   transform-box: view-box (css/linh-vat.css) nên transform-origin tính bằng px của khung 400 × 400.
- * Cái hồn nằm ở chỗ: nảy và ép dẹt theo phách, đầu trễ hơn thân, tai và đuôi trễ hơn đầu (tay đối pha), mắt chớp lệch nhịp thở,
- * vài cử động nhỏ hiếm (giật tai, vẫy đuôi một tràng, liếc mắt), mỗi bộ phận một chu kỳ riêng nên không lặp máy móc.
+ * Bộ chuyển động chung cho con xuong (8 dáng). --b là một phách (giây), chân ở y = 344, hop = 0.52s (bay 22–80%).
+ * Mọi bộ chọn scoped dưới .<mã>; transform-box: view-box (px của khung 400 × 400).
  */
 import { n } from './xuong.mjs';
 
@@ -35,6 +27,7 @@ const sc = (a, b) => (b === undefined ? `scale(${n(a)})` : `scale(${n(a)},${n(b)
 
 export function sinhCss(mt, L, ma) {
   const A = bienDo(mt);
+  const rt = mt.tai.dang === 'cup' ? rn : rd;   // tai cụp rủ xuống nên hướng vểnh ra ngoài ngược với tai dựng
   const P = `.${ma}`;
   const nm = (t) => `${ma}-${t}`;
   const B = 'var(--b,.46s)';
@@ -112,7 +105,7 @@ export function sinhCss(mt, L, ma) {
   rule(any('.bong', 'ring'), '', `${K('r-bong', '', [['0%,100%', sc(1.04, 1), 'ease-out'], ['38%', sc(0.86, 1), 'ease-in']])} ${B} linear infinite`);
   rule(any('.dau', 'ring'), '', `${K('r-dau', '', [['0%,100%', `${ty(6)} ${r(8)}`], ['25%', `${ty(-7)} ${r(1)}`], ['50%', `${ty(6)} ${r(-8)}`], ['75%', `${ty(-7)} ${r(-1)}`]])} ${U} ease-in-out infinite`);
   rule(any('.mat', 'ring'), sc(1.07), '');
-  if (A.tai) { const a = A.tai; rule(any('.tai', 'ring'), '', `${K('r-tai', '', [['0%,100%', rd(-12 * a)], ['50%', rd(16 * a)]])} ${U} ease-in-out .06s infinite`); }
+  if (A.tai) { const a = A.tai; rule(any('.tai', 'ring'), '', `${K('r-tai', '', [['0%,100%', rt(-12 * a)], ['50%', rt(16 * a)]])} ${U} ease-in-out .06s infinite`); }
   if (A.tay) { const a = A.tay; rule(any('.tay', 'ring'), '', `${K('r-tay', '', [['0%,100%', rn(18 * a)], ['50%', rn(64 * a)]])} ${U} ease-in-out infinite`); out.push(`${S('ring', '.tay.P')}{animation-delay:calc(var(--b,.46s)*-1)}`); }
   if (A.duoi) { const a = A.duoi; rule(any('.duoi', 'ring'), '', `${K('r-duoi', '', [['0%,100%', r(-22 * a)], ['50%', r(24 * a)]])} ${U} ease-in-out .08s infinite`); }
   if (A.chan) { rule(any('.chan', 'ring'), '', `${K('r-chan', '', [['0%,50%,100%', 'none'], ['25%', ty(-6)]])} ${U} ease-in-out infinite`); out.push(`${S('ring', '.chan.P')}{animation-delay:calc(var(--b,.46s)*-1)}`); }
@@ -153,7 +146,7 @@ export function sinhCss(mt, L, ma) {
   rule(any('.dau', 'cheer'), '', `${K('c-dau', '', [['0%', 'none'], ['17%', ty(9)], ['32%', `${ty(-4)} ${r(-4)}`], ['48%', r(7)], ['66%', ty(11)], ['77%', `${ty(-4)} ${r(-5)}`], ['88%', ty(4)], ['100%', r(-3)]])} ${ci}, ${K('c-dau2', r(-3), [['0%,100%', 'none'], ['50%', `${ty(2)} ${r(6)}`]])} ${cl}`);
   // tay, cánh giơ chếch ra ngoài (cánh khoảng 95–100 độ, tay không quá 125 độ): giơ thẳng đứng thì nằm gọn sau đầu, không ai thấy
   if (A.tay) { const a = mt.tay.dang === 'canh' ? 0.72 : Math.min(A.tay, 0.88); const x = rn(132 * a); rule(any('.tay', 'cheer'), x, `${K('c-tay', '', [['0%', rn(20 * a)], ['16%', rn(60 * a)], ['28%', rn(120 * a)], ['36%', rn(95 * a)], ['44%', rn(140 * a)], ['52%', rn(100 * a)], ['62%', rn(142 * a)], ['72%', rn(110 * a)], ['100%', x]])} ${ci}, ${K('c-tay2', x, [['0%,100%', 'none'], ['50%', rn(-18 * a)]])} ${cl}`); }
-  if (A.tai) { const a = A.tai; rule(any('.tai', 'cheer'), '', `${K('c-tai', '', [['0%,100%', 'none'], ['17%', rd(10 * a)], ['30%', rd(-22 * a)], ['44%', rd(16 * a)], ['66%', rd(22 * a)], ['78%', rd(-14 * a)], ['90%', rd(6 * a)]])} ${ci}, ${K('c-tai2', '', [['0%,100%', rd(-3 * a)], ['50%', rd(8 * a)]])} ${cl}`); }
+  if (A.tai) { const a = A.tai; rule(any('.tai', 'cheer'), '', `${K('c-tai', '', [['0%,100%', 'none'], ['17%', rt(10 * a)], ['30%', rt(-22 * a)], ['44%', rt(16 * a)], ['66%', rt(22 * a)], ['78%', rt(-14 * a)], ['90%', rt(6 * a)]])} ${ci}, ${K('c-tai2', '', [['0%,100%', rt(-3 * a)], ['50%', rt(8 * a)]])} ${cl}`); }
   if (A.duoi) { const a = A.duoi; rule(any('.duoi', 'cheer'), '', `${K('c-duoi', '', [['0%,100%', 'none'], ['15%', r(-10 * a)], ['27%', r(16 * a)], ['45%', r(-18 * a)], ['57%', r(22 * a)], ['66%', r(-24 * a)], ['76%', r(18 * a)], ['88%', r(-9 * a)]])} ${ci}, ${K('c-duoi2', '', [['0%,100%', r(-14 * a)], ['50%', r(16 * a)]])} .35s ease-in-out 1.6s infinite`); }
   if (A.chan) rule(any('.chan', 'cheer'), '', `${K('c-chan', '', [['0%,17%,63%,84%,100%', 'none'], ['40%', `${ty(-10)} ${rn(-8)}`], ['73%', ty(-5)]])} ${ci}`);
   if (A.voi) rule(any('.mom', 'cheer'), '', `${K('c-mom', '', [['0%,100%', 'none'], ['22%', r(18)], ['36%', r(-16)], ['50%', r(14)], ['64%', r(-12)], ['78%', r(8)]])} ${ci}, ${K('c-mom2', '', [['0%,100%', r(-8)], ['50%', r(10)]])} ${cl}`);
@@ -169,7 +162,7 @@ export function sinhCss(mt, L, ma) {
   rule(any('.bong', 'hop'), '', `${K('h-bong', '', [['0%,22%,80%,100%', sc(1.06, 1)], ['51%', sc(0.62, 1)]])} ${H}`);
   rule(any('.dau', 'hop'), '', `${K('h-dau', '', [['0%,100%', `${ty(3)} ${r(2)}`], ['11%', `${ty(8)} ${r(4)}`], ['30%', `${ty(2)} ${r(-3)}`], ['51%', `${ty(-5)} ${r(-6)}`], ['80%', `${ty(-3)} ${r(1)}`]])} ${H}`);
   rule(any('.ng', 'hop'), tr(2, -1), '');
-  if (A.tai) { const a = A.tai; rule(any('.tai', 'hop'), '', `${K('h-tai', '', [['0%,100%', rd(-4 * a)], ['11%', rd(-10 * a)], ['30%', rd(24 * a)], ['51%', rd(14 * a)], ['72%', rd(-16 * a)], ['88%', rd(10 * a)]])} ${H}`); }
+  if (A.tai) { const a = A.tai; rule(any('.tai', 'hop'), '', `${K('h-tai', '', [['0%,100%', rt(-4 * a)], ['11%', rt(-10 * a)], ['30%', rt(24 * a)], ['51%', rt(14 * a)], ['72%', rt(-16 * a)], ['88%', rt(10 * a)]])} ${H}`); }
   if (A.tay) { const a = A.tay; rule(any('.tay', 'hop'), '', `${K('h-tay', '', [['0%,100%', rn(12 * a)], ['11%', rn(-4 * a)], ['30%', rn(40 * a)], ['51%', rn(58 * a)], ['72%', rn(36 * a)], ['88%', rn(24 * a)]])} ${H}`); }
   if (A.duoi) { const a = A.duoi; rule(any('.duoi', 'hop'), '', `${K('h-duoi', '', [['0%,100%', r(12 * a)], ['11%', r(18 * a)], ['30%', r(-20 * a)], ['51%', r(-14 * a)], ['80%', r(6 * a)]])} ${H}`); }
   if (A.chan) rule(any('.chan', 'hop'), '', `${K('h-chan', '', [['0%,22%,80%,100%', 'none'], ['40%', `${ty(-9)} ${rn(-10)}`], ['60%', `${ty(-7)} ${rn(8)}`]])} ${H}`);
@@ -183,7 +176,7 @@ export function sinhCss(mt, L, ma) {
   rule(any('.dau', 'held'), `${ty(-2)} ${sc(0.97, 1.03)}`, `${K('n-dau', `${ty(-2)} ${sc(0.97, 1.03)}`, [['0%,100%', r(6)], ['50%', r(-6)]])} ${W} .08s`);
   rule(any('.mat', 'held'), sc(1.14), '');
   rule(any('.ng', 'held'), tr(0, 2), '');
-  if (A.tai) { const a = A.tai; rule(any('.tai', 'held'), '', `${K('n-tai', '', [['0%,100%', rd(-24 * a)], ['50%', rd(20 * a)]])} ${W} .12s`); }
+  if (A.tai) { const a = A.tai; rule(any('.tai', 'held'), '', `${K('n-tai', '', [['0%,100%', rt(-24 * a)], ['50%', rt(20 * a)]])} ${W} .12s`); }
   if (A.tay) { const a = A.tay; rule(any('.tay', 'held'), '', `${K('n-tay', rn(0), [['0%,100%', rn(-16 * a)], ['50%', rn(22 * a)]])} ${W} .2s`); }
   if (A.duoi) { const a = A.duoi; rule(any('.duoi', 'held'), '', `${K('n-duoi', '', [['0%,100%', r(16 * a)], ['50%', r(-16 * a)]])} ${W} .22s`); }
   if (A.chan) { rule(any('.chan', 'held'), ty(14), `${K('n-chan', ty(14), [['0%,100%', rn(-14)], ['50%', rn(14)]])} ${W} .26s`); }
@@ -199,6 +192,7 @@ export function sinhCss(mt, L, ma) {
   // mắt mở ép về 0 lúc người bẹp xuống thì hiện nét mắt nhắm, để mắt không biến mất
   kfs.push(`@keyframes ${nm('l-nham')}{0%,12%,42%,79%,89%,100%{opacity:0}14%,38%,81%,87%{opacity:1}}`);
   out.push(`${P}[data-s=land] .nham{display:inline;opacity:0;animation:${nm('l-nham')} ${Ld}}`);
+  // land có scaleX(1.25) nên giữ rd để tai cụp lớn không vểnh chạm mép khung
   if (A.tai) { const a = A.tai; rule(any('.tai', 'land'), '', `${K('l-tai', '', [['0%', rd(-14 * a)], ['16%', rd(28 * a)], ['42%', rd(-16 * a)], ['64%', rd(10 * a)], ['82%', rd(-4 * a)], ['100%', 'none']])} ${Ld}`); }
   if (A.tay) { const a = A.tay; rule(any('.tay', 'land'), '', `${K('l-tay', '', [['0%', rn(40 * a)], ['18%', rn(70 * a)], ['40%', rn(-5 * a)], ['58%', rn(34 * a)], ['78%', rn(-6 * a)], ['100%', 'none']])} ${Ld}`); }
   if (A.duoi) { const a = A.duoi; rule(any('.duoi', 'land'), '', `${K('l-duoi', '', [['0%', sc(1, 1.3)], ['16%', `${r(-28 * a)} ${sc(1, 0.7)}`], ['42%', `${r(16 * a)} ${sc(1, 1.25)}`], ['64%', r(-14 * a)], ['82%', r(7 * a)], ['100%', 'none']])} ${Ld}`); }

@@ -1,14 +1,4 @@
-/**
- * Dựng bảng từ đầu ra `pdftotext -table` (xpdf 4.06), không phụ thuộc thư viện.
- *
- *   tablesFromTableMode(text) → [{ pages: [số trang], cols, rows: [[ô…]…] }]   hàng đầu là hàng tiêu đề
- *   tableMarkdown(table)      → bảng Markdown "| a | b |"
- *
- * Cột = vị trí bắt đầu (thẳng hàng) của các đoạn chữ cách nhau từ 2 dấu cách. Dòng có ô đầu trống nối vào hàng trước
- * (ô bị xuống dòng). Bảng bắt đầu ở dòng có từ 3 đoạn và kết thúc ở dòng lệch lưới hoặc chỉ có một ô (tiêu đề sau
- * bảng). Văn xuôi căn đều (2 dấu cách giữa câu) bị loại: ít nhất 3 cột phải có chữ ở một nửa số hàng. Bảng bị ngắt
- * trang được nối với bảng đầu trang sau khi cùng số cột.
- */
+/** Dựng bảng Markdown từ đầu ra `pdftotext -table` (xpdf, không thư viện ngoài; loại văn xuôi căn đều, nối bảng vắt trang). */
 
 const segs = (line) => [...line.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ x: m.index, t: m[0] }));
 

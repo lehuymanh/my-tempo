@@ -195,8 +195,7 @@ def test_full_session_flow(client: TestClient, config: AppConfig):
         assert res.status_code == 200, res.text
         assert res.json()["flags"] == []
     detail = client.get(f"/api/sessions/{sid}").json()
-    assert detail["mode"] == "pack" and detail["status"] == "recorded"
-    # Analysis runs in the background, so the status may already be "analyzed".
+    assert detail["mode"] == "pack" and detail["status"] in ("recorded", "analyzed")
     assert all(i["has_audio"] for i in detail["items"])
     assert client.post(f"/api/sessions/{sid}/finish").json() == {"finished": True}
     audio = client.get(f"/api/sessions/{sid}/audio/3")
@@ -456,7 +455,7 @@ def test_failure_while_storing_evidence_is_reported(
 
 
 def test_rerecord_during_analysis_is_analyzed_again(config: AppConfig):
-    """P6 lỗi 9: a new recording arriving while the old one is being analyzed must be analyzed
+    """A new recording arriving while the old one is being analyzed must be analyzed
     too, and the old analysis must not be stored for the new recording."""
     from helpers import fake_transcriber as make
 
@@ -489,7 +488,7 @@ def test_rerecord_during_analysis_is_analyzed_again(config: AppConfig):
 
 
 def test_rerecord_without_tail_drops_the_old_tail(client: TestClient, config: AppConfig):
-    """P6 lỗi 10: the tail of an earlier take must not make a new take look over time."""
+    """The tail of an earlier take must not make a new take look over time."""
     sid = _session(client)
     talking = wav_bytes(2.0, tone_from=0, tone_to=1.0, noise=0.002)
     assert _upload(client, sid, 5, 15, tail=talking).json()["flags"] == ["overrun"]
@@ -522,7 +521,7 @@ def test_client_diagnostics_become_flags(client: TestClient):
     assert res.json()["flags"] == []
 
 
-# --- video import (Phase 2b) --------------------------------------------------------------
+# --- video import --------------------------------------------------------------------------
 
 WATCH_URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
@@ -707,7 +706,7 @@ def test_youtube_rejects_other_hosts(vclient: TestClient):
         assert res.status_code == 400, url
     bad = vclient.post("/api/videos/import-youtube", json={"url": WATCH_URL, "quality": "x"})
     assert bad.status_code == 422
-    # P6.1: no browser-cookie option any more, for any browser.
+    # No browser-cookie option any more, for any browser.
     for browser in ("safari", "firefox", None):
         bad = vclient.post(
             "/api/videos/import-youtube", json={"url": WATCH_URL, "cookies_from_browser": browser}

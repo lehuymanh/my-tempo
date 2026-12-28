@@ -1,4 +1,4 @@
-"""Pitch evidence with librosa.pyin (SPEC §7.5, PLAN_PHASE_2 §2.5). Coarse indicators only."""
+"""Pitch evidence with librosa.pyin. Coarse indicators only."""
 
 from __future__ import annotations
 

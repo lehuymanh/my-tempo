@@ -1,8 +1,5 @@
 /**
- * Lịch Windows của báo thức học (tools/lib/alarm-task.mjs) và đường gỡ lịch (tools/install.mjs, nhip-setup.ps1 -Viec GoBaoThuc).
- * Máy này không có Windows: mọi lời gọi PowerShell đi qua hàm giả `ps` mô phỏng Task Scheduler trong bộ nhớ (đọc lại đúng những gì
- * XML đã ghi), nên kiểm được cả vòng "đặt → đọc lại → so dấu vân tay". Cú pháp PowerShell và hành vi thật do bước Windows của
- * tools/setup-e2e.mjs, tools/install-e2e.mjs kiểm (chạy trên Windows của GitHub).
+ * Lịch Windows của báo thức học (alarm-task.mjs) và đường gỡ lịch, mô phỏng Task Scheduler qua hàm `ps` giả.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,8 +1,4 @@
-/**
- * Trang Xem & sửa đề Writing (#/sw/writing/:id/edit):
- * 8 tab câu hỏi (Q1–5 tranh + 2 từ + cắt tranh, Q6–7 email, Q8 bài luận),
- * tài liệu gốc cạnh bên, và hộp nhờ Claude điền giúp qua MCP.
- */
+/** Trang Xem & sửa đề Writing (#/sw/writing/:id/edit): 8 tab câu hỏi, tài liệu gốc cạnh bên và hộp nhờ Claude qua MCP. */
 (function (TA) {
   'use strict';
 
@@ -107,12 +103,7 @@
       .replace(/^items:\s*/, '');
   }
 
-  /**
-   * Gộp ba chiều bản đang sửa (local) với bản hiện có trên bộ máy (server), lấy bản lúc mở trang (base)
-   * làm gốc: so từng khoá cấp đầu (tên đề…) và từng câu theo q. Chỉ một bên đổi → lấy bên đó; cả hai đổi
-   * khác nhau → giữ bản đang sửa nhưng báo xung đột để hỏi trước khi ghi đè (tab khác, Claude điền đề).
-   * Trả về { data, conflicts: ['Tên đề', 'Câu 8'], adopted: [...] }.
-   */
+  /** Gộp 3 chiều bản sửa (local) với server theo gốc (base); trả { data, conflicts, adopted }. */
   function mergeDraft(base, local, server) {
     const b = base || {};
     const l = local || {};

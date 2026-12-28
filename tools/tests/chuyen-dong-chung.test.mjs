@@ -1,8 +1,5 @@
 /**
- * Chuyển động & bố cục dùng chung (css/base.css, css/components.css, js/core/router.js, js/core/motion.js):
- * - đổi trang, Back, vẽ lại: về đúng chỗ ngay, không trượt (html không để scroll-behavior: smooth);
- * - cuộn do người học bấm trong trang chỉ trượt khi chuyển động không Tắt và hệ điều hành không giảm chuyển động;
- * - toast, panel trong phòng luyện đứng yên; đồng hồ đếm dùng phông đơn cách; bảng thẻ thành danh sách khi cửa sổ hẹp.
+ * Chuyển động và bố cục dùng chung: nhảy trang ngay không trượt, cuộn mượt tôn trọng cài đặt, đồng hồ đơn cách và bảng hẹp.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

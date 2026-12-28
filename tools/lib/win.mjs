@@ -1,16 +1,6 @@
 /**
- * Việc chỉ Windows làm được, gọi qua Windows PowerShell 5.1 (có sẵn, không cài gì), không phụ thuộc thư viện.
- *
- *   renderPages({ pdf | image, outDir, pages, dpi, ocr })  → { ok, pages: [{ page, png, width, height, ocr? }], scale, pageCount } | { ok: false, code, error }
- *       PDF → PNG bằng Windows.Data.Pdf, ảnh → PNG; OCR tiếng Anh bằng Windows.Media.Ocr (từng từ có toạ độ, góc chữ).
- *       DestinationWidth của Windows.Data.Pdf tính theo DIP và bị nhân với tỉ lệ màn hình (150% trên máy này):
- *       trang đầu được đo lại rồi bù, để ảnh ra đúng ~dpi yêu cầu.
- *   officeConvert({ src, dest, app })  → { ok, pid? } | { ok: false, code: 'NO_OFFICE' | 'PPT_RUNNING' | 'TIMEOUT' | 'FAILED', error }
- *       .doc/.xls/.ppt → .docx/.xlsx/.pptx qua Office COM trong tiến trình con, giới hạn 60 giây. PowerPoint không chạy
- *       ẩn được và chỉ có một phiên: từ chối khi POWERPNT.EXE đang chạy. Chỉ đóng/tắt tiến trình Office do lệnh mở.
- *   isRunning(tên.exe) → boolean
- *
- * Kết quả trao qua tệp JSON UTF-8 trong thư mục tạm của máy (PowerShell 5.1 in tiếng Việt ra màn hình bị hỏng).
+ * Tiện ích Windows qua PowerShell 5.1 (`renderPages` PDF/ảnh + OCR WinRT, `officeConvert` COM 60s, `isRunning`).
+ * Kết quả trao qua JSON UTF-8 ở thư mục tạm (console PS5 làm hỏng chữ Việt).
  */
 import fs from 'node:fs';
 import os from 'node:os';

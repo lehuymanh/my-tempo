@@ -1,17 +1,4 @@
-/**
- * "Nhờ máy chép lời thoại" ở màn Xem lại của phòng thi. Giao diện của TA.examScript (js/domain/exam-script.js); chỗ cắm ở
- * js/features/exam.js: `TA.examTranscribe.slot(...)` trong thẻ câu và `TA.examTranscribe.bind(...)` khi mở màn Xem lại.
- *
- *  - Chỉ ở Xem lại (sau khi làm), trên câu nghe CÓ đoạn nghe cắt được (đúng chỗ có nút "Nghe lại") và CHƯA có lời thoại của đề.
- *    Thi thật và lúc đang làm bài không đổi gì.
- *  - Bấm nút → POST /api/mock/transcribe {sessionId, exerciseId, questionId}: máy chủ tự tra tệp nghe và khoảng giây từ nội dung của
- *    đề, chép theo từng cụm câu (không cả băng), một việc một lúc. Ở đây cũng xếp hàng từng việc một: việc sau ghi "đang chờ".
- *  - Kết quả là BẢN NHÁP ở lớp phủ ex.scriptDrafts (không đụng nội dung lớp, không thành lời thoại của tài liệu): nhãn "Máy chép, có thể
- *    sai tên riêng và số" cho tới khi người học bấm "Đã nghe lại, đúng rồi" (nhãn "Bạn đã kiểm"). Sửa chữ, xoá được.
- *  - Rời trang thì việc đang chạy bị huỷ (bộ máy dừng). Vẽ lại cùng trang (đổi bộ lọc) thì việc chạy tiếp.
- *  - Chưa cài Nói & Viết, mở bằng file://, bộ máy đang khởi động, chưa có mô hình: nút không gây lỗi, báo ngắn gọn việc cần làm.
- *    Không bao giờ tự tải mô hình.
- */
+/** Giao diện "Nhờ máy chép lời thoại" (TA.examScript) ở màn Xem lại phòng thi; kết quả lưu vào lớp phủ ex.scriptDrafts. */
 (function (TA) {
   'use strict';
 
@@ -19,11 +6,12 @@
   const X = TA.exam;
   const S = TA.examScript;
 
-  const jobs = new Map(); // mã câu đầu cụm → { phase: 'queued' | 'running' | 'error', no, qid, since, message? }
-  const queue = []; // các khoá đang chờ tới lượt
-  const editing = new Set(); // các khoá đang mở ô sửa chữ
-  let running = null; // { key, ac }
-  let binding = null; // { root, get, exId } của màn Xem lại đang mở
+  const jobs = new Map(); // mã câu đầu cụm → { phase, no, qid, exId, token, since, message? }
+  const queue = [];
+  const editing = new Set();
+  let running = null; // { key, exId, token, ac }
+  let binding = null; // { root, get, exId, token } của màn Xem lại đang mở
+  let runToken = 0;
   let timer = 0;
 
   const keyOf = (ex, qid) => S.groupQids(ex, qid)[0] || qid;
@@ -85,7 +73,8 @@
     </form>`;
   }
   function inner(ex, it, prevNo) {
-    const job = jobs.get(keyOf(ex, it.q.id));
+    const rawJob = jobs.get(keyOf(ex, it.q.id));
+    const job = rawJob && (!binding || rawJob.exId === binding.exId) ? rawJob : null;
     if (job && job.phase !== 'error') return busyView(ex, it, job);
     const d = S.draftOf(ex, it.q);
     if (d) return draftView(ex, it, d, prevNo);
@@ -158,21 +147,24 @@
     if (running || !queue.length || !binding) return;
     const key = queue.shift();
     const job = jobs.get(key);
-    if (!job) return pump();
+    if (!job || job.exId !== binding.exId || job.token !== binding.token) return pump();
+    const jobExId = job.exId;
+    const jobToken = job.token;
     const ex = binding.get();
     const ref = ex && X.contentRef(ex);
     if (!ref) { fail(key, job.qid, 'outside'); return pump(); }
     const ac = new AbortController();
-    running = { key, ac };
+    running = { key, exId: jobExId, token: jobToken, ac };
     jobs.set(key, { ...job, phase: 'running', since: Date.now() });
     paint(job.qid);
     const r = await post({ sessionId: ref.sessionId, exerciseId: ref.exerciseId, questionId: job.qid }, ac.signal);
-    running = null;
-    if (r.aborted || !jobs.has(key) || !binding) return pump();
+    if (running && running.ac === ac) running = null;
+    if (r.aborted || !binding || binding.exId !== jobExId || binding.token !== jobToken) return;
+    const cur = jobs.get(key);
+    if (!cur || cur.token !== jobToken) return pump();
     if (r.ok) {
-      const exId = binding.exId;
       let wrote = [];
-      TA.store.update((st) => { wrote = S.setDraft(TA.exercises.get(st, exId), job.qid, r.text); }, { quiet: true });
+      TA.store.update((st) => { wrote = S.setDraft(TA.exercises.get(st, jobExId), job.qid, r.text); }, { quiet: true });
       if (wrote.length) {
         jobs.delete(key);
         paint(job.qid, { focus: '[data-draft-check]' });
@@ -192,8 +184,8 @@
     const key = keyOf(ex, qid);
     const cur = jobs.get(key);
     if (cur && cur.phase !== 'error') return;
-    if (!(TA.remote && TA.remote.enabled)) { jobs.set(key, { phase: 'error', qid, no: it.no, message: S.failText('file') }); paint(qid); return; }
-    jobs.set(key, { phase: 'queued', qid, no: it.no, since: Date.now() });
+    if (!(TA.remote && TA.remote.enabled)) { jobs.set(key, { phase: 'error', qid, no: it.no, exId: binding.exId, token: binding.token, message: S.failText('file') }); paint(qid); return; }
+    jobs.set(key, { phase: 'queued', qid, no: it.no, exId: binding.exId, token: binding.token, since: Date.now() });
     queue.push(key);
     paint(qid);
     pump();
@@ -204,15 +196,18 @@
     const key = keyOf(binding.get(), qid);
     const at = queue.indexOf(key);
     if (at >= 0) queue.splice(at, 1);
-    if (running && running.key === key) running.ac.abort();
+    if (running && running.key === key && running.token === binding.token) running.ac.abort();
     jobs.delete(key);
     paint(qid, { focus: '[data-draft-ask]' });
     TA.ui.announce('Đã dừng chép lời thoại.');
   }
 
   function abortAll() {
+    runToken += 1;
     queue.length = 0;
-    if (running) running.ac.abort();
+    const cur = running;
+    running = null;
+    if (cur) cur.ac.abort();
     jobs.clear();
     editing.clear();
     clearInterval(timer);
@@ -233,7 +228,8 @@
   const guardMessage = { title: 'Chưa lưu lời thoại', message: 'Bạn đang sửa lời thoại máy chép nhưng chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' };
 
   function bind(ctx, { root, get, exId }) {
-    const me = { root, get, exId };
+    if (binding && binding.exId !== exId) abortAll();
+    const me = { root, get, exId, token: runToken };
     binding = me;
     const qidOf = (el) => (el.closest('[data-script-draft]') || { dataset: {} }).dataset.scriptDraft;
     const save = (fn, toast) => {

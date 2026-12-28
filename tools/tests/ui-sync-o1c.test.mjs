@@ -339,7 +339,7 @@ test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill
   TA.store.adopt(clone(s), 'external');
   await new Promise((r) => setTimeout(r, 10));
 
-  // v8-5: thanh trên cùng là các nhóm; số thẻ cần ôn hiện ở nhóm Luyện
+  // Thanh trên cùng là các nhóm; số thẻ cần ôn hiện ở nhóm Luyện
   const homeAnchor = mainNav.querySelector('[data-nav-id="hom-nay"]');
   const revAnchor = mainNav.querySelector('[data-nav-id="luyen"]');
   assert.ok(homeAnchor && revAnchor);
@@ -406,7 +406,7 @@ test('UX & tài liệu: .flash__back, .subnav__badge--neutral, [data-note-dirty]
   for (const needle of ['5 nhóm', 'Lịch &amp; buổi học', 'Nhịp nhanh 5 phút', 'Nếu–Thì', '4 mạch học Nation', 'Nhật ký tiếng Anh', '+ Thẻ', 'Ctrl</kbd> <kbd>S', 'Tra nhanh Merriam-Webster', 'Nói &amp; Viết', 'Nguồn và giấy phép']) {
     assert.ok(guide.includes(needle), `huong-dan.html phải chứa "${needle}"`);
   }
-  // v8-5: một tên cho mỗi trang, hướng dẫn không còn tên cũ
+  // Một tên cho mỗi trang, hướng dẫn không còn tên cũ
   for (const old of ['Hành trình', 'Ghi chú &amp; Viết', 'Nhật ký viết', 'menu <kbd>⋯</kbd>', '>Lịch học<']) {
     assert.ok(!guide.includes(old), `huong-dan.html không còn tên cũ "${old}"`);
   }
@@ -437,7 +437,7 @@ test('Hậu kiểm agent-browser: sửa 9 lỗi bố cục, a11y, vùng bấm v�
   ]);
   const s = TA.store.defaults();
   const calHtml = String(TA.registry.pages().find((p) => p.id === 'calendar').render({ state: s, query: {} }));
-  // v8-5: đường dẫn "Hành trình › Lịch học" thay bằng thanh nhóm Hôm nay (Hôm nay · Lịch & buổi học) đặt đầu trang
+  // Thanh nhóm Hôm nay (Hôm nay · Lịch & buổi học) đặt đầu trang
   assert.doesNotMatch(calHtml, /<nav class="crumbs"/);
   assert.match(calHtml, /<h2 class="day-panel__date">/);
   assert.doesNotMatch(calHtml, /Hành trình/);

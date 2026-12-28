@@ -1,14 +1,5 @@
 /**
- * Ghi chép, Sơ đồ, Từ điển Hình ảnh, Ôn tập (nhãn ghi-chep-tu-dien), đo bằng trình duyệt thật (Chromium + Playwright),
- * máy chủ thật với dữ liệu tạm, phím và chuột thật:
- *   - tu-dien-ghi-chep-1: nút H2, Danh sách, Checklist, Đậm, Nghiêng, Tô sáng giữ chữ đang chọn (nhiều dòng, tiếng Việt),
- *     Ctrl Z lùi đúng một bước; chèn Sơ đồ không thay đoạn đang chọn.
- *   - tu-dien-ghi-chep-4: hoàn tác ở Studio Sơ đồ dừng ở mindmap người học đưa vào, nút Hoàn tác còn khi xem Flowchart, có Làm lại.
- *   - tu-dien-ghi-chep-3: bấm một kết quả tìm rồi Back: còn nguyên số thẻ đã Hiện thêm và chỗ cuộn.
- *   - tu-dien-ghi-chep-7: lật thẻ có ảnh, các nút chấm nằm trong màn hình ở 1366x768, 1536x730, 1707x960, ảnh không bị thu nhỏ.
- *   - tu-dien-ghi-chep-8: tìm chữ có dấu nháy cong ra cùng kết quả với nháy thẳng.
- * Đặt GHI_CHEP_ROOT để chạy trên một bản mã khác (kiểm chứng test đỏ trên mã cũ), GHI_CHEP_TMP cho thư mục dữ liệu tạm.
- * Không có Chromium thì bỏ qua. Dữ liệu sách là bài giả tự đặt.
+ * Ghi chép, Studio Sơ đồ, Từ điển Hình ảnh và Ôn tập trên Chromium thật (Playwright); bỏ qua nếu thiếu trình duyệt.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

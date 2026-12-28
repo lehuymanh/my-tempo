@@ -1,4 +1,4 @@
-"""POST /api/exam/transcribe-clip: máy chép lời thoại một đoạn nghe của đề (C3-12)."""
+"""POST /api/exam/transcribe-clip: draft transcript of one listening clip."""
 
 from __future__ import annotations
 
@@ -65,14 +65,10 @@ def test_end_may_be_missing_and_means_until_the_file_ends(tmp_path: Path, media:
     assert 1.5 < res.json()["seconds"] < 2.5
 
 
-def test_refuses_files_outside_the_media_folder_and_links_out_of_it(
-    tmp_path: Path, media: Path
-) -> None:
+def test_refuses_files_outside_the_media_folder(tmp_path: Path, media: Path) -> None:
     outside = _speech(tmp_path / "ngoai.wav")
-    link = media / "buoi" / "link.wav"
-    link.symlink_to(outside)
     client = _client(tmp_path, fake_transcriber("x"))
-    for bad in (outside, link, media / "buoi" / ".." / ".." / "ngoai.wav"):
+    for bad in (outside, media / "buoi" / ".." / ".." / "ngoai.wav"):
         res = client.post(
             "/api/exam/transcribe-clip", json={"path": str(bad), "start": 0, "end": 2}
         )
@@ -82,6 +78,19 @@ def test_refuses_files_outside_the_media_folder_and_links_out_of_it(
         "/api/exam/transcribe-clip", json={"path": "buoi/q7.wav", "start": 0, "end": 2}
     )
     assert rel.status_code == 400
+
+
+def test_refuses_symlink_outside_the_media_folder(tmp_path: Path, media: Path) -> None:
+    outside = _speech(tmp_path / "ngoai.wav")
+    link = media / "buoi" / "link.wav"
+    try:
+        link.symlink_to(outside)
+    except OSError as exc:
+        pytest.skip(f"symlink not permitted on this system: {exc}")
+    client = _client(tmp_path, fake_transcriber("x"))
+    res = client.post("/api/exam/transcribe-clip", json={"path": str(link), "start": 0, "end": 2})
+    assert res.status_code == 400, res.text
+    assert res.json()["detail"]["code"] == "path"
 
 
 def test_refuses_when_the_media_folder_is_not_configured(

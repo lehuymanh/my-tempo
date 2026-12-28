@@ -1,17 +1,7 @@
 #!/usr/bin/env node
 /**
- * Công cụ kiểm định & đóng gói Từ điển học tập TOEIC có cấu trúc (data/tu-dien-hoc-tap.js).
- *   node tools/learner-dict.mjs check [đường-dẫn-tệp]
- *   node tools/learner-dict.mjs merge <tệp-hoặc-thư-mục.json…> [--out data/tu-dien-hoc-tap.js] [--updated YYYY-MM-DD]
- *   node tools/learner-dict.mjs stats [đường-dẫn-tệp]
- *
- * Cấu trúc gọn mỗi mục từ trong window.TA_DICT_LEARNER.w[lemma]:
- *   {
- *     s: [{ p: 'n|v|adj|adv|prep|conj|phr', t?: 'nhãn miền', v: 'nghĩa Việt gọn', d: 'giải thích 1 câu', x: [['EN', 'VI'], ...] }],
- *     c: [['cụm từ / cấu trúc', 'nghĩa Việt'], ...],
- *     n: 'lưu ý sử dụng / bẫy TOEIC ngắn'
- *   }
- * Mọi câu ví dụ đều qua cổng kiểm định GDEX-TOEIC tự động (hình thái từ, độ dài, dấu câu, chống trùng, cấm dịch máy).
+ * Kiểm định & đóng gói Từ điển học tập TOEIC (data/tu-dien-hoc-tap.js) theo rubric GDEX-TOEIC.
+ * Dùng: node tools/learner-dict.mjs check|stats [tệp] | merge <tệp/thư-mục.json…> [--out tệp] [--updated YYYY-MM-DD]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,18 +15,19 @@ const POS = new Set(['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr']);
 const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Danh sách đen cụm dịch máy tiếng Việt & lỗi tự nhiên đã đúc rút từ kiểm định Stage 01 và VDict
+// Dùng ranh giới chữ Unicode thay \b để khớp đúng từ tiếng Việt có dấu
+const viRe = (body, flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])`, flags);
 const VI_BAD_PATTERNS = [
-  [/\bcột tiện ích\b/i, 'dịch máy "cột tiện ích" (nên dùng "cột điện")'],
-  [/\bmột cách\s+(?:an toàn|nhanh chóng|hiệu quả|dễ dàng|rõ ràng|chính xác|cẩn thận|nghiêm ngặt)\b/i, 'dịch máy "một cách ..."'],
-  [/\bđược yêu cầu\b/i, 'dịch máy "được yêu cầu" (nên dùng "cần / phải")'],
-  [/\bđược khuyên nên\b/i, 'dịch máy "được khuyên nên" (nên dùng "nên")'],
-  [/\btiếp nhiên liệu cho xe\b/i, 'dịch máy "tiếp nhiên liệu cho xe" (nên dùng "đổ xăng")'],
-  [/\bđóng cửa (?:làn đường|đường băng|con đường)\b/i, 'dùng sai "đóng cửa" cho đường/làn (nên dùng "tạm đóng")'],
-  [/\btự khóa mình bên ngoài\b/i, 'dịch máy "tự khóa mình bên ngoài"'],
-  [/\bPhố Chính\b|\bĐại lộ Một\b/, 'dịch máy tên đường ("Main Street / First Avenue")'],
-  [/\bnhưng tuy nhiên\b|\bvì vậy nên do đó\b/i, 'lặp từ nối tiếng Việt'],
-  [/\b(?:trước|sau)\s+\1\b/i, 'lặp từ liên tiếp trong tiếng Việt'],
+  [viRe('cột tiện ích'), 'dịch máy "cột tiện ích" (nên dùng "cột điện")'],
+  [viRe('một cách\\s+(?:an toàn|nhanh chóng|hiệu quả|dễ dàng|rõ ràng|chính xác|cẩn thận|nghiêm ngặt)'), 'dịch máy "một cách ..."'],
+  [viRe('được yêu cầu'), 'dịch máy "được yêu cầu" (nên dùng "cần / phải")'],
+  [viRe('được khuyên nên'), 'dịch máy "được khuyên nên" (nên dùng "nên")'],
+  [viRe('tiếp nhiên liệu cho xe'), 'dịch máy "tiếp nhiên liệu cho xe" (nên dùng "đổ xăng")'],
+  [viRe('đóng cửa (?:làn đường|đường băng|con đường)'), 'dùng sai "đóng cửa" cho đường/làn (nên dùng "tạm đóng")'],
+  [viRe('tự khóa mình bên ngoài'), 'dịch máy "tự khóa mình bên ngoài"'],
+  [viRe('Phố Chính|Đại lộ Một', 'u'), 'dịch máy tên đường ("Main Street / First Avenue")'],
+  [viRe('nhưng tuy nhiên|vì vậy nên do đó'), 'lặp từ nối tiếng Việt'],
+  [viRe('(trước|sau)\\s+\\1'), 'lặp từ liên tiếp trong tiếng Việt'],
 ];
 
 const EN_BAD_PATTERNS = [

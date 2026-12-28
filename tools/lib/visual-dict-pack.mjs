@@ -1,20 +1,6 @@
 /**
- * Gói sách Từ điển Hình ảnh (4800 Visual TOEIC Words): xuất từ máy dựng sách, nhập vào bản Nhịp đã cài.
- *
- * Dữ liệu sách do người học tự dựng từ bản sách của chính họ (tools/visual-dict.mjs, tai-lieu/visual-toeic/), không vào git,
- * không vào gói phát hành, không gửi đi đâu. Mô-đun này chỉ gói thành MỘT tệp .zip để chép sang máy khác và nhập lại.
- *
- *   packVisualDict({ from, out })            → { out, bytes, stages, words, files, skipped }   (CLI `pack`)
- *   validatePackage(entries)                 → { catalog, manifest, files, stages, words, missing }   ném Error tiếng Việt nếu sai
- *   installPackage(buf, { root, now, free }) → Promise<{ stages, words, files, backup, missing, bytes }>   (POST /api/visual-dict/import)
- *   readPackZip(buf)                         → Map<tên, Buffer>   đọc zip với trần chặt hơn mặc định (chống "zip bomb" dưới 64 MB)
- *   sweepStale(root, { now, maxAgeMs })      → số thư mục tạm .vd-nhap-* đã dọn
- *
- * Nội dung zip (chỉ phần ứng dụng cần lúc chạy, danh sách cho phép chặt):
- *   nhip-goi-sach.json  { kind: 'nhip-visual-dict', version: 1 | 2, source, stages, words, files, createdAt }   2 = gói MỘT sách: thêm book ('4800' | 'oxford')
- *   catalog.js          window.TA_VISUAL_DICT = {…};   (khi nhập, máy chủ DỰNG LẠI từ JSON, không tin mã trong tệp)
- *   vi/*.webp  crops/*.webp  pages/*.webp   (cũng nhận .png, .jpg; mỗi tệp phải đúng chữ ký ảnh)
- * Không đưa work/, data/ (nguồn dựng), pages/manifest.json: ứng dụng không tải chúng.
+ * Đóng/kiểm/nhập gói sách Từ điển Hình ảnh (.zip, danh sách tệp cho phép chặt, dựng lại catalog.js từ JSON, trần giải nén chống zip bomb).
+ * Không đưa work/, data/, pages/manifest.json vào gói; không gửi ra ngoài.
  */
 import fs from 'node:fs';
 import path from 'node:path';

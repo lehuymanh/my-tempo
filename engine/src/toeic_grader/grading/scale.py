@@ -1,4 +1,4 @@
-"""Raw total (0-41) -> provisional 0-200 range (SPEC 12, decision A of PLAN_PHASE_3 §7).
+"""Raw total (0-41) -> provisional 0-200 range.
 
 What ETS publishes (checked 2026-12-08 against the TOEIC Speaking and Writing Score User Guide,
 ETS 2025, https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf):
@@ -74,7 +74,7 @@ class ScaledEstimate:
 
 def practice(raw_total: int, raw_max: int) -> dict[str, object]:
     """Score of a practice session that is not a whole test: a 0-200 range only means something
-    for a whole test (PLAN_0_7_PRACTICE §5.4), so there is none."""
+    for a whole test, so there is none."""
     return {
         "raw_total": raw_total,
         "raw_max": raw_max,
@@ -99,7 +99,7 @@ def ets_level(score: int) -> int:
 
 
 def estimate(raw_total: int, raw_max: int = RAW_MAX) -> ScaledEstimate:
-    """`raw_max` 28 gives the Writing range (decision C of PLAN_WRITING: same placeholder)."""
+    """`raw_max` 28 gives the Writing range."""
     if not 0 <= raw_total <= raw_max:
         raise ValueError(f"raw total {raw_total} outside 0-{raw_max}")
     exact = raw_total / raw_max * 200

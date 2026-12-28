@@ -1,8 +1,4 @@
-/**
- * Dữ liệu mẫu để xem thử ứng dụng. Mọi bản ghi mẫu có cờ `sample: true`
- * và có thể xoá một lần trong Cài đặt → Dữ liệu.
- * Ngày được tính tương đối so với hôm nay để bản mẫu luôn “đang diễn ra”.
- */
+/** Dữ liệu mẫu xem thử (mọi bản ghi gắn cờ `sample: true`, ngày tính tương đối theo hôm nay). */
 (function (TA) {
   'use strict';
 

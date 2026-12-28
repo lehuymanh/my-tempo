@@ -1,13 +1,4 @@
-/**
- * Template HTML an toàn.
- *
- *   const { html, raw } = TA.h;
- *   html`<p>${userText}</p>`          // userText được escape tự động
- *   html`<ul>${items.map(i => html`<li>${i}</li>`)}</ul>`   // lồng nhau an toàn
- *   raw(trustedString)                 // chỉ dùng cho chuỗi do mã tạo ra (icon SVG…)
- *
- * Kết quả là đối tượng SafeHTML; String(result) trả về chuỗi HTML.
- */
+/** Template HTML an toàn (TA.h.html, raw, esc); tự escape giá trị ngoài SafeHTML. */
 (function (TA) {
   'use strict';
 

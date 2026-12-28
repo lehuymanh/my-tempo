@@ -1,13 +1,4 @@
-/**
- * Rà giao diện 2.10.0, mảng Nói & Viết:
- *   noi-viet-1  Đánh dấu: video + thanh tua nằm trong khối dính riêng (.sw-mk-stage), không nằm trong thẻ dài.
- *   noi-viet-2  "Luyện câu" (?pick=1, không ?q=) bắt đầu từ tập chọn trống ở Speaking và Writing.
- *   noi-viet-3  Thư viện: đề làm được ngay lên trước, đề nháp xuống sau (thứ tự cũ giữ trong từng nhóm).
- *   noi-viet-4  Lời lỗi phân tích chỉ đúng chỗ người học nhìn thấy.
- *   cua-so-hep-2/3  Bước mới của phòng luyện về đầu trang; thanh Writing một dòng ở nửa màn hình.
- *   loi-chu-6   Ngày giờ dd/mm/yyyy hh:mm.
- *   chuyen-dong-2  Cuộn của màn xem lại theo TA.motion.scrollBehavior().
- */
+/** Kiểm thử giao diện Nói & Viết: khối video dính, tập chọn trống, thứ tự đề, lời lỗi, ngày giờ và cuộn. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

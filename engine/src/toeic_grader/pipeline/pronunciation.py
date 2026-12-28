@@ -1,4 +1,4 @@
-"""Pronunciation evidence (PLAN_PHASE_2 §2.6). Indirect indicators only: no phoneme scoring."""
+"""Pronunciation evidence. Indirect indicators only: no phoneme scoring."""
 
 from __future__ import annotations
 

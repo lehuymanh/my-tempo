@@ -1,10 +1,4 @@
-/**
- * Trình cài / gỡ Nhịp (Cai-dat-Nhip.*, Go-cai-dat-Nhip.*):
- *   node tools/install.mjs [--target <thư mục>] [--no-shortcuts] [--no-open]
- *   node tools/install.mjs --uninstall [--target <thư mục>] [--hoi | --yes] [--xoa-du-lieu [--thung-rac]]
- *   node tools/install.mjs --chi-tat [--target <thư mục>]
- * Cập nhật không đụng du-lieu/, content/sessions/, content/_inbox/, tai-lieu/.
- */
+/** Trình cài / gỡ / --chi-tat Nhịp; cập nhật không đụng du-lieu/, content/sessions/, content/_inbox/, tai-lieu/. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

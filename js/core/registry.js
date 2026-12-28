@@ -1,25 +1,4 @@
-/**
- * Registry — điểm mở rộng của ứng dụng. Mỗi tính năng tự đăng ký tại đây.
- *
- *   TA.registry.section({ id: 'kho', label: 'Kho', icon: 'cards', order: 30 })   // một nhóm của thanh điều hướng
- *
- *   TA.registry.page({
- *     id: 'vocab', path: '/vocab', title: 'Từ vựng',
- *     nav: { section: 'kho', label: 'Từ vựng', icon: 'cards', order: 40,  // label trùng title: một trang một tên
- *            also: ['visual-dict'],              // trang con: vẫn sáng mục này trên thanh điều hướng
- *            badge(state) → number, badgeTone: 'neutral', keywords: 'tu khoa khong dau' },
- *     render(ctx) { return html`...` },      // trả về SafeHTML
- *     mount(root, ctx) { ... },              // gắn sự kiện (tuỳ chọn)
- *     focus(ctx) { return true },            // chế độ tập trung: ẩn điều hướng khi trả về true (tuỳ chọn)
- *   })
- *
- *   TA.registry.sessionSection({ id, label, icon, order,
- *     count?(state, session) → number,                     // số nhỏ cạnh tên tab
- *     render({ state, session, query, today }) → SafeHTML,
- *     mount?(panelEl, routerCtx, session) })
- *   TA.registry.widget({ id, order, span, render({ state, today, ctx }), mount?(el, { state, today, ctx }) })  // trang chủ
- *   TA.registry.command({ id, label, icon, group, keywords, run() })          // bảng lệnh Ctrl K
- */
+/** Registry mở rộng cho section, page, sessionSection, widget và command (tự sắp xếp theo order). */
 (function (TA) {
   'use strict';
 

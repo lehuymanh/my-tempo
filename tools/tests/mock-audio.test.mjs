@@ -1,7 +1,5 @@
 /**
- * Thêm tệp nghe cho đề đã dựng (`mock audio`) và mốc câu từ khoảng lặng (`mock cues`), docs/luu-tru/ke-hoach-v3.md §C2, §C3: hàm thuần của
- * tools/lib/mock-cues.mjs, audioMock, cuesMock (băng WAV sinh bằng mã: tiếng xen khoảng lặng), lệnh `mock audio`, `mock cues` trên bản
- * sao tạm của dự án, và trường `cuesSource` của schema, validator. Không cần ffmpeg: băng đều là WAV PCM (đọc thẳng).
+ * Lệnh `mock audio` và `mock cues` (mock-cues.mjs, audioMock, cuesMock bằng WAV tổng hợp) và kiểm tra `cuesSource`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -3,7 +3,7 @@
 `AutoSplitter.start` runs the split job of `split_exam` (pictures of Q3-4 and Q8, Whisper drafts
 of the questions, sample answers and Q1-2 passages) in the background once the marks are saved,
 then writes what it found into the timing file. Only empty fields are filled; whatever the user
-typed is kept (docs/luu-tru/PLAN_UI_REDESIGN.md §4.3, decision A).
+typed is kept.
 
 `exam_board` is the "11 cells" board of the import card and the home page: per question, green
 (ready), amber (worth a look, with short reasons) or red (no marks yet).
@@ -20,7 +20,7 @@ from typing import Any
 from toeic_grader.exams.auto_apply import check_and_save, countdown_adjustments
 from toeic_grader.exams.common import ExamError
 from toeic_grader.exams.split_exam import SplitJobs, Transcribe, plan_steps
-from toeic_grader.exams.timing import timing_lock, timing_path_for
+from toeic_grader.exams.timing import timing_file_lock, timing_path_for
 from toeic_grader.exams.timings import QUESTIONS
 from toeic_grader.exams.video_tools import FRAME_QUESTIONS
 
@@ -49,7 +49,7 @@ def merge_split_results(video: Path, results: list[dict[str, Any]]) -> list[str]
         "sample_answer_text": "trả lời mẫu",
         "reference_text": "đoạn văn",
     }
-    with timing_lock:  # read-modify-write: no other in-process save may land in between
+    with timing_file_lock(timing_path_for(video)):  # read-modify-write across processes
         data = _read_timing(video)
         if data is None:
             return []

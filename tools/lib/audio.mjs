@@ -1,11 +1,4 @@
-/**
- * Lệnh audio (ADR-003, quyết định 2): bản ghi phát âm người thật từ Wikimedia Commons (tìm qua Wiktionary) cho từ
- * vựng chưa có âm thanh; tuỳ chọn giọng Windows (System.Speech) cho giọng còn trống. Kèm các hàm dùng chung với
- * lệnh image: tệp ghi công tai-lieu/tu-vung/_nguon.json, tên tệp, ghi tệp an toàn.
- *
- * Mạng chỉ đi qua client của wikimedia.mjs (fetch tiêm được, ≤ 10 yêu cầu/phút). Không ghi đè giá trị audio đã có
- * nếu thiếu overwrite; đọc lại session.json ngay trước khi ghi (việc tải kéo dài vài phút) và ghi bằng formatJSON.
- */
+/** Tải phát âm Wikimedia Commons (qua client wikimedia.mjs, ≤ 10 req/phút; tuỳ chọn giọng Windows SAPI) và quản lý ghi công _nguon.json. */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

@@ -1,4 +1,4 @@
-"""`toeic-grade`: grade a session through the Claude Messages API. Implemented in Phase 4."""
+"""`toeic-grade`: grade a session through the Claude Messages API."""
 
 from __future__ import annotations
 

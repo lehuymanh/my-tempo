@@ -34,6 +34,13 @@ if /i "%ARCH%"=="AMD64" (
   echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub qua TLS 1.2 va kiem SHA-256...
   set "PSModulePath="
   powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $u='https://github.com/astral-sh/uv/releases/download/%UV_VERSION%/uv-x86_64-pc-windows-msvc.zip'; $z=Join-Path $env:TEMP 'nhip-uv-%UV_VERSION%.zip'; for ($i=1; $i -le 3; $i++) { try { Remove-Item -LiteralPath $z -Force -ErrorAction SilentlyContinue; Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri $u -OutFile $z; break } catch { if ($i -lt 3) { Write-Host ('Tai uv lan ' + $i + ' chua thanh cong, thu lai sau 3 giay...'); Start-Sleep -Seconds 3 } else { throw } } }; $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLower(); if ($h -ne '%UV_SHA256%') { Remove-Item -LiteralPath $z -Force; Write-Host ('SHA-256 khong khop, khong dung tep tai ve: ' + $h); exit 2 }; $d=Join-Path $env:USERPROFILE '.local\bin'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Expand-Archive -Force -LiteralPath $z -DestinationPath $d; Remove-Item -LiteralPath $z -Force"
+  if errorlevel 2 if not errorlevel 3 (
+    echo.
+    echo Dung cai dat vi SHA-256 cua tep uv tai tu GitHub khong khop ma da ghim. Khong chuyen sang winget.
+    echo Hay kiem tra lai mang, proxy hoac ban phat hanh uv roi thu lai sau.
+    if /i not "%~1"=="--yes" pause
+    exit /b 2
+  )
   call :find_uv
   if defined UV goto have_uv
 )

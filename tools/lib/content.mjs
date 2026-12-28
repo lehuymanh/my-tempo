@@ -638,7 +638,7 @@ function filledBlanks(j) {
   return out;
 }
 
-// ---------- Trường v2 (ADR-003): âm thanh, ảnh, emoji, dạng từ của từ; bài do trợ lý soạn; cờ; mẫu 7 phần ----------
+// ---------- Trường âm thanh, ảnh, emoji, dạng từ; bài do trợ lý soạn; cờ; mẫu 7 phần ----------
 /** Khoá giọng của vocab.audio: Mỹ, Anh, Úc, Canada. */
 export const ACCENTS = ['us', 'uk', 'au', 'ca'];
 export const VOCAB_AUDIO_EXT = ['mp3', 'ogg', 'oga', 'opus', 'm4a', 'wav'];

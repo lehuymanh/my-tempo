@@ -1,18 +1,4 @@
-/**
- * "Thoát Nhịp": nút tắt chương trình, sao lưu rồi mới tắt (máy chủ: tools/lib/exit.mjs, POST /api/exit).
- *
- * Chỉ có khi mở bằng máy chủ nhận lệnh tắt (trang có <meta name="nhip-exit">): không hiện ở file:// hay máy chủ phát triển.
- * Lối vào: cuối menu Khác (máy tính, điện thoại), Cài đặt → Dữ liệu, bảng lệnh Ctrl K.
- *
- *   TA.exit.available()        có được phép không
- *   TA.exit.open()             hỏi rồi thoát (Promise)
- *   TA.exit.localReasons()     ['exam' | 'recording' | 'draft' | 'draft-saved'] của cửa sổ này
- *   TA.exit.question({ reasons, busy, others })   nội dung hộp hỏi theo tình huống
- *
- * Luồng: hỏi (thi thật, ghi âm, soạn dở, bộ máy Nói & Viết bận, cửa sổ Nhịp khác qua BroadcastChannel) → "Đang lưu…" (lưu nốt mọi
- * thay đổi của mọi cửa sổ và CHỜ máy chủ nhận) → "Đang sao lưu…" (POST /api/exit) → "Đang tắt…" → màn "Nhịp đã tắt".
- * Máy chủ báo qua SSE (js/core/remote.js, sự kiện bus 'server:exit') nên mọi cửa sổ cùng đổi màn, không báo mất kết nối.
- */
+/** "Thoát Nhịp" (POST /api/exit, chỉ khi có meta nhip-exit): lưu nốt mọi cửa sổ, sao lưu rồi tắt qua SSE 'server:exit'. */
 (function (TA) {
   'use strict';
 

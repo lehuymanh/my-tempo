@@ -1,10 +1,5 @@
-"""Kiểm giao diện nhóm mở đầu, ghi chép, chép chính tả bằng trình duyệt thật (không nằm trong npm run check).
-
-  engine/.venv/bin/python tools/mo-dau-e2e.py [--port 5411] [--shots <thư mục>] [--chi <tên>]
-
-Tự mở máy chủ tạm (--data trong .tmp/), kiểm từng mục, in JSON tóm tắt; mã thoát 0 khi mọi mục đạt.
-Trình duyệt: biến NHIP_E2E_CHROMIUM nếu có.
-"""
+"""Kiểm giao diện mở đầu, ghi chép, chép chính tả bằng Playwright (server tạm trong .tmp/); in 1 dòng JSON.
+Dùng: engine/.venv/bin/python tools/mo-dau-e2e.py [--port 5411] [--shots dir] [--chi tên]."""
 from __future__ import annotations
 
 import argparse

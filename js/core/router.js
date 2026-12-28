@@ -1,24 +1,4 @@
-/**
- * Hash router — chạy được qua file://.
- *   #/                     → page path '/'
- *   #/session/abc?tab=notes → path '/session/:id', params {id:'abc'}, query {tab:'notes'}
- *
- * Mỗi lần vẽ, trang nhận `ctx`:
- *   ctx.params, ctx.query, ctx.state (dữ liệu hiện tại)
- *   ctx.on(event, selector, handler)   — uỷ quyền sự kiện, tự gỡ khi rời trang
- *   ctx.cleanup(fn)                    — đăng ký hàm dọn dẹp
- *   ctx.rerender()                     — vẽ lại trang hiện tại
- *   ctx.navigate(path, {replace})      — chuyển trang
- *   ctx.setQuery(obj)                  — đổi query, giữ nguyên trang
- *   ctx.guard(fn, { keepDom })         — hỏi trước khi rời trang khi fn() trả về lời nhắn. keepDom: nội dung chưa lưu nằm
- *                                        trong ô gõ, nên đổi query (vẽ lại cùng trang) cũng hỏi, và dữ liệu đổi không vẽ đè
- *
- * Trang có thể khai báo `focus(ctx) → boolean`: true thì bật chế độ tập trung
- * (body.is-focus ẩn điều hướng, chân trang, tab bar).
- *
- * TA.router.setPageTop(fn(page, ctx) → SafeHTML|''): phần chung đặt đầu mọi trang (app.js: thanh các trang cùng nhóm
- * điều hướng). Không gọi khi trang ở chế độ tập trung.
- */
+/** Hash router (chạy được qua file://); ctx cung cấp params, query, state, on, cleanup, rerender, navigate, setQuery, guard. */
 (function (TA) {
   'use strict';
 
@@ -30,8 +10,7 @@
   let bypassGuard = false;
   let syncNotified = false;
   let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
-  // Vị trí của mục lịch sử đang xem, ghi vào history.state.nhipIdx của từng mục. Back/Forward bị trang chặn (ctx.guard) thì
-  // quay về đúng mục cũ bằng history.go(±n): không ghi đè mục nào, chuỗi Back giữ nguyên (W3-V9).
+  // Back/Forward bị chặn bởi ctx.guard thì quay về đúng mục cũ bằng history.go(±n) để giữ chuỗi Back.
   let navIdx = null;
   let reverting = null;   // hash đang quay về sau khi chặn Back/Forward: hashchange của lần quay về không vẽ lại trang
   let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
@@ -40,7 +19,7 @@
   let currentFocusMode = false;
   let pageTop = null;
   const compiled = new Map();
-  // Phòng thi & phòng luyện Speaking/Writing/đánh mốc giữ tĩnh tuyệt đối (Q4): tuyệt đối không chạy View Transitions
+  // Phòng thi & phòng luyện Speaking/Writing/đánh mốc giữ tĩnh, không chạy View Transitions.
   const STATIC_PAGE_IDS = new Set(['exam', 'sw-speaking-practice', 'sw-writing-practice', 'sw-marker']);
   function isStaticRoute(path, page) {
     if (page && STATIC_PAGE_IDS.has(page.id)) return true;
@@ -60,7 +39,7 @@
     return typeof confirm === 'function' ? confirm(opts.message || opts.title) : true;
   }
 
-  /** Hỏi rời trang một lần; đồng ý thì chạy go của lần rời mới nhất (W3-V8: Back nhiều lần không chồng hộp hỏi). */
+  /** Hỏi rời trang một lần; đồng ý thì chạy go của lần rời mới nhất (Back nhiều lần không chồng hộp hỏi). */
   function ask(msg, go) {
     if (prompt) { prompt.go = go; return; }
     prompt = { go };

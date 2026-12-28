@@ -1,30 +1,6 @@
 /**
- * Bộ vàng phiên âm riêng (docs/luu-tru/ke-hoach-v3.md §A2, "Bộ vàng 300 mục và nghiệm thu"). Người học gõ phiên âm từ từ điển
- * in đang có (OALD hoặc Cambridge; ghi rõ ấn bản) vào tools/tests/fixtures/ipa-gold.private.json. Tệp này git-ignore
- * (.gitignore: tools/tests/fixtures/*.private.json) và không vào gói Windows (tools/package.mjs bỏ *.private.json).
- * Không có tệp thì test bỏ qua, kèm lý do.
- *
- * Hình tệp (JSON, UTF-8):
- *   {
- *     "edition": "Oxford Advanced Learner's Dictionary, 10th edition (2020)",
- *     "items": [
- *       { "word": "record", "pos": "n", "group": "lemma", "us": "/ˈrekərd/", "uk": "/ˈrekɔːd/" },
- *       { "word": "record", "pos": "v", "group": "homograph", "us": "/rɪˈkɔːrd/", "uk": "/rɪˈkɔːd/" },
- *       { "word": "take into account", "pos": "phr", "group": "phrase", "us": "/ˌteɪk ˌɪntu əˈkaʊnt/" },
- *       { "word": "schedule", "pos": "n", "group": "split", "us": "/ˈskedʒuːl/", "uk": "/ˈʃedjuːl/" },
- *       { "word": "records", "pos": "n", "group": "inflection", "us": "/ˈrekərdz/" },
- *       { "word": "economic", "pos": "adj", "group": "stress-chain", "uk": "/ˌiːkəˈnɒmɪk/" }
- *     ]
- *   }
- *   group: lemma (lemma TOEIC lõi) · homograph (cặp đồng tự) · phrase (từ ghép, cụm) · split (khác giọng) ·
- *          inflection (dạng biến đổi đều) · stress-chain (chuỗi đổi trọng âm). "us", "uk": tuỳ chọn, mỗi trường một
- *          giọng, chép đúng như từ điển in (bộ chuẩn hoá đưa về quy ước của Nhịp trước khi so).
- *
- * Tuỳ chọn: tools/tests/fixtures/ipa-gold.wikt.private.json = { "<tiêu đề trang Wiktionary>": "<wikitext>" } (bản chụp
- * các trang của những từ trên, cũng git-ignore). Có tệp này thì chạy cả đường tra thật (lookupIpa + kiểm chéo với lõi
- * data/tu-dien-loi.js) và kiểm theo mục tiêu nghiệm thu: ≥ 95% khớp "bỏ quy ước" và ≥ 90% khớp đúng trên lemma lõi;
- * 100% trọng âm đúng ở cặp đồng tự; 100% dạng biến đổi đều; ≤ 10% từ bị cờ; không ký hiệu ngoài bảng. Không có thì chỉ
- * kiểm bộ vàng hợp lệ và đo độ khớp của nhân chứng trong lõi (CMUdict, Britfone) để tham khảo.
+ * Bộ vàng phiên âm riêng (tools/tests/fixtures/ipa-gold.private.json, git-ignore); bỏ qua nếu không có tệp.
+ * Có thêm ipa-gold.wikt.private.json thì chạy cả lookupIpa và kiểm chéo với lõi data/tu-dien-loi.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

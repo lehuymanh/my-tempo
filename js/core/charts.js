@@ -1,15 +1,4 @@
-/**
- * Biểu đồ SVG nhẹ, không thư viện. Mỗi hàm vẽ vào một phần tử theo bề rộng thật
- * và tự vẽ lại khi đổi kích thước. Trả về hàm dọn dẹp.
- *
- *   TA.viz.line(el, { series:[{name, color, values:[…]}], labels:[…], yMin, yMax, target })
- *   TA.viz.columns(el, { items:[{label, value, tip, highlight}] })
- *   TA.viz.heatmap(el, { counts: {iso: n}, weeks: 17, end: iso })
- *   TA.viz.bindTips(root)  — tooltip cho mọi phần tử [data-tip]
- *
- * Quy tắc: nét 2px, điểm r≥4 có viền màu nền 2px, cột ≤ 24px bo 4px ở đầu,
- * lưới mảnh 1px liền, chữ luôn dùng màu mực (không dùng màu dữ liệu).
- */
+/** Biểu đồ SVG nhẹ tự vẽ lại theo bề rộng (line, columns, heatmap, bindTips); trả hàm dọn dẹp. */
 (function (TA) {
   'use strict';
 

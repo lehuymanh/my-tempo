@@ -1,12 +1,4 @@
-/**
- * Bảng lệnh (Ctrl/⌘ K hoặc phím /): tìm trang, buổi học, từ vựng, bài tập; chạy lệnh nhanh.
- * Lệnh tĩnh đăng ký qua TA.registry.command — tính năng mới có thể tự thêm lệnh. Lệnh có thể kèm hidden(): trả về true thì
- * bảng lệnh không liệt kê lúc đó (vd. "Tra Merriam-Webster" khi đang thi ở chế độ Thi thật).
- *
- * Trang: lấy từ mục điều hướng (nhãn = tên trang, kèm tên nhóm Hôm nay · Luyện · Kho · Tiến độ · Khác). Lệnh chỉ mở một
- * trang đã có mục điều hướng khai `page: '<id>'`: bảng lệnh không liệt kê lệnh đó lần nữa, chỉ gộp từ khoá vào mục trang,
- * để mỗi trang có đúng một dòng và một tên.
- */
+/** Bảng lệnh (Ctrl/⌘ K hoặc /): tìm trang, buổi, từ, bài và chạy lệnh; gộp từ khoá lệnh có `page` vào mục trang. */
 (function (TA) {
   'use strict';
 

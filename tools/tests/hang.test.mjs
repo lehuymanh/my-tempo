@@ -1,7 +1,5 @@
 /**
- * Rà soát điểm treo (hang) vòng 1: mỗi test tái hiện một chỗ chương trình có thể chờ mãi hoặc chạy rất lâu trên dữ liệu lạ,
- * và đo thời gian sau khi sửa (giới hạn trong test rộng gấp nhiều lần số đo để máy chậm vẫn đạt). Lỗi bảo mật nằm ở
- * tools/tests/security.test.mjs.
+ * Hồi quy các điểm có thể treo hoặc chạy chậm trên dữ liệu lạ (kèm đo thời gian có biên rộng).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

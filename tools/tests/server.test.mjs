@@ -1,8 +1,4 @@
-/**
- * Máy chủ cục bộ + SQLite (tools/server.mjs, tools/lib/db.mjs) và bộ theo dõi thay đổi của trang (js/core/remote.js).
- * Kiểm chứng chính (như nguyên mẫu đã đo): sau mọi thao tác thật của ứng dụng, trạng thái trong bộ nhớ và trạng thái
- * dựng lại từ CSDL khớp 100%, dù chỉ các bản ghi đã đổi được gửi.
- */
+/** Kiểm tra máy chủ cục bộ + SQLite (tools/server.mjs, tools/lib/db.mjs) và bộ theo dõi thay đổi (js/core/remote.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -109,7 +105,7 @@ test('Bộ theo dõi: chỉ gửi bản ghi đã đổi; sau mọi thao tác th�
       ex.mistakes = [TA.exercises.newMistake({ q: 'Câu 1', errorType: 'grammar', why: '' })];
     });
     sync('thêm bài và lỗi sai');
-    // 3b. Bản sửa giải thích của người học (C3-13): lớp phủ ex.explainEdits nằm trong bản ghi bài, đi cùng đúng một thao tác put của bài đó
+    // 3b. Bản sửa giải thích của người học: ex.explainEdits đi cùng thao tác put của bài đó
     const exE = S().exercises.find((x) => x.title === 'Bài thử');
     TA.store.update((s) => {
       const e = s.exercises.find((x) => x.id === exE.id);
@@ -126,7 +122,11 @@ test('Bộ theo dõi: chỉ gửi bản ghi đã đổi; sau mọi thao tác th�
     const ids = new Set(S().vocab.map((c) => c.id));
     const orphan = h.db.prepare('SELECT count(*) AS n FROM review_log WHERE card_id NOT IN (SELECT id FROM cards)').get().n;
     assert.equal(orphan, 0, 'nhật ký ôn của thẻ đã xoá cũng bị bỏ');
-    assert.ok(ids.size >= 0);
+    const dbCardCount = h.db.prepare('SELECT count(*) AS n FROM cards').get().n;
+    assert.equal(dbCardCount, ids.size, 'số thẻ trong SQLite khớp bộ nhớ sau khi xoá dữ liệu mẫu');
+    for (const row of h.db.prepare('SELECT DISTINCT card_id FROM review_log').all()) {
+      assert.ok(ids.has(row.card_id), `review_log không còn thẻ lạ: ${row.card_id}`);
+    }
   } finally { cleanup(dir); }
 });
 
@@ -164,7 +164,7 @@ async function startServer({ setupEnv, words } = {}) {
   const html = await page.text();
   const req = (p, opts = {}) => fetch(base + p, { ...opts, headers: { Cookie: cookie, ...(opts.headers || {}) } });
   const write = (p, body, headers = {}) => req(p, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-Nhip': '1', ...headers } });
-  return { dir, root, port, base, app, cookie, html, req, write, close: async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { dir, root, port, base, app, cookie, html, req, write, close: async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
 }
 
 test('Máy chủ: bảo vệ (Host, Origin, mã thông báo, X-Nhip, Content-Type) và chỉ phục vụ tệp của ứng dụng', { skip }, async () => {
@@ -272,7 +272,7 @@ test('Máy chủ: Cài đặt → Trợ lý AI → Tự cài (GET xem, POST cài
     const cfg = JSON.parse(fs.readFileSync(path.join(env.APPDATA, 'Claude', 'claude_desktop_config.json'), 'utf8'));
     assert.deepEqual(cfg.mcpServers.nhip.args, [path.join(s.root, 'tools', 'mcp-server.mjs')]);
     assert.match(s.html, /<meta name="nhip-root" content="[^"]+">/, 'trang biết thư mục dự án để in cấu hình tự dán');
-  } finally { await s.close(); fs.rmSync(home, { recursive: true, force: true }); }
+  } finally { await s.close(); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 
 test('Máy chủ: /api/dict tra lõi offline; chỉ gọi mạng khi online=1 (công cụ giả, đếm lần gọi), đệm SQLite; phục vụ data/tu-dien-loi.js', { skip }, async () => {

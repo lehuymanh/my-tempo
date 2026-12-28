@@ -1,10 +1,4 @@
-/**
- * Từ điển Hình ảnh: phần dựng dữ liệu KHÔNG cần Python.
- *  - buildCatalog(root): dựng catalog.js từ data/stage-*.json + pages/manifest.json (cùng kết quả với cmd_render
- *    trong tools/lib/visual-dict-render.py, trừ generatedAt). Việc Việt hoá trang vẫn do render.py làm.
- *  - mergeWords({ inDir, root }): gộp các tệp lô "chỉ có từ" (stage 04–10, không bbox/patch/crop) thành data/stage-NN.json.
- * Dữ liệu sách nằm ở tai-lieu/visual-toeic/ (ngoài git, không vào gói phát hành). Không gọi mạng.
- */
+/** Dựng catalog.js không cần Python (`buildCatalog`) và gộp các lô từ (`mergeWords`) cho Từ điển Hình ảnh. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildCatalogJs } from './visual-dict-pack.mjs';

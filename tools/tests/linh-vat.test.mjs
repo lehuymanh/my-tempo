@@ -1,12 +1,4 @@
-/**
- * linh-vat: linh vật đi dạo (docs/ADR-008-linh-vat.md).
- *  - Domain (js/domain/linh-vat.js): tám con, tám bản nhạc, chuẩn hoá cài đặt (bản domain và bản của store.js khớp nhau),
- *    "Ẩn tới ngày mai" theo ngày của Nhịp, hình học thuần (mép, chỗ đậu, vật lý) chạy không cần DOM; nạp được qua domain-loader.
- *  - Tệp: assets/linh-vat đủ hình, CSS, tiếng kêu, nhạc; index.html chỉ nạp phần chung (hình, CSS từng con nạp khi cần);
- *    settings.js chỉ thêm đúng hai dòng; gói cài có assets/linh-vat; trang Nguồn và giấy phép ghi nguồn.
- *  - Không điểm thưởng, huy hiệu, lời trách: mã linh vật không đọc dữ liệu học, không dùng từ ấy.
- * Trình duyệt thật (kéo thả, nấp trong phòng thi, cuộn, đổi trang, CPU lúc ngồi yên): kịch bản riêng, xem docs/ADR-008-linh-vat.md.
- */
+/** Kiểm thử linh vật đi dạo (domain, tài sản, CSS, ràng buộc hành vi). Kịch bản trình duyệt thật nằm riêng. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +16,7 @@ const LV = TA.linhVat;
 // Danh sách con là assets/linh-vat/danh-sach.json (nguồn duy nhất; con sinh bằng tools/linh-vat.mjs cũng nằm ở đó). Tám con vẽ tay là phần đầu.
 const DS = JSON.parse(read('assets/linh-vat/danh-sach.json'));
 const MA = DS.con.map((c) => c.ma);
-const RIENG = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc'];
+const RIENG = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gaunau'];
 
 test('linh-vat: mọi con trong danh-sach.json đủ mã, tên, loài, tả, nhạc; tám bản nhạc có số liệu để phát vòng lặp', () => {
   assert.deepEqual(plain(LV.CON.map((c) => c.ma)), MA);
@@ -65,7 +57,7 @@ test('linh-vat: sach() giữ giá trị đúng, đưa giá trị lạ về mặc
 
 test('linh-vat: chuẩn hoá ở store.js (migrate/normalize) cho đúng kết quả như TA.linhVat.sach', () => {
   const cases = [
-    undefined, null, {}, [], 'x', { bat: false }, { con: 'tho', co: 84 }, { co: 116.5 }, { con: 'gautruc', co: 150, keu: false, anToi: '2027-01-01' },
+    undefined, null, {}, [], 'x', { bat: false }, { con: 'tho', co: 84 }, { co: 116.5 }, { con: 'gaunau', co: 150, keu: false, anToi: '2027-01-01' }, { con: 'gautruc', co: 116 },
     { bat: 'true', con: 'Ket', co: '150', anToi: '2026-13-01' }, { anToi: '2028-02-29' }, { anToi: '2027-02-29' }, { keu: null },
     // năm nhỏ: Date.UTC đổi 0..99 thành 1900..1999 nên hai bản từng khác nhau; cùng luật "năm từ 1970"
     { anToi: '0050-01-01' }, { anToi: '0000-01-01' }, { anToi: '0099-12-31' }, { anToi: '1969-12-31' }, { anToi: '1970-01-01' }, { anToi: '9999-12-31' },
@@ -337,7 +329,7 @@ test('linh-vat: ADR-008 và trang Nguồn và giấy phép ghi nguồn nhạc, t
   const cr = read('js/features/credits.js');
   for (const re of [/FluidR3/, /Frank Wen/, /gleitz\/midi-js-soundfonts/, /CC BY 3\.0/, /BigSoundBank/, /CC0/, /0276/, /riêng cho Nhịp/]) assert.match(cr, re, String(re));
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/linh-vat/nguon-nhac/phoi.py')));
-  for (const f of fs.readdirSync(path.join(ROOT, 'docs/linh-vat/nguon-nhac'))) {
+  for (const f of fs.readdirSync(path.join(ROOT, 'docs/linh-vat/nguon-nhac'), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name)) {
     assert.doesNotMatch(read(`docs/linh-vat/nguon-nhac/${f}`), /[A-Za-z]:\\|\/home\/|\/Users\/|\/tmp\//, `${f}: không đường dẫn riêng của máy`);
   }
 });
@@ -346,7 +338,7 @@ test('linh-vat: gói cài có assets/linh-vat và máy chủ phục vụ đượ
   const { collect } = await import(pathToFileURL(path.join(ROOT, 'tools', 'package.mjs')).href);
   const { isPublicPath, TYPES } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'public.mjs')).href);
   const pack = new Set(collect(ROOT).map((f) => String(f).replace(/\\/g, '/')));
-  for (const rel of ['assets/linh-vat/hinh/ket.js', 'assets/linh-vat/hinh/gautruc.css', 'assets/linh-vat/keu/keu-dap.mp3', 'assets/linh-vat/nhac/lonton.mp3', 'js/domain/linh-vat.js', 'js/features/linh-vat.js', 'css/linh-vat.css']) {
+  for (const rel of ['assets/linh-vat/hinh/ket.js', 'assets/linh-vat/hinh/gaunau.css', 'assets/linh-vat/keu/keu-dap.mp3', 'assets/linh-vat/nhac/lonton.mp3', 'js/domain/linh-vat.js', 'js/features/linh-vat.js', 'css/linh-vat.css']) {
     assert.ok(pack.has(rel), `${rel} trong gói`);
     assert.ok(isPublicPath(rel), `${rel} được phục vụ`);
   }
@@ -458,7 +450,7 @@ test('linh-vat: UI có Web Audio + fallback, chayHanhDong, 5 nút ở menu/Cài 
   for (const kf of ['dao', 'bieu-dien', 'mung', 'dua', 'ngu']) assert.match(css, new RegExp(`@keyframes lv-act-${kf}\\b`), kf);
   assert.match(css, /\.linh-vat \.capy\[data-s="snooze"\]\s*\{\s*--Tch:\s*translateY\(18px\)/);
   assert.match(css, /\.linh-vat \.capy\[data-s="ring"\]\s*\{\s*--Tch:\s*translateY\(0px\)/);
-  assert.match(css, /\.linh-vat \.gautruc\[data-s="ring"\] \.che/);
+  assert.match(css, /\.linh-vat \.gaunau\[data-s="ring"\] \.che/);
   assert.match(css, /\.linh-vat \.ech\[data-s="snooze"\] \.che/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
@@ -478,4 +470,13 @@ test('linh-vat: review fixes — tmAct thu dọn khi tĩnh, kiểm ui.on trướ
   const ket = ui.slice(ui.indexOf('function henKetThuc('), ui.indexOf('function chayHanhDong('));
   assert.match(ket, /datAct\(ui\.choi,.*dang\(/s, 'henKetThuc trả act và dáng về nghỉ');
   assert.match(thanHam(ui, 'nguGat'), /datAct\(ui\.choi,\s*'ngu'\)/, 'nguGat đặt act ngu để không vừa ngủ vừa nhún với chấm nhạc');
+});
+
+test('linh-vat: mã cũ gautruc tự chuyển sang gaunau (Mật) qua doi_ma ở domain, store và alarm', async () => {
+  assert.equal(LV.sach({ con: 'gautruc' }).con, 'gaunau');
+  const migrated = TA.store.migrate({ version: 4, settings: { linhVat: { con: 'gautruc', co: 150 } } });
+  assert.equal(migrated.settings.linhVat.con, 'gaunau');
+  assert.equal(migrated.settings.linhVat.co, 150);
+  const A = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'alarm.mjs')).href);
+  assert.equal(A.cleanConfig({ mascot: 'gautruc' }).mascot, 'gaunau');
 });

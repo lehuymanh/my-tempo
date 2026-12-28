@@ -1,11 +1,6 @@
 /**
- * Danh sách linh vật: nguồn duy nhất là assets/linh-vat/danh-sach.json (mã, tên, loài, tả, nhạc, tiếng kêu, kiểu, nhãn trợ năng,
- * người/công cụ vẽ, giấy phép; và tám bản nhạc). assets/linh-vat/danh-sach.js là bản sinh từ đó cho trình duyệt
- * (script cổ điển `TA.dsLinhVat`, chạy được ở file://, nạp trước mọi mã dùng danh sách).
- *
- * Mọi nơi trong mã Node đọc danh sách ở đây (tools/lib/alarm.mjs, tools/lib/alarm-window.mjs, tools/linh-vat-khung.py qua JSON,
- * tools/linh-vat.mjs). Không nơi nào chép tay danh sách mã. Tệp này vào gói phát hành (báo thức cần nó); bộ công cụ tạo linh vật
- * ở tools/linh-vat/ thì không.
+ * Nguồn duy nhất của danh sách linh vật (assets/linh-vat/danh-sach.json) và bản sinh danh-sach.js cho trình duyệt (TA.dsLinhVat, chạy cả file://).
+ * Vào gói phát hành (báo thức cần); tools/linh-vat/ thì không.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +39,7 @@ export function dinhDangDs(d) {
   lines.push(d.nhac.map((n) => `    ${j1(n)}`).join(',\n'));
   lines.push('  ],');
   lines.push(`  "tieng_phu": ${j1(d.tieng_phu || [])},`);
+  if (d.doi_ma && Object.keys(d.doi_ma).length) lines.push(`  "doi_ma": ${j1(d.doi_ma)},`);
   lines.push('  "con": [');
   lines.push(d.con.map((c) => `    ${j1(c)}`).join(',\n'));
   lines.push('  ]');

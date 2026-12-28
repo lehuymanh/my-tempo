@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (the Inno Setup template and its long lines are kept verbatim)
-"""Build the Windows installer: dist/TOEIC-Speaking-Setup-<version>.exe (docs/luu-tru/PLAN_PACKAGING.md).
+"""Build the Windows installer: dist/TOEIC-Speaking-Setup-<version>.exe.
 
 Layout of the installed app (also the staging folder build/win/app):
 
@@ -147,8 +147,8 @@ def install_packages(python: Path) -> None:
     for exe in (python.parent / "Scripts").glob("*.exe"):
         if exe.name.lower() != "deno.exe":
             exe.unlink()
-    # The Silero VAD model in the faster-whisper wheel is never loaded (vad_filter=False) and its
-    # README says CC BY-NC 4.0, so it is not shipped (LICENSES.md).
+    # Silero VAD README says CC BY-NC 4.0 so it is excluded; transcribe_dictation() falls back
+    # to vad_filter=False when the ONNX asset is absent.
     site = python.parent / "Lib" / "site-packages"
     for onnx in (site / "faster_whisper" / "assets").glob("silero_vad*.onnx"):
         log(f"drop {onnx.name} (not used, NC licence)")
@@ -174,7 +174,7 @@ def copy_model(dest: Path) -> None:
 
 
 def copy_phone_model(dest: Path) -> None:
-    """The calibrated phone model (Phase 5-PA), checked against the calibration table."""
+    """The calibrated phone model, checked against the calibration table."""
     from toeic_grader.config import load_config
     from toeic_grader.pronunciation import gop
     from toeic_grader.pronunciation.engine import (

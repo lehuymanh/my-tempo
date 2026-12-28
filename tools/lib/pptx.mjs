@@ -1,23 +1,19 @@
-/**
- * Đọc .pptx thành Markdown, không phụ thuộc thư viện (dùng readZip và parseXml có sẵn).
- *
- *   pptxToMarkdown(buf, { mediaDir }) → { slides: [{ n, title, hidden, blocks, notes, images }], markdown, media, warnings }
- *
- * Thứ tự slide theo presentation.xml (<p:sldIdLst>), không theo tên tệp. Trong slide: tiêu đề trước, rồi từ trên xuống,
- * trái sang phải theo vị trí (chỗ dành sẵn không ghi vị trí thì lấy từ bố cục; nhóm hình quy đổi toạ độ con).
- * Chữ: đoạn, trường, xuống dòng; gạch đầu dòng theo cấp (đánh số thì "1."); bảng a:tbl (ô gộp ngang/dọc chép giá trị);
- * ảnh → [hình: tên — mô tả] (trích vào mediaDir nếu có; chữ trong ảnh cần render/AI đọc); ghi chú của người trình bày
- * → "> Ghi chú: …". Slide ẩn, biểu đồ, SmartArt không đọc được: báo trong warnings.
- */
+/** Đọc .pptx thành Markdown theo thứ tự slide trong presentation.xml (vị trí, bảng, ảnh, ghi chú); không thư viện ngoài. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { readZip } from './zip.mjs';
 import { parseXml } from './docx.mjs';
 
+const MAX_XML_DEPTH = 200;
+const MAX_SHAPE_DEPTH = 64;
 const ln = (n) => n.slice(n.indexOf(':') + 1);
 const els = (node) => (node && node.children ? node.children.filter((c) => typeof c === 'object') : []);
 const kid = (node, name) => els(node).find((c) => ln(c.name) === name);
-const all = (node, name, out = []) => { for (const c of els(node)) { if (ln(c.name) === name) out.push(c); all(c, name, out); } return out; };
+const all = (node, name, out = [], depth = 0) => {
+  if (depth > MAX_XML_DEPTH) return out;
+  for (const c of els(node)) { if (ln(c.name) === name) out.push(c); all(c, name, out, depth + 1); }
+  return out;
+};
 const strings = (node) => (node && node.children ? node.children.filter((x) => typeof x === 'string').join('') : '');
 const relPath = (base, target) => (target.startsWith('/') ? target.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(base), target)));
 const attr = (node, name) => { if (!node) return undefined; for (const [k, v] of Object.entries(node.attrs)) if (ln(k) === name) return v; return undefined; };
@@ -52,14 +48,18 @@ const phOf = (node) => {
 
 /** Tên tệp cho ảnh: tên gốc, thêm -2, -3 khi trùng ảnh khác trong mediaDir (ảnh giống hệt thì dùng lại tên). */
 function mediaName(dir, target, data, used) {
-  const first = path.posix.basename(target).replace(/[^\w.-]+/g, '-') || 'hinh';
+  const clean = path.posix.basename(String(target || '').replace(/\\/g, '/')).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '');
+  const first = !clean || clean === '.' || clean === '..' ? 'hinh' : clean;
   const ext = path.posix.extname(first), base = first.slice(0, first.length - ext.length);
+  const rootDir = dir ? path.resolve(dir) : '';
   for (let k = 1; ; k++) {
     const name = k === 1 ? first : `${base}-${k}${ext}`;
     if (used.has(name) && used.get(name) !== target) continue;
     if (!dir) return name;
+    const dest = path.resolve(rootDir, name);
+    if (!dest.startsWith(rootDir + path.sep)) continue;
     let old;
-    try { old = fs.readFileSync(path.join(dir, name)); } catch (e) { if (e.code === 'ENOENT') return name; throw e; }
+    try { old = fs.readFileSync(dest); } catch (e) { if (e.code === 'ENOENT') return name; throw e; }
     if (data && old.equals(data)) return name;
   }
 }
@@ -96,7 +96,11 @@ export function pptxToMarkdown(buf, { mediaDir = '' } = {}) {
       if (ph && o) { layoutPos.set(`t:${ph.type}`, o); if (ph.idx) layoutPos.set(`i:${ph.idx}`, o); }
     }
     const shapes = [];
-    const walk = (tree, tf) => {
+    const walk = (tree, tf, depth = 0) => {
+      if (!tree || depth > MAX_SHAPE_DEPTH) {
+        if (depth === MAX_SHAPE_DEPTH + 1) warnings.push(`slide ${i + 1}: nhóm hình lồng quá sâu, đã bỏ qua phần sâu hơn`);
+        return;
+      }
       const at = (o) => (o ? { x: tf.ox + (o.x - tf.cx) * tf.sx, y: tf.oy + (o.y - tf.cy) * tf.sy } : null);
       for (const c of els(tree)) {
         const n = ln(c.name);
@@ -105,7 +109,7 @@ export function pptxToMarkdown(buf, { mediaDir = '' } = {}) {
           const o = offOf(x) || { x: 0, y: 0 }, ext = kid(x, 'ext'), ch = kid(x, 'chOff'), che = kid(x, 'chExt');
           const r = (a, b) => (Number(b) ? Number(a) / Number(b) : 1);
           const p = at(o);
-          walk(c, { ox: p.x, oy: p.y, cx: Number(ch?.attrs.x) || 0, cy: Number(ch?.attrs.y) || 0, sx: tf.sx * r(ext?.attrs.cx, che?.attrs.cx), sy: tf.sy * r(ext?.attrs.cy, che?.attrs.cy) });
+          walk(c, { ox: p.x, oy: p.y, cx: Number(ch?.attrs.x) || 0, cy: Number(ch?.attrs.y) || 0, sx: tf.sx * r(ext?.attrs.cx, che?.attrs.cx), sy: tf.sy * r(ext?.attrs.cy, che?.attrs.cy) }, depth + 1);
         } else if (n === 'sp') {
           const ph = phOf(c);
           const paras = paragraphs(kid(c, 'txBody'), { defaultBullet: ph && ph.type === 'body' ? '-' : '' });
@@ -158,8 +162,13 @@ export function pptxToMarkdown(buf, { mediaDir = '' } = {}) {
     });
   });
   if (mediaDir && media.size) {
-    fs.mkdirSync(mediaDir, { recursive: true });
-    for (const [part, name] of media) if (!fs.existsSync(path.join(mediaDir, name))) fs.writeFileSync(path.join(mediaDir, name), z.get(part), { flag: 'wx' });
+    const mediaRoot = path.resolve(mediaDir);
+    fs.mkdirSync(mediaRoot, { recursive: true });
+    for (const [part, name] of media) {
+      const dest = path.resolve(mediaRoot, name);
+      if (!dest.startsWith(mediaRoot + path.sep)) continue;
+      if (!fs.existsSync(dest)) fs.writeFileSync(dest, z.get(part), { flag: 'wx' });
+    }
   }
   const esc = (s) => String(s).replace(/\|/g, '\\|');
   const md = [];

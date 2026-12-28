@@ -1,27 +1,5 @@
 #!/usr/bin/env node
-/**
- * Kiểm thử đầu-cuối Báo thức học trên Windows THẬT (máy của GitHub: windows-2022, windows-2025, windows-11-arm). Không chạy trong
- * `npm run check` (tên tệp có "-e2e": tools/package.mjs không đóng gói, kiểm thử thường bỏ qua). Máy khác Windows: thoát mã 2.
- *
- *   node tools/bao-thuc-e2e.mjs [--ra <thư mục ảnh và nhật ký>] [--chap-nhan]
- *
- * Việc làm (mỗi bước in một dòng "BUOC <tên> ok|LOI <ms> <chi tiết>", cuối cùng một dòng "KETQUA {json}"; mã thoát 0 khi mọi bước
- * bắt buộc đạt; thư mục --ra (mặc định .tmp/bao-thuc-e2e) chứa ảnh chụp, nhật ký của báo thức và kết quả, để tải lên làm artifact):
- *   1. thông tin máy (Windows, PowerShell, màn hình, vùng làm việc, quyền);
- *   2. dựng cửa sổ "đang gõ dở" (một ô nhập, ghi lại chữ nhận được và mỗi lần mất tiêu điểm) và đưa lên trước;
- *   3. đặt lịch Windows tên riêng (tiền tố NHIP_TIEN_TO_BAO_THUC), đọc lại, chạy lịch ngay;
- *   4. thấy cửa sổ đúng tiêu đề; trên cùng; đúng góc phải dưới vùng làm việc; gõ 40 phím trong lúc cửa sổ hiện: ô đang gõ nhận đủ,
- *      không mất tiêu điểm lần nào; Windows bật hiệu ứng thì khung hình đổi; chụp dáng reo (giao diện sáng);
- *   5. bấm bằng UI Automation: Tắt nhạc, "10 phút nữa" → dáng báo lại, cửa sổ biến mất (không để trên màn hình lúc chờ), tiến trình báo
- *      thức còn sống; giết tiến trình báo thức → script cửa sổ tự thoát (Node chết thì cửa sổ đóng);
- *   6. lượt thử, giao diện tối: dáng reo tối, hết nhạc (60 giây) → bóng lời thu lại, linh vật ngủ, rê chuột → bóng lời hiện lại,
- *      bấm "Học ngay" → linh vật ăn mừng, chữ "Đang mở Nhịp…", nhật ký ghi "hoc", cửa sổ Nhịp mở;
- *   7. lượt thử lúc Windows tắt hiệu ứng (linh vật đứng yên), bấm ✕ ("Hôm nay thôi") → "Ừ, mai gọi lại", đóng, nhật ký ghi "thoi";
- *   8. gỡ lịch: lịch tên riêng không còn, không còn tiến trình báo thức hay cửa sổ.
- * Máy CI dùng thư mục dữ liệu mặc định (du-lieu/ của bản kiểm ra): CHỈ chạy khi có biến CI hoặc cờ --chap-nhan, và từ chối nếu thấy
- * du-lieu/nhip.db (dữ liệu học thật). Tài khoản của máy CI là quản trị viên: bước đặt lịch ghi rõ có phải quản trị viên không; phần
- * "tài khoản thường tự đặt được lịch cho mình" cần một tài khoản thường thật, không kiểm được ở đây.
- */
+/** Kiểm thử E2E Báo thức học trên Windows thật (không chạy trong `npm run check`; từ chối nếu thấy du-lieu/nhip.db). Dùng: `node tools/bao-thuc-e2e.mjs [--ra dir] [--chap-nhan]`. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

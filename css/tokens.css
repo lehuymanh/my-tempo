@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Design tokens — mọi màu, cỡ chữ, khoảng cách, bo góc, bóng, z-index.
-   Đổi giao diện: chỉ sửa tệp này.
-   ========================================================================== */
+/* Design tokens (màu, chữ, khoảng cách, bóng, z-index). Đổi giao diện: chỉ sửa tệp này. */
 
 /* Be Vietnam Pro đi kèm app (assets/fonts/, SIL OFL 1.1), nạp đường dẫn tương đối để chạy cả file:// không gọi mạng.
    Chỉ có nét nghiêng 400; số cùng bề rộng dùng --font-mono; phiên âm dùng --font-ipa.

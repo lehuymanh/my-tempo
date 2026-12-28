@@ -1,10 +1,4 @@
-/**
- * Khung tự học, cụm từ ăn điểm, bài mẫu đối chiếu và bảng tự rà rubric (G6 / P1b).
- *
- * Thuần dữ liệu + hàm tinh khiết (không chạm DOM, chạy được cả trong test VM và trình duyệt),
- * bám sát 8 rubric ETS trong engine/src/toeic_grader/prompts/rubrics/*.md để người học tự luyện
- * và tự đánh giá trọn vẹn ngay cả khi tắt MCP / không dùng trợ lý AI.
- */
+/** Khung tự học, cụm từ, bài mẫu và tự rà rubric (thuần, bám 8 rubric ETS trong engine/), chạy được cả khi tắt MCP. */
 (function (TA) {
   'use strict';
 

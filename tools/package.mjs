@@ -1,17 +1,6 @@
 /**
- * Đóng gói Nhịp: `npm run package` → dist/Nhip-<phiên bản>-windows-<x64|arm64>.zip (+ .sha256); `--mac` → dist/Nhip-<phiên bản>-macos.zip.
- * `--setup` → dist/Nhip-Setup-<phiên bản>.exe (+ .sha256): trình cài một tệp (Inno Setup 6, script sinh bởi tools/lib/setup-iss.mjs;
- * `--setup-thu`: bản thử tên "Nhịp TOEIC (thử)", AppId và thư mục riêng; `--iss-only`: chỉ dựng thư mục và script, không gọi ISCC).
- *   node tools/package.mjs [--mac | --setup | --setup-thu] [--iss-only] [--no-runtime] [--out <thư mục>]
- *
- * Gói gồm ứng dụng, công cụ, hướng dẫn cho trợ lý AI, và runtime\node.exe (Node.js, giấy phép MIT, chép từ Node đang chạy
- * lệnh này) để máy người dùng không cần cài gì. Người dùng giải nén rồi nhấp đúp "Cai-dat-Nhip.cmd" (hoặc "Nhip.cmd" để
- * chạy ngay tại chỗ, không cài).
- *
- * RIÊNG TƯ: chỉ chép theo DANH SÁCH CHO PHÉP; dữ liệu học (du-lieu/), bài học (content/sessions/), tệp gửi lên
- * (content/_inbox/), tài liệu lớp (tai-lieu/) không bao giờ vào gói; data/content.js được dựng lại RỖNG. Trong data/ chỉ
- * thêm lõi từ điển data/tu-dien-loi.js kèm NOTICE (nguồn mở, docs/luu-tru/ke-hoach-v3.md §A1). Kiểm tra lần hai trước khi ghi
- * (assertClean): có đường dẫn cấm là dừng.
+ * Đóng gói Nhịp theo danh sách cho phép (loại du-lieu/, content/sessions/, content/_inbox/, tai-lieu/; assertClean kiểm lần hai).
+ * Dùng: node tools/package.mjs [--mac | --setup | --setup-thu] [--iss-only] [--no-runtime] [--out dir]
  */
 import fs from 'node:fs';
 import path from 'node:path';

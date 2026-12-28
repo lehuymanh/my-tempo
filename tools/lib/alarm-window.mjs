@@ -1,23 +1,6 @@
 /**
- * Cửa sổ báo thức (docs/ADR-009-bao-thuc.md): một thông báo nhỏ kiểu Telegram ở góc phải dưới màn hình Windows, chỉ có linh vật và
- * một bóng lời. Vẽ bằng WPF trong suốt, KHÔNG lấy tiêu điểm bàn phím (ShowActivated = False), không máy chủ, không trình duyệt.
- *
- * Tệp này gom mọi thứ chạm tới "cửa sổ" của tools/alarm.mjs để vòng reo chỉ nói chuyện với một đối tượng (createWindowManager) và
- * test được bằng bản giả:
- *   - hàm thuần: hm, windowTitle, lateLine, isNotifyBusy, cmdLine / parseWinLine (giao thức), buildShowCmd / poseCmd / songCmd;
- *   - createPsHost: chạy một script PowerShell sống lâu, nói chuyện từng dòng;
- *   - createWindowManager: WPF (tools/lib/alarm-window.ps1) → không nạp được thì hộp WinForms nhỏ (alarm-window-forms.ps1).
- *
- * Giao thức (ASCII hết, nên không phụ thuộc bảng mã của ống):
- *   Node → script, stdin, mỗi dòng một JSON {"c": "<lệnh>", …} (chữ có dấu thoát \uXXXX):
- *     hien (dựng và hiện cửa sổ), dang (đổi dáng linh vật), chu (đổi câu, ẩn nút), nut (đổi nhãn nút), nhac (phát / tắt), thu-gon
- *     (thu / mở bóng lời), doi-nhip (báo khi cửa sổ Nhịp hiện), hoi (SHQueryUserNotificationState), dong (đóng cửa sổ, giữ tiến trình),
- *     thoat (kết thúc tiến trình).
- *   script → Node, stdout, mỗi dòng một sự kiện:
- *     san-sang · hien-xong · bam:<nút> (hoc, lai, lai5, lai10, lai15, de-mai, thoi, cai-dat, tat-nhac) · tuong-tac · tb:<số> ·
- *     nhac-xong · nhac-loi:<b64> · nhip-hien · dong-xong · dong (người dùng đóng cửa sổ) · loi:<ngữ cảnh>:<b64 UTF-8>
- * Node chết thì stdin đóng: script tự đóng cửa sổ và thoát (thêm một lần dò PID của Node mỗi 2 giây). Script chết thì Node thấy
- * sự kiện thoát. Câu nhắc của người học chỉ đi qua JSON rồi gán TextBlock.Text / Label.Text, không bao giờ ghép vào mã lệnh.
+ * Quản lý cửa sổ báo thức WPF (dự phòng WinForms), không lấy tiêu điểm; giao thức JSON dòng thuần ASCII qua stdin/stdout.
+ * Node chết (đóng stdin) thì script tự đóng và thoát; dữ liệu người học chỉ gán thuộc tính Text, không ghép vào mã lệnh.
  */
 import fs from 'node:fs';
 import path from 'node:path';

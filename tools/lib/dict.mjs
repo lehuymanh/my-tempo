@@ -1,12 +1,4 @@
-/**
- * Khối "dict" của từ vựng (ADR-005 §1.3, docs/luu-tru/ke-hoach-v3.md §A1): đọc mục từ Wiktionary tiếng Anh, vi.wiktionary,
- * kết quả Datamuse, rồi hợp nhất với lõi offline (tools/lib/dict-core.mjs lookupCore) thành đúng hình vocab[].dict của
- * content/schema/session.schema.json (mỗi nghĩa, dạng, collocation, ví dụ mang "source"). Hàm thuần trên chuỗi và đối
- * tượng: không đọc tệp, không gọi mạng (phần gọi mạng: tools/lib/dict-online.mjs).
- *
- * Từ điển là lớp tham khảo: không bao giờ thay "meaning", "example", "collocations", "family" của giáo viên; người học
- * hoặc trợ lý chọn rồi mới điền sang.
- */
+/** Phân tích Wiktionary EN/VI, Datamuse và hợp nhất với lõi offline thành vocab[].dict (hàm thuần, không gọi mạng). */
 import { templates, params, englishSection, HEAD_POS } from './ipa.mjs';
 
 // ---------- Chữ từ wikitext ----------

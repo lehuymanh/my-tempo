@@ -1,10 +1,4 @@
-/**
- * "Nhờ AI tìm đề" trên trang Gửi tài liệu (#/tai-len?tim=1): cho người chưa có tài liệu. Máy chủ chạy Claude Code của người học,
- * chỉ với công cụ tìm web (GET|POST /api/ai-tim, POST /api/ai-tim/dung; tools/lib/ai-find.mjs), rồi hiện các liên kết có nhãn nguồn.
- * Nhịp không tải đề: người học mở trang, tự tải, rồi thả tệp vào "Có, tôi có tệp".
- * Chỉ gửi phần muốn luyện và mức điểm; hỏi đồng ý lần đầu (settings.ai.findConsent).
- * TA.aiFind: { card(ctx), mount(root, ctx) }
- */
+/** Khối "Nhờ AI tìm đề" (#/tai-len?tim=1, /api/ai-tim): chỉ gửi phần muốn luyện/mức điểm sau khi hỏi đồng ý lần đầu. */
 (function (TA) {
   'use strict';
 

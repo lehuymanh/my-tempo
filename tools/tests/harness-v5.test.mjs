@@ -1,12 +1,5 @@
 /**
- * Bộ kiểm thử hồi quy cho Harness v5/v6 & bộ kỹ năng của Nhịp:
- *   - .claude/settings.json: khoá hỏi ý kiến với dict --online, giữ nguyên ask/deny,
- *     mở allow đối xứng Bash/PowerShell cho kiểm thử/lint/git đọc, bật đủ MCP;
- *   - .agents/agents/*.md & docs/swarm/*.md: giới hạn byte UTF-8, gỡ hardcode model/PDF §,
- *     không gọi grep_search, không hardcode đường dẫn Windows, chuẩn frontmatter và NFC;
- *   - AGENTS.md, CLAUDE.md, SKILL.md, docs/agent/*.md: giới hạn byte UTF-8 (chống phình token),
- *     hết mâu thuẫn (@media hover+pointer: fine, bỏ câu web cũ G9, nhắc tts & /api/sw-restart) và NFC;
- *   - kế hoạch hiện hành docs/ke-hoach.md và docs/luu-tru/README.md: có nội dung và chuẩn NFC.
+ * Kiểm thử hồi quy cấu hình agent/skill và tài liệu quy trình (giới hạn byte UTF-8, chuẩn NFC, không lộ đường dẫn cứng).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

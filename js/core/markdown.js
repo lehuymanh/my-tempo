@@ -1,8 +1,4 @@
-/**
- * Markdown tối giản, an toàn (escape trước, định dạng sau).
- * Hỗ trợ: # tiêu đề, **đậm**, *nghiêng*, ==tô sáng==, `code`, ```khối code```,
- * danh sách - / 1., > trích dẫn, ---, [liên kết](url), bảng | a | b |.
- */
+/** Markdown tối giản, an toàn (escape trước, định dạng sau; ảnh chỉ chấp nhận nhip-file://). */
 (function (TA) {
   'use strict';
 

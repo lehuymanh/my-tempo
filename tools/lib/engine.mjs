@@ -1,11 +1,6 @@
 /**
- * Bộ máy Nói & Viết (engine/, Python; docs/ADR-006-gop-noi-viet.md, docs/luu-tru/ke-hoach-v4-gop-noi-viet.md G3).
- * Máy chủ Nhịp khởi động tiến trình `toeic-app serve --engine --exit-on-stdin-close`, đọc dòng JSON sẵn sàng
- * {"engine":"ready","port":…,"version":…}, theo dõi, tự khởi động lại một lần nếu nó chết, tắt khi máy chủ tắt.
- * Chuyển tiếp /api/sw/<x> → http://127.0.0.1:<cổng>/api/<x>, máy chủ-tới-máy chủ, kèm khoá X-Engine-Key sinh mỗi lần
- * chạy (chỉ nằm trong biến môi trường của tiến trình con). Trình duyệt không gọi thẳng bộ máy: các kiểm tra Host,
- * Origin, cookie, X-Nhip của tools/server.mjs chạy trước; cookie, Origin không được chuyển đi.
- * Máy chủ Nhịp chết bất ngờ: hệ điều hành đóng stdin của bộ máy, bộ máy tự tắt (engine/src/toeic_grader/web/server.py).
+ * Quản lý tiến trình con bộ máy Nói & Viết (engine/) và proxy /api/sw/* kèm X-Engine-Key (không chuyển cookie/Origin/X-Nhip).
+ * Tự tắt phía Python khi stdin đóng.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -29,18 +24,10 @@ export function defaultCommand(root) {
   return { command: py, args: ['-m', 'toeic_grader.cli.app', 'serve', '--engine', '--exit-on-stdin-close'], cwd: path.join(root, 'engine') };
 }
 
-/**
- * Chuyển tiếp tới bộ máy im lặng (không byte nào đi hay về) quá chừng này thì cắt: 504 nếu chưa trả đầu mục. Thời gian
- * CHỜ RẢNH, không phải tổng: tải lên, tải xuống, video dài vẫn chạy được vì còn dữ liệu đi. Không có đường nào của bộ máy
- * là luồng mở lâu (SSE, long-poll; việc dài như tách đề, chấm bài là job hỏi lại). 30 phút chứ không 10: POST /exam/transcribe
- * chạy Whisper đồng bộ trên tới 20 đoạn × 180 giây, máy chậm có thể im lặng nhiều phút trước khi trả lời.
- */
+/** Chờ rảnh tối đa 30 phút (POST /exam/transcribe chạy Whisper đồng bộ trên nhiều đoạn). */
 export const PROXY_IDLE_MS = 30 * 60 * 1000;
 
-/**
- * Lời báo khi bộ máy dừng lúc khởi động (UX-02): lỗi thiếu thư viện Python (cài chưa xong, bản cài cũ) thành hướng dẫn chạy
- * lại trình cài; các lỗi khác giữ dòng cuối như trước. detail: các dòng stderr cuối cho "Xem chi tiết".
- */
+/** Đổi lỗi thiếu module Python khi khởi động thành hướng dẫn chạy lại Cai-dat-Noi-Viet.cmd. */
 export function explainExit(code, lines = []) {
   const detail = lines.join('\n');
   if (lines.some((l) => /\b(ModuleNotFoundError|ImportError)\b|No module named/.test(l))) {

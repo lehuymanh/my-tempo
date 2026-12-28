@@ -1,7 +1,4 @@
-/**
- * Báo thức học, phần giao diện (js/features/alarm.js, css/bao-thuc.css, mục Cài đặt, trang Hôm nay): hàm thuần chạy trong vm,
- * và các điều kiện tĩnh (không mã màu, nạp đúng chỗ, mục gọn, giọng với người học). Phần chạy thật trong trình duyệt do người viết kiểm bằng Playwright.
- */
+/** Kiểm thử giao diện báo thức học (js/features/alarm.js, css/bao-thuc.css) bằng vm và kiểm tĩnh. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,7 +64,7 @@ test('pairTune, beatSeconds, gainOf khớp lõi', async () => {
   const { TA } = loadAlarm();
   const h = TA.alarm.h;
   assert.equal(h.pairTune('ket'), 'lonton');
-  assert.equal(h.pairTune('gautruc'), 'rungtre');
+  assert.equal(h.pairTune('gaunau'), 'rungtre');
   assert.equal(h.pairTune('khác'), '');
   assert.ok(Math.abs(h.beatSeconds('lonton') - 60 / 132) < 0.001);
   assert.ok(Math.abs(h.beatSeconds('chuongtuyet') - (60 / 162) * 1.5) < 0.001);

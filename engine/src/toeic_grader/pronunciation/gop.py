@@ -1,4 +1,4 @@
-"""Phone alignment and goodness of pronunciation (PLAN_PHASE_5PA PA2), numpy only.
+"""Phone alignment and goodness of pronunciation, numpy only.
 
 Input: the phone model's logits for one answer ([frames, vocab], 20 ms per frame) and the words with
 their dictionary phones (lexicon.words_with_phones). Steps:
@@ -297,7 +297,7 @@ def flag(
     """Fill in p_error for every phone and return the few to show, least likely first.
 
     A phone is shown only below the calibrated threshold, and at most `max_flags` per answer
-    (PLAN_PHASE_5PA E4: fewer false alarms rather than more errors found).
+    (fewer false alarms rather than more errors found).
     """
     cal = cal or load_calibration()
     limit = cal.get("max_per_answer", 3) if max_flags is None else max_flags

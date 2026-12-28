@@ -1,14 +1,4 @@
-/**
- * Sao lưu / khôi phục: xuất toàn bộ dữ liệu ra một tệp JSON (tuỳ chọn kèm tệp đính kèm),
- * nhập lại từ tệp. Dữ liệu trình duyệt có thể bị xoá khi dọn lịch sử — hãy sao lưu định kỳ.
- *
- * Tệp kèm theo đi vào JSON dưới dạng base64 (phình 4/3) và nằm trọn trong bộ nhớ trang, nên không phải tệp nào cũng vào được:
- * tệp lớn hơn FILE_LIMIT, mọi video, và phần vượt TOTAL_LIMIT bị bỏ qua, KHÔNG BAO GIỜ bị đọc blob (exportData lấy danh sách
- * siêu dữ liệu TA.storage.files.list() trước, chỉ get() tệp được nhận). Chúng được ghi vào payload.filesSkipped =
- * [{ id, name, size, type, reason }] (reason: 'video' | 'qua-lon' | 'vuot-tong' | 'loi-doc'). Trước khi đọc tệp, exportData
- * hỏi lại qua confirmSkipped (settings.js dùng TA.ui.confirm với skippedMessage); hộp thoại khôi phục dùng restoreMessage,
- * nói rõ bản sao lưu thiếu bao nhiêu tệp (summary.filesSkipped). Tệp bị bỏ phải sao lưu riêng: skippedMessage chỉ cách làm.
- */
+/** Sao lưu/khôi phục JSON (bỏ qua video, tệp > FILE_LIMIT hoặc vượt TOTAL_LIMIT trước khi đọc blob; ghi vào filesSkipped). */
 (function (TA) {
   'use strict';
 
@@ -156,7 +146,7 @@
     // Kiểm tra trước khi hỏi xác nhận: tệp hỏng bị từ chối, dữ liệu hiện tại không bị thay
     const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
     const isRec = (x) => isObj(x) && typeof x.id === 'string';
-    // dictations: từ bản 4; notes: ghi chú & nhật ký viết (O1b). Bản sao lưu cũ không có vẫn khôi phục được.
+    // Bản sao lưu cũ không có dictations hoặc notes vẫn khôi phục được.
     const LISTS = {
       sessions: ['buổi học', isRec], vocab: ['từ vựng', isRec], exercises: ['bài tập', isRec],
       dictations: ['bài chép chính tả', isRec], notes: ['ghi chú & nhật ký', isRec], reviewLog: ['nhật ký ôn', isObj],

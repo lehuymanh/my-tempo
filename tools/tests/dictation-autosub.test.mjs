@@ -1,11 +1,5 @@
 /**
- * Test đỏ (Nhịp 1) — Hợp đồng 1 (Frontend): Chép chính tả tự lấy phụ đề ở #/dictation/new.
- * Kiểm tra:
- *   - Hook mockable trên TA.dictationNew.deps: fetchYoutubeSubtitles, extractSubtitles, installYoutube.
- *   - Chế độ server + YouTube URL: tự nạp phụ đề mặc định, tự điền title + duration, phân tích qua TA.subtitles,
- *     cho phép đổi nhanh track Anh-Mỹ / Anh-Anh / Phụ đề tự động, và nút cài 1 chạm khi HTTP 503.
- *   - Chế độ server + video cục bộ: nút "Tự tách phụ đề từ video (offline)" gọi deps.extractSubtitles.
- *   - Fallback dán/tải tệp phụ đề thu gọn trong <details> và hoạt động tốt trên file://.
+ * Chép chính tả tự lấy phụ đề ở #/dictation/new: YouTube URL, video cục bộ, đổi track và fallback dán/tải tệp.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

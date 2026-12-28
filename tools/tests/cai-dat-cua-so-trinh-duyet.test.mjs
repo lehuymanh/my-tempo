@@ -1,8 +1,5 @@
 /**
- * cai-dat-cua-so, phần cần trình duyệt thật (Chromium của Playwright) và máy chủ Nhịp thật (dữ liệu trong thư mục tạm):
- *  giao-dien-chung-2: hai cửa sổ cùng mở hộp sửa một từ / một bài tập: chỉ ô đã sửa được ghi; cùng một ô thì hỏi.
- *  giao-dien-chung-3: Cài đặt: chữ gõ dở không mất khi lưu ở mục khác, đổi màu, hay cửa sổ khác sửa.
- * Không có Playwright hoặc Chromium thì tự bỏ qua.
+ * Kiểm thử hai cửa sổ và Cài đặt trên Chromium thật (Playwright) với máy chủ tạm; bỏ qua nếu thiếu trình duyệt.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

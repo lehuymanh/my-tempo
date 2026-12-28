@@ -1,4 +1,4 @@
-"""Red tests (Step 1) — Contract 1 (Backend): YouTube & offline subtitle extraction for dictation.
+"""YouTube and offline subtitle extraction for dictation.
 
 Covers:
   - POST /api/dictation/youtube-subtitles:

@@ -1,7 +1,5 @@
 /**
- * Chép chính tả: tệp nghe, video chỉ chạy trong câu đang chép. Hết câu phải tự dừng, dù người học bấm nút của Nhịp, phím phát trên bàn
- * phím hay tai nghe (trình duyệt tự gọi play()), hay thanh Lặp A–B; phát tiếp thì đúng câu đó, sang câu sau thì đúng câu sau.
- * Chạy bằng Chromium thật với tệp WAV tạo tại chỗ (mở index.html trực tiếp); không có trình duyệt thì tự bỏ qua.
+ * Chép chính tả: tự dừng đúng cuối câu đang chép (nút Nhịp, phím media, lặp A–B); chạy bằng Chromium thật, bỏ qua nếu thiếu.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

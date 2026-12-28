@@ -1,7 +1,5 @@
 /**
- * Lệnh explain (tools/content.mjs explain): đọc tệp lời giải theo số câu, điền explain cho câu đã có đáp án,
- * giữ lời giải đã có, giữ tiền tố trợ lý, và xuất danh sách câu còn thiếu lời giải cho người/AI khác hoàn thiện bộ đề.
- * Dữ liệu là bài giả tự đặt, không có chữ của đề thật.
+ * Lệnh `explain`: điền lời giải theo số câu, giữ lời giải cũ và liệt kê câu còn thiếu lời giải trên dữ liệu giả.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

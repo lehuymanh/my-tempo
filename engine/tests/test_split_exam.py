@@ -237,7 +237,7 @@ def test_api_split_runs_in_the_background(video: Path, tmp_path: Path):
     assert bad.status_code == 400
 
 
-# --- cropping the picture / document out of the screen (PLAN_VIDEO_FIDELITY §2) --------------
+# --- cropping the picture / document out of the screen -------------------------------------
 
 
 def _screen() -> np.ndarray:

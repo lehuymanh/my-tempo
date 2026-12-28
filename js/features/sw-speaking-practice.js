@@ -1,10 +1,4 @@
-/**
- * Phòng luyện TOEIC Speaking (#/sw/speaking/:id):
- * - Hỗ trợ cả Gói đề (pack) và Video có mốc thời gian (video), cùng chế độ Xem thử (?preview=1) và Luyện chọn câu (?q=1,3,5 hoặc ?pick=1).
- * - Thời gian chuẩn bị & trả lời lấy từ /api/sw/config và /api/sw/exam (nguồn duy nhất của bộ máy ETS).
- * - Ghi âm 16 kHz mono qua TA.swRecorder (AudioWorklet), phát tiếng bíp, nộp từng câu qua POST /sessions/:id/items/:q và POST /sessions/:id/finish.
- * - Màn thi giữ tĩnh, bảo vệ rời trang qua ctx.guard và beforeunload.
- */
+/** Phòng luyện TOEIC Speaking (#/sw/speaking/:id): gói đề & video có mốc, ghi âm 16 kHz mono và bảo vệ rời trang. */
 (function (TA) {
   'use strict';
 
@@ -297,9 +291,8 @@
     return TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/items/${q}`, form);
   }
 
-  // ---------- Khôi phục bản ghi dở (P0-3) ----------
-  // Mỗi câu ghi xong được lưu blob vào IndexedDB TRƯỚC khi tải lên; tải lên thành công thì xoá bản lưu.
-  // Tải lại/đóng tab giữa chừng không còn mất bản ghi: mở lại phòng luyện thấy banner khôi phục.
+  // ---------- Khôi phục bản ghi dở ----------
+  // Lưu blob vào IndexedDB trước khi tải lên; tải lên thành công thì xoá.
   const RECOVERY_DB = 'nhip-sw-recovery';
   const RECOVERY_STORE = 'recordings';
   let recoveryDbPromise = null;
@@ -556,7 +549,7 @@
         ), { keepDom: true });
       }
 
-      // ---- Banner khôi phục bản ghi dở từ lượt trước (P0-3) ----
+      // ---- Banner khôi phục bản ghi dở từ lượt trước ----
       const renderRecoveryBanner = (list) => {
         const box = $('[data-sw-sp-recovery]');
         if (!box) return;
@@ -650,8 +643,10 @@
         stopAudio();
       };
 
+      let cancelAskRedo = null;
       ctx.cleanup(() => {
         alive = false;
+        if (cancelAskRedo) cancelAskRedo();
         cancelActive();
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('pagehide', onPageHide);
@@ -1340,7 +1335,7 @@
         const upload = send();
         upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này
         upload.q = q;
-        // P0-3: lưu bản ghi vào IndexedDB ngay khi ghi xong; tải lên thành công thì xoá bản lưu
+        // Lưu bản ghi vào IndexedDB ngay khi ghi xong; tải lên thành công thì xoá.
         recovery.put(sessionId, q, examId, meta, mainBlob, tailBlob).catch(() => {});
         upload.then(() => recovery.del(sessionId, q).catch(() => {}), () => {});
         unsent.add(q); // bảo vệ rời trang cho tới khi bộ máy nhận bản ghi
@@ -1349,8 +1344,9 @@
       }
 
       function askRedo(q, problem) {
+        if (cancelAskRedo) cancelAskRedo();
         return new Promise((resolve) => {
-          if (!stageEl) { resolve(false); return; }
+          if (!alive || !stageEl) { resolve(false); return; }
           if (videoWrap) videoWrap.hidden = true;
           if (redoBtn) redoBtn.hidden = true;
           // Đã thôi ghi: thanh trên cùng không được còn "Đang ghi âm", đồng hồ đứng hay "Mic sẵn sàng"
@@ -1372,9 +1368,18 @@
             </section>`);
           const yes = stageEl.querySelector('[data-sw-redo-yes]');
           const no = stageEl.querySelector('[data-sw-redo-no]');
-          // P1-1: hộp thoại đúng chuẩn — aria-modal, bẫy Tab giữa hai nút, Esc = giữ bản ghi (không mất dữ liệu)
+          // Hộp thoại aria-modal: bẫy Tab giữa hai nút, Esc giữ bản ghi.
+          let settled = false;
+          const onYes = () => done(true);
+          const onNo = () => done(false);
+          const cancel = () => done(false);
           const done = (v) => {
+            if (settled) return;
+            settled = true;
             document.removeEventListener('keydown', onKey, true);
+            if (yes) yes.removeEventListener('click', onYes);
+            if (no) no.removeEventListener('click', onNo);
+            if (cancelAskRedo === cancel) cancelAskRedo = null;
             resolve(v);
           };
           const onKey = (e) => {
@@ -1386,9 +1391,10 @@
             if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
             else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
           };
+          cancelAskRedo = cancel;
           document.addEventListener('keydown', onKey, true);
-          if (yes) yes.addEventListener('click', () => done(true), { once: true });
-          if (no) no.addEventListener('click', () => done(false), { once: true });
+          if (yes) yes.addEventListener('click', onYes, { once: true });
+          if (no) no.addEventListener('click', onNo, { once: true });
           if (yes) yes.focus();
         });
       }
@@ -1975,12 +1981,7 @@
         } catch { return false; }
       };
 
-      /**
-       * Bài bị ngắt giữa chừng vì Nhịp tắt hoặc mất kết nối (video không tua được, tải lên lỗi): giữ các bản ghi, chờ Nhịp
-       * chạy lại, tự tải lên, rồi mời làm tiếp từ câu bị dừng nếu bài còn nhận được.
-       * → undefined: không phải lỗi do Nhịp tắt (để màn lỗi thường xử lý); null: đã vẽ màn kết thúc; mảng: các câu làm tiếp
-       * (mảng rỗng: đã ghi đủ, đi tiếp bước nộp).
-       */
+      /** Chờ Nhịp chạy lại khi mất kết nối giữa bài, tự tải bản ghi rồi trả danh sách câu còn lại (hoặc null/undefined). */
       async function recoverRun(err, sessionId, qs) {
         const status = err && err.status;
         const down = (err && (err.code === 'network' || err.code === 'starting')) || status === 0 || status >= 500 || !(await engineUp());
@@ -2210,7 +2211,7 @@
             return;
           }
 
-          // Câu tải lên lỗi: bản ghi đã lưu tạm vào IndexedDB (P0-3) nên tải lại trang không mất; cho thử tải lại ngay tại đây.
+          // Câu tải lên lỗi đã lưu tạm trong IndexedDB; cho thử tải lại ngay tại đây.
           let pending = uploads.filter((_, i) => settled[i].status === 'rejected');
           let lastErr = (settled.find((r) => r.status === 'rejected') || {}).reason;
           if (pending.length && recorder) {

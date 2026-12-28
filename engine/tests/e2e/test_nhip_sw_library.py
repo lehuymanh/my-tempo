@@ -165,12 +165,11 @@ def nhip_server(tmp_path: Path) -> Iterator[str]:
 
 
 def test_sw_library_upload_edit_filter_rename_delete_restore(
-    nhip_server: str, page, tmp_path: Path
+    page, nhip_server: str, tmp_path: Path
 ) -> None:
     docx_path = _make_sample_writing_docx(tmp_path / "de-writing-mau.docx")
 
-    # 1. Vào #/sw, chờ thư viện hiện; P6.1: thẻ đề video có ô dán link YouTube (người học tự dán),
-    #    không có tuỳ chọn đọc dữ liệu đăng nhập trình duyệt
+    # 1. Vào #/sw, chờ thư viện hiện; thẻ video có ô dán link YouTube, không có tuỳ chọn cookie.
     page.goto(f"{nhip_server}/#/sw")
     page.locator("[data-sw-library]").wait_for(timeout=20000)
     page_text = page.locator("[data-sw-body]").inner_text().lower()

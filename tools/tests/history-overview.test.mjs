@@ -1,8 +1,5 @@
 /**
- * Lịch sử làm bài (trang Tiến độ: TA.exam.history, khung ba + một tab) và tổng quan Nói & Viết theo dạng câu
- * (TA.sw.attemptsOverview, tab Bài đã làm). Bộ dữ liệu "xấu nhất" giữ làm kiểm hồi quy: tên đề rất dài, bài không tên,
- * lượt chưa chấm, lượt bỏ quên phòng thi suốt đêm, điểm ghi trên giấy, làm lại câu sai, 0% và 100%, lượt cũ hơn 90 ngày,
- * hơn 12 bộ đề. Dữ liệu tự đặt, không có chữ của đề thật.
+ * Lịch sử làm bài (TA.exam.history) và tổng quan Nói & Viết (TA.sw.attemptsOverview) với các ca biên trên dữ liệu giả.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

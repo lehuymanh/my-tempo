@@ -1,15 +1,4 @@
-/**
- * Lỗi do kiểm thử khám phá theo vai (persona) tìm ra ở phòng luyện Speaking, 2026-12-10:
- *   W4-S1. AudioContext bị tạm dừng (tai nghe Bluetooth ngủ / đổi thiết bị) giữa RESPONSE TIME: bộ ghi thử chạy lại;
- *          không chạy lại được thì kết thúc lượt ghi, báo người học và cho làm lại câu (không treo "Đang thu âm").
- *   W4-S2. Mic ngắt giữa lúc trả lời (track 'ended') hoặc bản ghi hoàn toàn không có tiếng: báo và cho làm lại,
- *          lần ghi sau mở lại mic; không lưu im lặng như một câu trả lời bình thường.
- *   W3-S2. Nộp bài (POST finish) hoặc tạo phiên (POST /sessions) lỗi: tắt mic, cho thử nộp lại / thử lại.
- *   W3-S6. "Bỏ chọn hết" / "Chọn cả 11 câu" không đóng khung chọn câu đang mở.
- *   W3-S8. Rời phòng luyện khi chưa ghi câu nào: xoá phiên rỗng thay vì để "Đang làm 0/11" trong Bài đã làm.
- *   W2-S2. Màn xem lại bài chưa có bản ghi nào không mời chấm điểm.
- * Chạy trong vm với DOM giả tối thiểu (không cần trình duyệt).
- */
+/** Kiểm thử phòng luyện Speaking trong vm: gián đoạn AudioContext/mic, nộp bài lỗi, chọn câu, xoá phiên rỗng. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -451,11 +440,16 @@ test('W3-S8: rời phòng luyện khi chưa ghi câu nào thì xoá phiên rỗn
     return {};
   };
   const m2 = mountSpeaking({ post, swRec: swRec2 });
-  await begin(m2);
-  assert.ok(await until(() => finishGate !== null));
-  m2.ctx.runCleanups();
-  await tick();
-  assert.equal(m2.dels.length, 0, 'không xoá phiên đã có bản ghi');
+  try {
+    await begin(m2);
+    assert.ok(await until(() => finishGate !== null));
+    m2.ctx.runCleanups();
+    await tick();
+    assert.equal(m2.dels.length, 0, 'không xoá phiên đã có bản ghi');
+  } finally {
+    if (finishGate) finishGate();
+    await tick();
+  }
 });
 
 test('W3-S8: đóng tab khi chưa ghi câu nào thì xoá phiên rỗng bằng yêu cầu keepalive', async () => {

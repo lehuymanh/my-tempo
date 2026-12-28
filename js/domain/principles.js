@@ -1,8 +1,4 @@
-/**
- * Các nguyên tắc học tập có bằng chứng được áp dụng trong ứng dụng.
- * Nguồn đã được kiểm chứng (DOI) — xem docs/khoa-hoc-hoc-tap.md.
- * Trang “Phương pháp” đọc dữ liệu từ đây.
- */
+/** Nguyên tắc học tập có bằng chứng (DOI) cho trang Phương pháp — xem docs/khoa-hoc-hoc-tap.md. */
 (function (TA) {
   'use strict';
 

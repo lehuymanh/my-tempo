@@ -1,20 +1,4 @@
-/**
- * Kiểm thử hồi quy & TDD cho toàn bộ các lỗi P0/P1/P2 (L1–L5):
- * - L1: launch.mjs lockfile + chữ ký Nhịp, install.mjs stopLeftoverProcesses + giây tên Thùng rác,
- *       setup-iss.mjs chống chạy song song + dọn ps1 + giây, nhip-setup.ps1 mã 6 PathTooLongException,
- *       Cai-dat-Noi-Viet.cmd TLS 1.2 + timeout 60s + retry 2, package.mjs errorlevel + cd /tmp.
- * - L2: POST /api/sw-restart (X-Nhip: 1, 409 khi youtubeSetup chạy), engine.restart() & probe() ở error/stopped,
- *       resetAll chặn 409 khi youtubeSetup chạy, cloud-backup.mjs realpathSync.native chặn symlink/junction,
- *       bỏ rename kép + retry EBUSY/EPERM, không copyFileSync mất WAL.
- * - L3: remote.js dropOutbox xoá cả khi !stashed, chống replay đè mù baseRev, TA.remote.reauth();
- *       store.js visibilitychange race & settings.motion giữ SCHEMA = 4; sw.js/upload.js reauth 401 & giữ saved session;
- *       stats.js p.best >= 0.9; exercises.js & srs.js >= today chống lùi ngày.
- * - L4/L5: exam.js giữ DOM thanh âm lượng khi patchCurrent; mistakes.js/quiz.js e.detail > 1 + ctx.guard + drillDone;
- *          forms.js bindPicker; dictation-new.js seq; upload.js 0-byte/401; visual-dict.js khoá nút + guard + 401;
- *          sw-speaking-practice.js error listener + watchdog; sw-writing-practice.js Array.from;
- *          sw-grade.js bar.hidden = false + 2 pollTimer; sw-library.js tasks.writingSending guard;
- *          sw.js nút khởi động lại bộ máy.
- */
+/** Kiểm thử hồi quy ổn định lõi: khởi chạy, máy chủ, sao lưu đám mây, đồng bộ, ôn tập và phòng luyện. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -276,32 +260,35 @@ test('L2.2 server.mjs: header X-Nhip-Server: 1, POST /api/sw-restart bảo vệ 
   }
 });
 
-test('L2.3 cloud-backup.mjs: dùng realpathSync.native chặn symlink/junction, bỏ rename kép + retry EBUSY/EPERM, không copyFileSync mất WAL', { skip }, async () => {
+test('L2.3 cloud-backup.mjs: dùng realpathSync.native chặn symlink/junction, bỏ rename kép + retry EBUSY/EPERM, không copyFileSync mất WAL', { skip }, async (t) => {
   const src = read('tools/lib/cloud-backup.mjs');
   assert.match(src, /realpathSync\.native/, 'cloud-backup.mjs phải dùng fs.realpathSync.native kiểm đường dẫn thật');
   assert.doesNotMatch(src, /copyFileSync\s*\(\s*swSrc/, 'cloud-backup.mjs không được rơi về fs.copyFileSync(swSrc, ...) làm mất giao dịch WAL');
   assert.match(src, /EBUSY|EPERM/, 'cloud-backup.mjs phải có retry khi rename gặp EBUSY/EPERM');
 
-  // Kiểm thử thực tế symlink/junction trỏ vào dataDir bị validateSyncDir chặn
+  // Kiểm thử thực tế validateSyncDir chặn chính dataDir và symlink/junction trỏ vào dataDir
   const dir = tmp('nhip-cb-');
   const root = path.join(dir, 'app');
   const dataDir = path.join(dir, 'du-lieu');
   const linkDir = path.join(dir, 'link-to-data');
+  const cloudLink = path.join(dir, 'Dropbox');
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(dataDir, { recursive: true });
   let linked = false;
   try {
     fs.symlinkSync(dataDir, linkDir, process.platform === 'win32' ? 'junction' : 'dir');
     linked = true;
-  } catch { /* môi trường không cho tạo symlink/junction */ }
+  } catch (err) {
+    t.diagnostic(`bỏ qua thử symlink/junction (${err.code || err.message})`);
+  }
   try {
+    assert.equal(cloud.validateSyncDir(dataDir, { root, dataDir }).ok, false, 'không cho đồng bộ vào chính du-lieu/');
     if (linked) {
       const v = cloud.validateSyncDir(linkDir, { root, dataDir });
       assert.equal(v.ok, false, `symlink/junction trỏ tới dataDir phải bị chặn (nhận: ${JSON.stringify(v)})`);
       // Liên kết tới thư mục bình thường (vd. ~/Dropbox trên macOS là liên kết) được nhận, trả đường dẫn thật
       const realCloud = path.join(dir, 'CloudStorage', 'Dropbox');
       fs.mkdirSync(realCloud, { recursive: true });
-      const cloudLink = path.join(dir, 'Dropbox');
       fs.symlinkSync(realCloud, cloudLink, process.platform === 'win32' ? 'junction' : 'dir');
       const okLink = cloud.validateSyncDir(cloudLink, { root, dataDir });
       assert.equal(okLink.ok, true, JSON.stringify(okLink));
@@ -311,6 +298,9 @@ test('L2.3 cloud-backup.mjs: dùng realpathSync.native chặn symlink/junction, 
       assert.equal(okChild.dir, path.join(fs.realpathSync.native(realCloud), 'Nhip-Sao-Luu'));
     }
   } finally {
+    for (const lnk of [cloudLink, linkDir]) {
+      try { if (fs.lstatSync(lnk).isSymbolicLink()) fs.unlinkSync(lnk); } catch { /* chưa tạo */ }
+    }
     rm(dir);
   }
 });

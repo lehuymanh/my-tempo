@@ -1,23 +1,6 @@
 /**
- * Tra nhanh Merriam-Webster: mở trang tra của Merriam-Webster (hoặc bản Learner's) trong một cửa sổ nhỏ riêng của trình duyệt.
- * Không nhúng iframe (không kiểm được trang có cho nhúng không), không gọi mạng nền: chỉ từ người học tra nằm trong địa chỉ trang,
- * dựng từ một gốc cố định cộng encodeURIComponent của từ đã làm sạch (clean).
- *
- *  - Nút nổi tròn: kéo thả (pointer events), thả ra thì bám mép trái hoặc phải, nhớ vị trí trong localStorage; Tab tới được,
- *    Enter mở, phím mũi tên đổi chỗ khi nút đang được chọn. Bấm nút: ô nhỏ "Tra từ tiếng Anh" kèm từ tra gần đây (Enter tra, Esc đóng).
- *  - Biểu tượng nhỏ cạnh 1–4 từ tiếng Anh vừa bôi đen trong nội dung trang (không phải trong ô nhập): bấm là tra.
- *  - Phím tắt Alt M (mở hoặc đóng ô tra, chữ đang bôi đen được điền sẵn), lệnh Ctrl K "Tra Merriam-Webster", nút "Merriam-Webster"
- *    ở thẻ từ điển và chi tiết từ (js/features/shared/dict-view.js gọi TA.mw.button, TA.mw.row; mw.js lắng nghe data-mw-word).
- *  - Ẩn nút, biểu tượng và phím tắt khi đang thi ở chế độ Thi thật (giữ nghiêm bài thi) và khi in (css/mw.css).
- *  - Cài đặt: settings.mw = { fab, selection, site } (Cài đặt → Tra nhanh Merriam-Webster, js/features/settings.js; mw.js lắng nghe
- *    data-mw-opt, data-mw-site). Vị trí nút và từ tra gần đây là tiện ích của từng máy nên ở localStorage, không ở store.
- *
- * Cửa sổ nhỏ KHÔNG đặt w.opener = null: thử trong Chromium cho thấy sau khi cắt opener, window.open cùng tên mở thêm một cửa sổ mới
- * ở mỗi lần tra, w.location.href báo SecurityError và w.close() không đóng được; nghĩa là không dùng lại được cửa sổ. Giữ opener thì
- * lần tra sau đi vào đúng cửa sổ cũ. Chỉ có hai trang Merriam-Webster được mở (gốc cố định), còn tab mới (khi trình duyệt chặn cửa
- * sổ bật lên) mở bằng liên kết rel="noopener noreferrer".
- *
- * Hàm thuần (clean, urlFor, fromSelection, normPos, placeFab, snapPos, placeSel) có test ở tools/tests/mw.test.mjs.
+ * Tra nhanh Merriam-Webster: nút nổi, biểu tượng bôi đen, Alt+M; ẩn khi Thi thật và khi in.
+ * KHÔNG đặt w.opener = null để Chromium dùng lại cùng cửa sổ 'nhip-mw' (tab dự phòng dùng rel="noopener noreferrer").
  */
 (function (TA) {
   'use strict';
@@ -226,11 +209,7 @@
     } catch { return false; }
   }
 
-  /**
-   * Tra một từ: mở trang trong cửa sổ nhỏ tên 'nhip-mw' (lần sau dùng lại cửa sổ đó) rồi focus(). Trình duyệt chặn cửa sổ bật lên thì
-   * mở tab mới bằng liên kết và báo bằng toast. Gọi ngay trong lúc xử lý cú bấm hoặc phím (không await trước) để không bị chặn.
-   * opts.quiet: không báo toast khi từ không hợp lệ (ô tra tự báo ngay trong ô). → true nếu đã mở (cửa sổ nhỏ hoặc tab mới).
-   */
+  /** Mở cửa sổ 'nhip-mw' (phải gọi đồng bộ trong handler sự kiện để khỏi bị chặn bật lên); dự phòng mở tab mới. */
   function open(raw, opts = {}) {
     const word = clean(raw);
     if (!word) {
@@ -238,7 +217,7 @@
       return false;
     }
     if (locked()) { notifyLocked(); return false; }
-    // P1-7: đang offline thì báo ngay, không mở cửa sổ chết
+    // Đang offline thì báo ngay, không mở cửa sổ chết.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       TA.ui.toast('Đang không có kết nối mạng — tra Merriam-Webster cần Internet. Khi có mạng trở lại hãy thử lại.', { type: 'info', timeout: 6000 });
       return false;

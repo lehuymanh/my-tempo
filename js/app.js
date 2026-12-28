@@ -1,11 +1,4 @@
-/**
- * Khởi động ứng dụng:
- *   1. nạp dữ liệu (TA.store.init)
- *   2. áp giao diện sáng/tối
- *   3. đồng bộ nội dung lớp (data/content.js) nếu có
- *   4. dựng khung: điều hướng, menu nhanh, chỉ báo lưu, tab bar di động
- *   5. khởi động router
- */
+/** Khởi động ứng dụng: nạp store, áp giao diện, đồng bộ data/content.js, dựng điều hướng và chạy router. */
 (function (TA) {
   'use strict';
 
@@ -296,11 +289,7 @@
     TA.ui.toast(`Nội dung lớp: ${msg}${extra}`, { type: 'info', timeout: ex ? 12000 : 7000, action });
   }
 
-  /**
-   * Nạp lại data/content.js (sau npm run build hoặc khi AI vừa thêm bài) mà không tải lại trang: chèn lại thẻ script
-   * (chạy được cả trên file://, fetch thì không), đồng bộ nếu hash đổi. Máy chủ báo qua SSE; file:// thì kiểm tra khi
-   * người học quay lại tab.
-   */
+  /** Nạp lại data/content.js qua thẻ <script> (chạy được cả trên file://) khi nội dung đổi. */
   let reloading = false;
   function reloadContent() {
     if (reloading || typeof document === 'undefined') return;

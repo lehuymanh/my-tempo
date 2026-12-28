@@ -1,12 +1,4 @@
-/**
- * Bộ kiểm thử hồi quy Chặng P4 (Nhịp TOEIC v2.0.0):
- *   1. P4.1 — TA.swMarker (lõi thuần đánh mốc video: add/edge/nudge/remove, countdownPlan,
- *      questionSegments, applySuggestion, mergeSplit, validateDraft, buildTimingPayload, HistoryStack);
- *   2. P4.2 — tools/lib/cloud-backup.mjs (kiểm đường dẫn an toàn, gợi ý thư mục, ghi nguyên tử
- *      nhip-*.db / .json / noi-viet-*.sqlite3, xoay vòng không đụng tệp lạ) + API /api/backup-sync*
- *      trên tools/server.mjs (giữ chặt Host/Origin/cookie/X-Nhip) + TA.backup.saveToDirectoryHandle;
- *   3. P4.3 — migrateLegacyGraderData (ADR-006 Q9), gỡ web/static & toeic-coach-skill, gói v2.0.0.
- */
+/** Kiểm thử lõi đánh mốc video (TA.swMarker), sao lưu đồng bộ (cloud-backup.mjs) và chuyển đổi dữ liệu chấm cũ. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -436,7 +428,7 @@ test('P4.2 TA.backup.saveToDirectoryHandle: ghi JSON sao lưu bằng File System
 });
 
 // =============================================================================
-// 3. P4.3 — migrateLegacyGraderData (Q9) & v2.0.0 Release Packaging
+// 3. Chuyển đổi dữ liệu chấm cũ & gói phát hành v2.0.0
 // =============================================================================
 test('P4.3 migrateLegacyGraderData: chép một chiều không ghi đè, bỏ qua .tmp và giữ nguyên nguồn cũ', () => {
   const base = tmpDir('nhip-migrate-q9-');

@@ -1,13 +1,4 @@
-/**
- * v7-0 (docs/luu-tru/ke-hoach-v7.md mục 2.1, dòng 1–4): trang Nói & Viết, tab "Thư viện & Thêm đề" không làm mất dữ liệu khi
- * đổi tab con của #/sw, khi trang vẽ lại (store.update) hay khi rời trang rồi quay lại. Mỗi lần như vậy sw.js chạy dọn
- * dẹp của panel rồi gắn panel mới (DOM mới); test mô phỏng đúng việc đó: gỡ panel (chạy cleanup) rồi gắn lại với DOM mới
- * trong cùng vm (trạng thái cấp module còn nguyên, như trong trình duyệt).
- *   1. Tải video Speaking lên: không bị huỷ; quay lại thì thanh tiến độ gắn lại; ctx.guard hỏi khi rời lúc đang tải.
- *   2. Ô link YouTube, tên đề và hàng tệp Writing còn nguyên.
- *   3. Gửi link YouTube rồi rời trang trước khi có job_id: job_id vẫn được nhớ, quay lại thì theo dõi tiếp.
- *   4. Nhập đề Writing đang gửi rồi rời trang: toast "Đã thêm đề …" kèm lối tới đề.
- */
+/** Kiểm thử giữ trạng thái tab Thư viện & Thêm đề Nói & Viết khi gỡ/gắn lại panel trong cùng phiên vm. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

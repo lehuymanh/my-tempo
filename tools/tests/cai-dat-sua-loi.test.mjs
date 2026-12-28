@@ -1,13 +1,5 @@
 /**
- * Sửa bốn lỗi bộ cài tìm được khi kiểm thử theo vai (docs/thu-nghiem/2026-12-16-persona/ket-qua.md):
- * - CAI-1: lần cài đầu dừng giữa chừng (mất điện, ổ đầy, bị tắt) thì chạy lại trình cài bị từ chối ("đã có tệp khác"), gỡ cũng
- *   không được. Nay trình cài ghi dấu nhận bản cài "đang cài" trước khi chép, và cả trình cài lẫn trình gỡ nhận ra bản cài dở cũ
- *   chưa có dấu (do trình cài 2.4.0 trở về trước để lại).
- * - CAI-2: ổ đầy thì trình cài in "Lỗi: ENOSPC…" trơn. Nay kiểm chỗ trống trước khi chép, đầy giữa chừng thì báo rõ việc cần làm.
- * - CAI-4: trình mở dò thấy cổng 5180 trống mà máy chủ không mở được cổng thì báo lỗi, không thử cổng kế. Nay máy chủ thoát với
- *   mã riêng (PORT_TAKEN_EXIT), trình mở thử cổng kế tới 5189.
- * - CAI-5: "node" trên PATH là node.cmd (tệp bọc) thì Cai-dat-Nhip.cmd dừng im lặng (.cmd gọi .cmd thiếu call không quay lại).
- *   Nay các tệp .cmd gọi node trên PATH bằng call. Test chạy thật bằng cmd.exe chỉ chạy trên Windows.
+ * Hồi quy bộ cài: tiếp tục/gỡ bản cài dở, báo lỗi đầy ổ đĩa tiếng Việt, đổi cổng khi cổng bận và `call node` trong tệp .cmd.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

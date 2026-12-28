@@ -1,8 +1,4 @@
-/**
- * Rà soát bảo mật vòng 1. Mô hình đe doạ: máy chủ chỉ nghe 127.0.0.1 nhưng tiến trình khác trên máy và trang web lạ trong
- * cùng trình duyệt vẫn gọi được; tệp lớp, phụ đề, DOCX do người khác soạn; agent AI đọc hộp thư (tên tệp, ghi chú là dữ
- * liệu). Mỗi test tái hiện một lỗi đã sửa (tên test nói lỗi gì); test treo, chậm nằm ở tools/tests/hang.test.mjs.
- */
+/** Kiểm thử bảo mật máy chủ cục bộ, ZIP, CLI, URL và các hồi quy ReDoS/prototype/CRC-32. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -141,9 +137,11 @@ function rawZip(entries) {
     const name = Buffer.from(e.name);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(e.method, 8);
+    if (e.crc !== undefined) local.writeUInt32LE(e.crc >>> 0, 14);
     local.writeUInt32LE(e.data.length, 18); local.writeUInt32LE(e.size >>> 0, 22); local.writeUInt16LE(name.length, 26);
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(e.method, 10);
+    if (e.crc !== undefined) central.writeUInt32LE(e.crc >>> 0, 16);
     central.writeUInt32LE(e.data.length, 20); central.writeUInt32LE(e.size >>> 0, 24); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(off, 42);
     locals.push(local, name, e.data);
     centrals.push(central, name);
@@ -241,4 +239,34 @@ test('Bảo mật: liên kết "/\\evil.com", "/<tab>/evil.com" (trình duyệt 
     assert.equal(U.safeUrl(u), u, u);
   }
   assert.match(String(TA.markdown.render('[đề](tai-lieu/de.pdf)')), /href="tai-lieu\/de\.pdf"/);
+});
+
+test('Hồi quy pdf.mjs: chuỗi 20.000 dấu gạch không treo ReDoS (< 200 ms)', async () => {
+  const { blanksToApp, readPdf } = await import('../lib/pdf.mjs');
+  const s = `${'-'.repeat(20000)} x`;
+  const t0 = performance.now();
+  assert.equal(blanksToApp(s), '___ x');
+  assert.ok(performance.now() - t0 < 200, `blanksToApp quá chậm: ${Math.round(performance.now() - t0)} ms`);
+  assert.equal(typeof readPdf, 'function');
+});
+
+test('Hồi quy schema.mjs: từ chối constructor, __proto__, prototype khi additionalProperties: false', async () => {
+  const { validate } = await import('../lib/schema.mjs');
+  const schema = { type: 'object', properties: { ok: { type: 'string' } }, additionalProperties: false };
+  for (const rawJson of ['{"constructor":"x"}', '{"__proto__":{"polluted":1}}', '{"prototype":"x"}']) {
+    const errs = validate(schema, JSON.parse(rawJson));
+    assert.ok(errs.length >= 1, `phải từ chối ${rawJson}`);
+    assert.match(errs[0].msg, /trường không hợp lệ|không được phép/);
+  }
+});
+
+test('Hồi quy zip.mjs: từ chối entry có CRC-32 sai (stored và deflated)', async () => {
+  const zlib = await import('node:zlib');
+  const { readZip, crc32 } = await import('../lib/zip.mjs');
+  const payload = Buffer.from('hello nhip zip');
+  const badCrc = (crc32(payload) ^ 1) >>> 0;
+  const storedBad = rawZip([{ name: 'a.txt', data: payload, method: 0, size: payload.length, crc: badCrc }]);
+  assert.throws(() => readZip(storedBad), /CRC-32/);
+  const deflatedBad = rawZip([{ name: 'b.txt', data: zlib.deflateRawSync(payload), method: 8, size: payload.length, crc: badCrc }]);
+  assert.throws(() => readZip(deflatedBad), /CRC-32/);
 });

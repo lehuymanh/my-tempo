@@ -1,27 +1,5 @@
 #!/usr/bin/env node
-/**
- * Kiểm thử cài đặt từ đầu đến cuối trên máy đang chạy (Windows, macOS, Linux), đúng các bước người dùng làm:
- *   đóng gói (Windows: kèm Node.js; macOS: không kèm) → giải nén bằng công cụ của hệ điều hành → cài (macOS: trình cài tự tải
- *   Node.js; kèm chuyển dữ liệu TOEIC Grader cũ) → biểu tượng (Windows: lối tắt, mục Cài đặt → Ứng dụng; macOS: ứng dụng
- *   trong ~/Applications) → chép bài mẫu → mở Nhịp bằng biểu tượng → kiểm thử tính năng qua trình duyệt (tools/features-e2e.py)
- *   → lệnh tắt, mở lại, tự tắt khi đóng trình duyệt → cài Nói & Viết → cập nhật khi Nhịp đang mở (tự tắt rồi cập nhật) →
- *   cập nhật giữ dữ liệu → gỡ, giữ dữ liệu học (Windows: lệnh gỡ của mục Ứng dụng; macOS: ứng dụng gỡ) → cài lại: thấy dữ liệu
- *   cũ → gỡ sạch: dữ liệu học vào Thùng rác. Windows --ci thêm: gói không kèm Node.js thì trình cài tự tải Node.js.
- *
- *   node tools/install-e2e.mjs [--ci] [--noi-viet] [--uv-tu-cai] [--work <thư mục>] [--python <python>] [--report <tệp.md>]
- *
- * Mặc định (an toàn trên máy thật): cài vào <work>/Nhip, %LOCALAPPDATA% giả trong <work>, không tạo lối tắt, ứng dụng, mục
- * Ứng dụng; trình gỡ chỉ đụng thư mục thử; hộp thoại tự trả lời (NHIP_DIALOG_AUTO). <work> mặc định .tmp/install-e2e.
- * --ci (chỉ khi CI=true, máy dùng một lần như GitHub Actions): cài vào thư mục mặc định, tạo và gỡ lối tắt, mục Ứng dụng,
- *   ứng dụng macOS thật, mở bằng chúng, gỡ bằng đúng lệnh mà Cài đặt → Ứng dụng (Windows) hay ứng dụng gỡ (macOS) chạy.
- * Windows: trước mỗi lần gỡ (giữ dữ liệu, gỡ sạch) đặt một lịch báo thức THẬT của bản cài thử (tools/lib/alarm-task.mjs; tên băm từ
- *   thư mục cài nên không đụng lịch khác) và một hồ sơ trình duyệt giả của báo thức trong %TEMP%; gỡ xong phải không còn lịch, không
- *   còn hồ sơ đó.
- * --noi-viet: cài bộ máy Nói & Viết vào bản cài và kiểm #/sw khi bộ máy chạy. --uv-tu-cai: bỏ uv khỏi PATH để trình cài Nói &
- *   Viết tự tải uv như máy mới.
- * Trình duyệt chạy bằng Python của engine/.venv trong kho (uv sync, có Playwright); xem tools/features-e2e.py.
- * In bảng kết quả; ghi Markdown vào --report và $GITHUB_STEP_SUMMARY nếu có. Mã thoát 1 khi có bước trượt.
- */
+/** Kiểm thử E2E đóng gói → cài → mở → E2E trình duyệt → cập nhật → gỡ giữ/sạch dữ liệu. Dùng: `node tools/install-e2e.mjs [--ci] [--noi-viet] [--uv-tu-cai] [--work dir] [--python py] [--report tệp.md]`. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -331,7 +309,7 @@ async function main() {
       return `${tool}: ${listRel(goi).length} tệp${isMac ? '; tệp .command giữ quyền thực thi' : ''}${note}`;
     }, { fatal: true });
 
-    // 3. Dữ liệu TOEIC Grader cũ giả (chuyển một chiều sang du-lieu/noi-viet khi cài, ADR-006 Q9)
+    // 3. Dữ liệu TOEIC Grader cũ giả (kiểm chuyển một chiều sang du-lieu/noi-viet khi cài)
     await rep.step('Dữ liệu Grader cũ', async () => {
       fs.mkdirSync(path.join(legacy, 'recordings'), { recursive: true });
       const { DatabaseSync } = await import('node:sqlite');

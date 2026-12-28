@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -32,11 +33,11 @@ def _safe_ipa(symbol: str) -> str:
 
 class PhoneFeedbackBody(BaseModel):
     q: int = Field(ge=1, le=11)
-    start: float = Field(ge=0, le=3600)
+    start: float = Field(ge=0, le=3600, allow_inf_nan=False)
     phone: str = Field(min_length=1, max_length=4, pattern=r"^[A-Z]{1,2}$")
     word: str = Field(min_length=1, max_length=64)
     heard: str | None = Field(default=None, max_length=8)
-    p_error: float | None = Field(default=None, ge=0, le=1)
+    p_error: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
 
 
 @router.get("/sessions/{session_id}/phone-feedback")
@@ -90,6 +91,8 @@ def unmark_phone_correct(
     start: Annotated[float, Query()],
     phone: Annotated[str, Query(max_length=4)],
 ) -> dict[str, bool]:
+    if not math.isfinite(start) or start < 0:
+        raise HTTPException(400, "Mốc thời gian start không hợp lệ")
     conn = connect(db_path(_config(request).paths.data_dir))
     try:
         with conn:

@@ -1,6 +1,5 @@
 /**
- * v8-5 — Điều hướng: 5 nhóm (Hôm nay · Luyện · Kho · Tiến độ · Khác), đường cũ vẫn mở được, một trang một tên,
- * số trên mục nhớ đệm (không tính lại theo từng phím gõ), lịch đổi ngày tại chỗ, Tiến độ giữ chỗ, không gọi phông mạng.
+ * Điều hướng 5 nhóm (Hôm nay · Luyện · Kho · Tiến độ · Khác): giữ đường cũ, tên trang nhất quán, đếm mục nhớ đệm và không gọi phông mạng.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,7 +82,7 @@ test('Nhóm điều hướng: 5 nhóm, đủ trang trong từng nhóm, trang con
   assert.deepEqual(clone(khac), ['Gửi tài liệu', 'Phương pháp học', 'Cài đặt', 'Hướng dẫn sử dụng', 'Xuất sao lưu']);
 });
 
-test('Đường cũ vẫn mở được: mọi đường trước v8-5 còn trang, #/practice là bí danh của Đề & sách', () => {
+test('Đường cũ vẫn mở được: mọi đường trước còn trang, #/practice là bí danh của Đề & sách', () => {
   const statics = ['/', '/calendar', '/review', '/practice', '/de-sach', '/sw', '/mistakes', '/vocab', '/visual-dict',
     '/notes', '/progress', '/tai-len', '/method', '/settings', '/nguon', '/dictation', '/dictation/new', '/mock/new'];
   for (const p of statics) assert.ok(pages().some((pg) => pg.path === p), `đường ${p} phải còn`);

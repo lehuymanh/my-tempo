@@ -1,25 +1,6 @@
 /**
- * Đọc lớp chữ của PDF bằng pdftotext (xpdf 4.06, đi kèm Git for Windows), không phụ thuộc thư viện.
- *
- *   findPdftotext()      → đường dẫn pdftotext hoặc '' (NHIP_PDFTOTEXT, PATH, rồi thư mục mingw64\bin của Git)
- *   readPdf(tệp)         → { tool, pages: [{ page, text, textLayer, twoColumns, modes: { default, raw }, flags }], tables, flags }
- *                          flags: cờ của cả tệp ({ code, detail }); NO_TABLE khi máy chỉ có pdftotext bản Poppler (không có -table):
- *                          đọc tiếp bằng chế độ mặc định, -raw và -layout, không dựng bảng; trang hai cột nhận ra bằng -layout
- *   mergeColumns(bản -layout của một trang) → chữ đã ghép cột trái trước cột phải, hoặc null khi không nhận ra trang hai cột
- *   textFlags(chữ)       → cờ chung: NFD, bảng mã cũ TCVN3/VNI, ký tự U+FFFD
- *
- * Bốn chế độ, mỗi chế độ một việc (ba chế độ đầu đo 2026-09-25 trên máy có xpdf, -layout 2026-10-03 trên bản Poppler 24.02):
- *   - mặc định: thứ tự đọc đúng kể cả trang hai cột, nhưng gộp dòng thành đoạn, trộn bảng, nuốt gạch nối cuối dòng
- *     ("self-\ncheckout" → "selfcheckout");
- *   - -raw: giữ nguyên dòng và gạch nối, theo thứ tự ghi trong tệp (thường đúng, trừ trang nhiều cột);
- *   - -table: dựng lại bảng (xem pdf-table.mjs), kể cả bảng vắt trang. Chỉ có ở xpdf: bản Poppler (Linux, scoop, choco) không có, nên
- *     readPdf bỏ chế độ này, vẫn trả chữ của hai chế độ kia và cờ NO_TABLE (runPdftotext(…, 'table') vẫn ném lỗi NO_TABLE);
- *   - -layout: giữ vị trí chữ trên trang bằng dấu cách. Chỉ đọc khi không có -table: thay -table để nhận ra trang hai cột (isTwoColumn) và ghép
- *     cột trái trước cột phải (mergeColumns). Bản Poppler không tự ghép được: -raw trộn hai cột khi luồng nội dung của PDF ghi xen kẽ từng dòng
- *     trái, phải; chế độ mặc định của Poppler chen khối câu hỏi dưới bài đọc vào giữa hai cột.
- * Chữ hiển thị của mỗi trang: bản -raw nối lại dòng bị ngắt (giữ xuống dòng của đầu thư, lựa chọn, dòng ngắn);
- * trang hai cột dùng bản mặc định (xpdf), gạch nối cuối dòng lấy lại từ bản -raw; với Poppler, bản đã ghép cột từ -layout, nối dòng như -raw.
- * Luôn -enc UTF-8 -eol unix.
+ * Đọc lớp chữ PDF bằng pdftotext (xpdf có -table để dựng bảng; bản Poppler lùi sang mặc định, -raw, -layout kèm cờ NO_TABLE).
+ * Luôn chạy `-enc UTF-8 -eol unix`; tự nối dòng bị ngắt và nhận trang hai cột.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -274,6 +255,28 @@ export const isKeyGrid = (t) => {
 
 const splitPages = (s) => { const p = String(s).split('\f'); if (p.length > 1 && !p[p.length - 1].trim()) p.pop(); return p; };
 
+/** Tìm chỗ trống bị ngắt dòng ("--" + "-----", "__" + "_____") trong O(n), tránh backtracking. */
+function findBlankSplits(src) {
+  const out = [];
+  const lines = String(src).split('\n');
+  for (let i = 0; i < lines.length - 1; i++) {
+    const l1 = lines[i];
+    let e1 = l1.length;
+    while (e1 > 0 && (l1[e1 - 1] === ' ' || l1[e1 - 1] === '\t')) e1--;
+    let s1 = e1;
+    while (s1 > 0 && !/\s/.test(l1[s1 - 1])) s1--;
+    const w1 = l1.slice(s1, e1);
+    const l2 = lines[i + 1];
+    let s2 = 0;
+    while (s2 < l2.length && (l2[s2] === ' ' || l2[s2] === '\t')) s2++;
+    let e2 = s2;
+    while (e2 < l2.length && !/\s/.test(l2[e2])) e2++;
+    const w2 = l2.slice(s2, e2);
+    if ((w1.endsWith('-') && w2.startsWith('--')) || (w1.endsWith('_') && w2.startsWith('__'))) out.push(`"${w1}" + "${w2}"`);
+  }
+  return out;
+}
+
 /**
  * Đọc PDF: các chế độ pdftotext, chữ hiển thị từng trang, bảng và cờ. Ném Error (lời tiếng Việt) nếu không đọc được.
  * Cờ trang: NO_TEXT_LAYER (trang scan), LEGACY_VN_ENCODING, REPLACEMENT_CHAR, BLANK_SPLIT, LINE_END_HYPHEN, TWO_COLUMNS.
@@ -304,7 +307,7 @@ export function readPdf(file, { exe = findPdftotext() } = {}) {
     // Trang hai cột của bản Poppler: dòng và gạch nối soi trên bản đã ghép cột (-raw trộn hai cột nên các dòng ngắt không còn liền nhau)
     const merged = noTable && lay[i] ? mergeColumns(lay[i]) : null;
     const src = merged !== null ? merged : r;
-    const splits = [...src.matchAll(/(\S*-{1,})[ \t]*\n[ \t]*(-{2,}\S*)|(\S*_{1,})[ \t]*\n[ \t]*(_{2,}\S*)/g)].map((m) => `"${m[1] || m[3]}" + "${m[2] || m[4]}"`);
+    const splits = findBlankSplits(src);
     if (splits.length) add('BLANK_SPLIT', `chỗ trống bị ngắt dòng, đã nối lại: ${splits.join(', ')}`);
     const two = noTable ? merged !== null : isTwoColumn(tab[i] || '');
     let text;

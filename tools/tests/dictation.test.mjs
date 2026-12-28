@@ -82,6 +82,12 @@ test('normalize: ≥ 40 ca (co rút hai chiều, số chữ ↔ chữ số, Anh 
   assert.deepEqual(plain(E.words('**M:** Sure, [music] bye.')), ['Sure,', 'bye.']);
 });
 
+test('normalize: từ trùng tên thuộc tính Object.prototype không bị hỏng thành hàm hay ném TypeError', () => {
+  assert.deepEqual(plain(E.normalize('constructor toString valueOf')), ['constructor', 'tostring', 'valueof']);
+  assert.doesNotThrow(() => E.normalize('three constructor and fifty cents'));
+  assert.deepEqual(plain(E.normalize('three constructor and fifty cents')), ['3', 'constructor', 'and', '50', 'cents']);
+});
+
 // ---------- alignWords, score ----------
 test('alignWords: đúng, thay, thiếu, thừa, lỗi chính tả; hai từ đổi chỗ; câu rỗng; score', () => {
   assert.deepEqual(ops('the cat sat', 'the cat sat'), ['ok:the/the', 'ok:cat/cat', 'ok:sat/sat']);

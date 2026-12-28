@@ -1,4 +1,4 @@
-"""WER check on the learner's own voice, to choose small vs small.en (PLAN_PHASE_2 §8).
+"""WER check on the learner's own voice, to choose small vs small.en.
 
 The folder holds pairs `<name>.wav` + `<name>.txt` (verbatim transcript of what was actually
 said). The part is the file-name prefix before the first "_": `A_01.wav` is part A (read

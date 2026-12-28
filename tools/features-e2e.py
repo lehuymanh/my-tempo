@@ -1,22 +1,5 @@
-"""Kiểm thử tính năng của Nhịp qua trình duyệt thật (Playwright của engine/.venv), dùng cho kiểm thử cài đặt và chạy độc lập.
-
-  engine/.venv/Scripts/python.exe tools/features-e2e.py [--url http://127.0.0.1:5180]
-      [--giai-doan dau|sau-khoi-dong-lai] [--noi-viet] [--chi-noi-viet] [--json <tệp>]
-
-Khi bỏ trống --url, script tự mở máy chủ tạm `node tools/server.mjs --data .tmp/features-e2e-... --port <port>` và dọn sạch khi xong.
-tools/install-e2e.mjs gọi tệp này với --url sau khi cài gói vào máy và chép các bài mẫu content/examples/ vào content/sessions/.
-
-- Giai đoạn "dau": quét mọi trang (sáng, tối × 1366, 375 px: 0 lỗi console, 0 lỗi trang, 0 HTTP >= 400, 0 yêu cầu mạng lạ,
-  0 tràn ngang), rồi chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện sáng/tối, 3 mức chuyển động, xuất sao lưu,
-  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, mindmap, con trỏ bàn phím, chọn từ ở chế độ Đọc, phòng thi thử (cả bằng bàn phím), chép chính tả, Từ điển Hình ảnh (#/visual-dict),
-  Nói & Viết (#/sw/*, thư viện, phòng luyện, khởi động lại bộ máy), kịch bản Chaos/Persona (offline outbox, zoom 200% bấm đúp,
-  đa tab, emoji + 20k ký tự + XSS, 0-byte upload), tải lại trang vẫn còn dữ liệu.
-- Giai đoạn "sau-khoi-dong-lai": máy chủ đã tắt và mở lại; kiểm dữ liệu giai đoạn đầu vẫn còn (SQLite du-lieu/nhip.db).
-- --noi-viet / --chi-noi-viet: bộ máy Nói & Viết đã cài (engine/.venv của bản cài): chờ "ready" và kiểm #/sw với bộ máy.
-
-Trình duyệt: biến NHIP_E2E_CHROMIUM (đường dẫn Chromium) nếu có, không thì Edge, Chrome, rồi Chromium của Playwright.
-In một dòng JSON tóm tắt; mã thoát 0 khi mọi bước đạt.
-"""
+"""Kiểm thử E2E tính năng của Nhịp qua Playwright (tự mở server tạm nếu bỏ --url); in 1 dòng JSON.
+Dùng: engine/.venv/Scripts/python.exe tools/features-e2e.py [--url URL] [--giai-doan dau|sau-khoi-dong-lai] [--noi-viet|--chi-noi-viet] [--json tệp]."""
 
 from __future__ import annotations
 

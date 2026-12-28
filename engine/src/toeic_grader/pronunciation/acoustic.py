@@ -2,7 +2,7 @@
 
 Long answers are cut into pieces of at most `max_chunk_s` at the quietest point of the last few
 seconds, so that peak RAM stays near 1 GB instead of growing with the square of the length
-(PLAN_PHASE_5PA §6b: 60 s in one go peaks at 2.2 GB, 15 s pieces at 1.1 GB).
+(60 s in one go peaks at 2.2 GB, 15 s pieces at 1.1 GB).
 """
 
 from __future__ import annotations

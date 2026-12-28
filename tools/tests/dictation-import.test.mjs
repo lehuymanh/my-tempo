@@ -1268,7 +1268,7 @@ test('Trang #/dictation/new: mọi nút gắn đúng hàm xử lý (mount với 
   mountAt({ '[data-edit-input="1:0"]': area });
   c.fire('click', '[data-edit-save]', { dataset: { editSave: '1:0' } });
   assert.equal(N.state().editing, null);
-  assert.equal(N.state().edits.get(TALK[0]), 'Good morning all, welcome to the quarterly planning meeting.');
+  assert.equal(N.state().edits.get(T.subtitles.segKey(N.state().analysis.segments[0])), 'Good morning all, welcome to the quarterly planning meeting.');
   c.fire('click', '[data-edit-reset]', { dataset: { editReset: '1:0' } });
   assert.equal(N.state().edits.size, 0);
   c.fire('click', '[data-edit-cancel]');

@@ -1,4 +1,4 @@
-"""`toeic-mcp`: stdio MCP server `toeic-speaking` for Claude Desktop / Claude Code (Phase 3).
+"""`toeic-mcp`: stdio MCP server `toeic-speaking` for Claude Desktop / Claude Code.
 
 Usage: `toeic-mcp [--config PATH]`. The client starts this process and talks over stdin/stdout,
 so nothing else may be printed to stdout.

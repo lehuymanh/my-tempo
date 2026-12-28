@@ -1,4 +1,4 @@
-"""Phone model in the app (PLAN_PHASE_5PA PA3): where it lives, loading it, and the evidence.
+"""Phone model in the app: where it lives, loading it, and the evidence.
 
 The model file is the INT8 ONNX export of facebook/wav2vec2-xlsr-53-espeak-cv-ft that the flagging
 threshold was calibrated on (SPEC 13: calibrate on the exact INT8 file that ships). It is used only

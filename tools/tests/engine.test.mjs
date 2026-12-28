@@ -1,7 +1,5 @@
 /**
- * Bộ máy Nói & Viết sau máy chủ Nhịp (tools/lib/engine.mjs, tools/server.mjs; kế hoạch v4 G3): vòng đời của tiến trình
- * (sẵn sàng, chết, khởi động lại một lần, treo, tắt) và chuyển tiếp /api/sw/*, với bộ máy giả tools/tests/fixtures/fake-engine.mjs.
- * Các kiểm tra Host, Origin, cookie, X-Nhip của Nhịp phải chạy trước và không đổi.
+ * Bộ máy Nói & Viết (tools/lib/engine.mjs, server.mjs): vòng đời tiến trình và chuyển tiếp /api/sw/* qua bộ máy giả.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

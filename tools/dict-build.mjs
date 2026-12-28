@@ -1,30 +1,7 @@
 #!/usr/bin/env node
 /**
- * Dựng lõi từ điển offline data/tu-dien-loi.js và data/tu-dien-loi.NOTICE.md (docs/luu-tru/ke-hoach-v3.md §A1, ADR-005 §1.5
- * phương án C). Chạy một lần (hoặc khi muốn cập nhật nguồn); hai tệp sinh ra được commit và vào gói Windows.
- *
- *   node tools/dict-build.mjs [--src <thư mục nguồn>] [--yes] [--no-download] [--khong-bai-hoc] [--out <tệp.js>]
- *
- * --src: thư mục chứa nguồn đã tải (mặc định .tmp/dict-src/); tệp còn thiếu được tải vào đó, HỎI TRƯỚC (khoảng 25 MB;
- *        --yes: không hỏi; --no-download: không tải, dựng bằng những gì có). Mọi yêu cầu mạng đi qua createClient của
- *        tools/lib/wikimedia.mjs (header chung không có dữ liệu cá nhân, tối đa 10 yêu cầu/phút, kiểm tra chuyển hướng)
- *        với danh sách máy chủ riêng của nguồn từ điển (SOURCE_HOSTS).
- * --khong-bai-hoc: không lấy từ của content/sessions/ (bài học riêng) vào danh sách lemma; content/examples/ vẫn lấy.
- *
- * Tất định: cùng nguồn cho ra cùng từng byte (khoá sắp xếp, không có ngày giờ; mã băm SHA-256 của từng nguồn ghi
- * trong NOTICE). Hình dữ liệu của lõi: đầu tệp tools/lib/dict-core.mjs.
- *
- * Nguồn (giấy phép chi tiết trong NOTICE sinh ra):
- *   Open English WordNet 2024 (CC BY 4.0): từ loại, định nghĩa, ví dụ, đồng nghĩa, trái nghĩa, họ từ (liên kết phái
- *     sinh), dạng bất quy tắc (*.exc); số lần gắn nghĩa cntlist để xếp đồng nghĩa.
- *   2of12id (Alt12Dicts, Alan Beale) và AGID (Kevin Atkinson): dạng biến đổi, danh từ không đếm được.
- *   CMUdict (BSD): phiên âm Mỹ (nhân chứng kiểm chéo); Britfone 3.0.1 (MIT): phiên âm Anh.
- *   CEFR-J Wordlist 1.5 (dùng tự do kèm trích dẫn) + Octanove C1/C2 1.0 (CC BY-SA 4.0): mức CEFR.
- *   Google Books Ngram, 10.000 từ đầu (orgtre/google-books-ngram-frequency; CC BY 3.0): hạng tần suất chung.
- *   TSL, NGSL, BSL, NAWL 1.2 (newgeneralservicelist.com; CC BY-SA 4.0, NGSL CC BY 3.0): hạng TOEIC, nếu tải được
- *     (hoặc người học tự đặt tệp .csv/.xlsx vào thư mục nguồn).
- * Danh sách lemma = CEFR-J ∪ Octanove ∪ Google Books 10.000 ∪ TSL ∪ NGSL ∪ BSL ∪ NAWL ∪ mọi "word" trong
- * content/sessions/ và content/examples/ (cụm từ: thêm từng từ).
+ * Dựng tất định lõi từ điển offline data/tu-dien-loi.js và NOTICE (tải nguồn qua client wikimedia.mjs, hỏi trước trừ --yes).
+ * Dùng: node tools/dict-build.mjs [--src dir] [--yes] [--no-download] [--khong-bai-hoc] [--out tệp.js]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -145,9 +122,16 @@ async function download(src, missing, { client, log }) {
         log(`  tải ${s.id}: ${d.url}`);
         const buf = await client.getBinary(d.url, { maxBytes: 64 * 1024 * 1024 });
         if (d.unzip) {
+          const srcRoot = path.resolve(src);
           for (const [name, data] of readZip(buf)) {
-            if (name.endsWith('/') || name.split('/').some((x) => x === '..' || x === '')) continue;
-            const dest = path.join(src, ...name.split('/'));
+            // Chặn zip-slip kiểu Windows (\, ổ đĩa C:, đường dẫn tuyệt đối, .., NUL)
+            if (!name || name.includes('\0') || name.includes('\\') || /^[a-zA-Z]:/.test(name) || path.posix.isAbsolute(name) || path.win32.isAbsolute(name)) continue;
+            if (name.endsWith('/')) continue;
+            const parts = name.split('/');
+            if (parts.some((x) => x === '..' || x === '' || x === '.')) continue;
+            const dest = path.resolve(srcRoot, ...parts);
+            const relDest = path.relative(srcRoot, dest);
+            if (!relDest || relDest.startsWith('..') || path.isAbsolute(relDest)) continue;
             fs.mkdirSync(path.dirname(dest), { recursive: true });
             fs.writeFileSync(dest, data);
           }

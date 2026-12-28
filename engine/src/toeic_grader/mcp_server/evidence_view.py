@@ -1,4 +1,4 @@
-"""What Claude sees for one answer: compact evidence plus the prompt materials (PLAN_PHASE_3 §3).
+"""What Claude sees for one answer: compact evidence plus the prompt materials.
 
 The stored evidence keeps everything for reproducibility (tool versions, config, timings of each
 stage). Claude does not need those, and SPEC 8 asks for well under ~8,000 tokens per question, so:

@@ -43,21 +43,24 @@ def _seed(conn: sqlite3.Connection) -> None:
 
 def test_fresh_database_reaches_latest_version(tmp_path: Path):
     conn = connect(tmp_path / "x.sqlite3")
-    assert current_version(conn) == 0
-    applied = migrate(conn)
-    assert applied == [
-        "0001_initial.sql",
-        "0002_recording.sql",
-        "0003_analysis.sql",
-        "0004_grading.sql",
-        "0005_phone_feedback.sql",
-        "0006_writing.sql",
-        "0007_writing_api_usage.sql",
-        "0008_self_check.sql",
-    ]
-    assert current_version(conn) == latest_version() == 8
-    assert _tables(conn) >= EXPECTED_TABLES
-    assert conn.execute("SELECT id FROM learners").fetchone()[0] == "default"
+    try:
+        assert current_version(conn) == 0
+        applied = migrate(conn)
+        assert applied == [
+            "0001_initial.sql",
+            "0002_recording.sql",
+            "0003_analysis.sql",
+            "0004_grading.sql",
+            "0005_phone_feedback.sql",
+            "0006_writing.sql",
+            "0007_writing_api_usage.sql",
+            "0008_self_check.sql",
+        ]
+        assert current_version(conn) == latest_version() == 8
+        assert _tables(conn) >= EXPECTED_TABLES
+        assert conn.execute("SELECT id FROM learners").fetchone()[0] == "default"
+    finally:
+        conn.close()
 
 
 def test_migrate_twice_is_noop(db: sqlite3.Connection):

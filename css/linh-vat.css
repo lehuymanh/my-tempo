@@ -1,5 +1,4 @@
-/* Linh vật đi dạo (js/features/linh-vat.js, docs/ADR-008-linh-vat.md): chỉ dùng token từ css/tokens.css.
-   Nằm ngoài .page vì .page giữ transform làm lệch neo position: fixed. */
+/* Linh vật đi dạo: chỉ dùng token từ css/tokens.css; nằm ngoài .page để transform của .page không làm lệch position: fixed. */
 
 /* ---------- Hình: hai điều kiện để tay chân không rời khớp (trang mẫu) ---------- */
 svg.thu { display: block; width: 100%; height: auto; }
@@ -31,7 +30,7 @@ svg.thu * { transform-box: view-box; }
    Có menu đang mở thì con vật mờ đi và không nhận chuột, đóng menu thì hiện lại. Menu của chính nó nằm ở body, không tính. */
 body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat { opacity: 0; }
 body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-events: none; }
-.linh-vat__lat { width: 100%; height: 100%; transform-origin: 50% 86%; }
+.linh-vat__lat { width: 100%; height: 100%; transform-origin: 50% 86%; transition: transform var(--dur-2) var(--ease-spring); }
 .linh-vat__choi { position: relative; width: 100%; height: 100%; transform-origin: 50% 86%; }
 .linh-vat__choi::before,
 .linh-vat__choi::after {
@@ -41,84 +40,125 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
   opacity: 0;
   border-radius: var(--r-pill);
 }
+.linh-vat__choi.is-pet { animation: lv-pet 0.32s var(--ease-spring) both; }
+@media (hover: hover) and (pointer: fine) {
+  .linh-vat:not(.is-dragging):not([data-m="off"]):has(.linh-vat__bat:hover) .linh-vat__lat {
+    transform: translateY(-2px) scale(1.035);
+  }
+}
 .linh-vat__choi[data-act="dao"] { animation: lv-act-dao 0.9s var(--ease-out) both; }
 .linh-vat__choi[data-act="bieu-dien"] { animation: lv-act-bieu-dien calc(var(--b, 0.46s) * 2) var(--ease-out) infinite; }
 .linh-vat__choi[data-act="bieu-dien"]::before {
-  top: 16%; left: 12%; width: 10px; height: 10px;
-  border: 2px solid var(--accent);
+  top: 14%; left: 10%; width: 12px; height: 12px;
+  border-radius: 0;
+  background: var(--accent);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
   animation: lv-nhip calc(var(--b, 0.46s) * 2) var(--ease-out) infinite;
 }
 .linh-vat__choi[data-act="bieu-dien"]::after {
-  top: 12%; right: 14%; width: 6px; height: 6px;
+  top: 10%; right: 12%; width: 9px; height: 9px;
+  border-radius: 0;
   background: var(--warn);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
   animation: lv-nhip calc(var(--b, 0.46s) * 2) var(--ease-out) var(--b, 0.46s) infinite;
 }
-.linh-vat__choi[data-act="mung"] { animation: lv-act-mung 1.1s var(--ease-out) both; }
+.linh-vat__choi[data-act="mung"] { animation: lv-act-mung 1.1s var(--ease-spring) both; }
 .linh-vat__choi[data-act="mung"]::before {
-  top: 14%; left: 16%; width: 7px; height: 7px;
+  top: 12%; left: 13%; width: 12px; height: 12px;
+  border-radius: 0;
   background: var(--accent);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
   animation: lv-tia 0.95s var(--ease-out) both;
 }
 .linh-vat__choi[data-act="mung"]::after {
-  top: 10%; right: 16%; width: 6px; height: 6px;
+  top: 8%; right: 13%; width: 10px; height: 10px;
+  border-radius: 0;
   background: var(--warn);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
   animation: lv-tia 0.95s var(--ease-out) 0.14s both;
 }
 .linh-vat__choi[data-act="dua"] { animation: lv-act-dua 1.8s var(--ease-out) both; }
+.linh-vat__choi[data-act="dua"]::before {
+  top: 18%; left: 12%; width: 9px; height: 9px;
+  border-radius: 0;
+  background: var(--warn);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
+  animation: lv-tia 1.2s var(--ease-out) 0.1s both;
+}
+.linh-vat__choi[data-act="dua"]::after {
+  top: 16%; right: 11%; width: 8px; height: 8px;
+  background: var(--accent);
+  animation: lv-tia 1.2s var(--ease-out) 0.35s both;
+}
 .linh-vat__choi[data-act="ngu"] { animation: lv-act-ngu 3.6s ease-in-out infinite; }
+.linh-vat__choi[data-act="ngu"]::before {
+  top: 16%; right: 18%; width: 8px; height: 8px;
+  background: color-mix(in srgb, var(--info) 75%, var(--surface));
+  animation: lv-mo 3.6s ease-in-out infinite;
+}
 
+@keyframes lv-pet {
+  0%, 100% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.96, 1.05); }
+}
 @keyframes lv-act-dao {
   0%, 100% { transform: translateY(0) scale(1, 1); }
-  25% { transform: translateY(-4px) scale(0.98, 1.03); }
-  50% { transform: translateY(0) scale(1.03, 0.97); }
-  75% { transform: translateY(-2px) scale(0.99, 1.01); }
+  22% { transform: translateY(-5px) scale(0.96, 1.05); }
+  48% { transform: translateY(1px) scale(1.05, 0.95); }
+  74% { transform: translateY(-3px) scale(0.98, 1.02); }
 }
 @keyframes lv-act-bieu-dien {
-  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
-  25% { transform: translateY(-5px) rotate(-2.5deg) scale(0.98, 1.02); }
-  50% { transform: translateY(0) rotate(0deg) scale(1.03, 0.97); }
-  75% { transform: translateY(-5px) rotate(2.5deg) scale(0.98, 1.02); }
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1.02, 0.98); }
+  25% { transform: translateY(-6px) rotate(-3deg) scale(0.97, 1.04); }
+  50% { transform: translateY(0) rotate(0deg) scale(1.04, 0.96); }
+  75% { transform: translateY(-6px) rotate(3deg) scale(0.97, 1.04); }
 }
 @keyframes lv-act-mung {
   0%, 100% { transform: translateY(0) scale(1, 1); }
-  16% { transform: translateY(2px) scale(1.06, 0.93); }
-  36% { transform: translateY(-18px) scale(0.94, 1.08); }
-  56% { transform: translateY(0) scale(1.05, 0.95); }
-  72% { transform: translateY(-9px) scale(0.97, 1.04); }
+  14% { transform: translateY(2px) scale(1.09, 0.89); }
+  36% { transform: translateY(-20px) scale(0.93, 1.1); }
+  56% { transform: translateY(1px) scale(1.07, 0.93); }
+  72% { transform: translateY(-10px) scale(0.96, 1.05); }
   88% { transform: translateY(0) scale(1.02, 0.98); }
 }
 @keyframes lv-act-dua {
   0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
-  10% { transform: translateY(-6px) scale(0.97, 1.04); }
-  18% { transform: translateY(0) scale(1.04, 0.96); }
-  26% { transform: translateY(-8px) scale(0.96, 1.05); }
-  34% { transform: translateY(0) scale(1.03, 0.97); }
-  48% { transform: translateY(-2px) rotate(-11deg); }
-  62% { transform: translateY(-2px) rotate(11deg); }
-  74% { transform: translateY(-5px) rotate(-14deg) scale(1.02, 0.98); }
+  10% { transform: translateY(-7px) scale(0.95, 1.06); }
+  18% { transform: translateY(1px) scale(1.06, 0.94); }
+  26% { transform: translateY(-9px) scale(0.95, 1.06); }
+  34% { transform: translateY(0) scale(1.04, 0.96); }
+  48% { transform: translateY(-3px) rotate(-12deg); }
+  62% { transform: translateY(-3px) rotate(12deg); }
+  74% { transform: translateY(-6px) rotate(-15deg) scale(1.03, 0.97); }
   84% { transform: translateY(-3px) rotate(12deg) scale(0.99, 1.02); }
   92% { transform: translateY(0) rotate(-4deg); }
 }
 @keyframes lv-act-ngu {
   0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.03, 0.97); }
+  50% { transform: scale(1.035, 0.965); }
+}
+@keyframes lv-mo {
+  0%, 100% { opacity: 0; transform: translate(0, 4px) scale(0.6); }
+  45% { opacity: 0.72; transform: translate(6px, -8px) scale(1); }
+  90% { opacity: 0; transform: translate(12px, -20px) scale(0.75); }
 }
 @keyframes lv-tia {
-  0% { opacity: 0; transform: translateY(6px) scale(0.4); }
-  35% { opacity: 1; transform: translateY(-6px) scale(1.15); }
-  100% { opacity: 0; transform: translateY(-18px) scale(0.5); }
+  0% { opacity: 0; transform: translateY(6px) scale(0.35) rotate(0deg); }
+  35% { opacity: 1; transform: translateY(-7px) scale(1.2) rotate(18deg); }
+  100% { opacity: 0; transform: translateY(-20px) scale(0.45) rotate(40deg); }
 }
 @keyframes lv-nhip {
-  0% { opacity: 0; transform: translateY(4px) scale(0.6); }
-  40% { opacity: 0.95; transform: translateY(-4px) scale(1.05); }
-  100% { opacity: 0; transform: translateY(-12px) scale(0.8); }
+  0% { opacity: 0; transform: translateY(4px) scale(0.55) rotate(-10deg); }
+  40% { opacity: 0.95; transform: translateY(-5px) scale(1.12) rotate(10deg); }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.75) rotate(24deg); }
 }
 
 .linh-vat svg { pointer-events: none; overflow: visible; }
 .linh-vat .canh,
 .linh-vat .che { display: none !important; }
-/* Giữ đạo cụ khi đi dạo: đàn gỗ của Măng (ring), lá sen của Cốm (snooze); suối/ao vẫn ẩn */
-.linh-vat .gautruc[data-s="ring"] .che,
+/* Giữ đạo cụ khi đi dạo: đàn gỗ của Mật (ring), lá sen của Cốm (snooze); suối/ao vẫn ẩn */
+.linh-vat .gaunau[data-s="ring"] .che,
 .linh-vat .ech[data-s="snooze"] .che { display: block !important; }
 .linh-vat .capy[data-s="snooze"] { --Tch: translateY(18px); }
 .linh-vat .capy[data-s="ring"] { --Tch: translateY(0px); }
@@ -150,6 +190,7 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 .lv-con[data-m="off"] svg.thu * { animation: none !important; transition: none !important; }
 .linh-vat[data-m="off"] { transition: none; }
 @media (prefers-reduced-motion: reduce) {
+  .linh-vat__lat,
   .linh-vat__choi,
   .linh-vat__choi::before,
   .linh-vat__choi::after { animation: none !important; transition: none !important; }
@@ -188,13 +229,13 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 }
 .linh-vat__menu-act {
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--ink);
   font-size: var(--fs-xs);
   padding: var(--sp-1) var(--sp-2);
   cursor: pointer;
-  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 .linh-vat__menu-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -213,11 +254,20 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
   overflow: hidden;
   border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
 }
-.lv-con[aria-current="true"] { box-shadow: 0 0 0 2px var(--accent); }
-.lv-con__hinh { position: relative; aspect-ratio: 1; background: var(--surface-2); overflow: hidden; }
-.lv-con__hinh svg.thu { cursor: pointer; }
+.lv-con[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+  box-shadow: var(--shadow-2), 0 0 0 2px var(--accent);
+}
+.lv-con__hinh {
+  position: relative;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent-soft) 68%, var(--surface)) 0%, var(--surface-2) 82%);
+  overflow: hidden;
+}
+.lv-con__hinh svg.thu { cursor: pointer; transition: transform var(--dur-2) var(--ease-spring); }
 .lv-con__hinh .lv-cho { display: grid; place-items: center; height: 100%; color: var(--ink-3); font-size: var(--fs-xs); }
 .lv-con__than { display: grid; gap: var(--sp-2); align-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .lv-con__ten { font-size: var(--fs-md); font-weight: 600; margin: 0; }
@@ -225,16 +275,25 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 .lv-con__acts { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .lv-con__act {
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--ink-2);
   font-size: var(--fs-xs);
-  padding: 2px 6px;
+  padding: 2px 8px;
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
+.lv-con__act[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
 .lv-con__act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) {
+  .lv-con:hover { transform: translateY(-2px); box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong); }
+  .lv-con[aria-current="true"]:hover { box-shadow: var(--shadow-2), 0 0 0 2px var(--accent); }
+  .lv-con__hinh:hover svg.thu { transform: scale(1.04); }
   .linh-vat__menu-act:hover,
   .lv-con__act:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 }

@@ -46,7 +46,7 @@ async def create_session(request: Request) -> dict[str, str]:
     exam = _loaded(entry)
     if isinstance(exam, WritingPack):
         raise HTTPException(400, "Đề Writing tạo bài qua /api/writing/sessions")
-    questions = body.get("questions")  # practise only these (PLAN_0_7_PRACTICE)
+    questions = body.get("questions")  # practise only these
     if questions is not None and not (
         isinstance(questions, list) and all(type(q) is int for q in questions)
     ):
@@ -235,7 +235,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         "pause_count": flu.get("pause_count"),
         "long_pause_count": flu.get("long_pause_count"),
         "filled_pauses": flu.get("filled_pause_count_lower_bound"),
-        # P6.4: the fluency lines of the review page (rates + research reference levels).
+        # The fluency lines of the review page (rates + research reference levels).
         "word_count": flu.get("word_count"),
         "pauses_per_100_words": flu.get("pauses_per_100_words"),
         "mid_clause_pause_count": len(flu["mid_clause_pauses"])

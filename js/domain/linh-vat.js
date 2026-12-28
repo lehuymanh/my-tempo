@@ -19,6 +19,8 @@
   // Thiếu danh-sach.js (nạp lẻ trong test, công cụ) thì danh sách rỗng chứ không lỗi: ứng dụng luôn nạp tệp đó trước (index.html).
   const DS = TA.dsLinhVat && Array.isArray(TA.dsLinhVat.con) && Array.isArray(TA.dsLinhVat.nhac) ? TA.dsLinhVat : { con: [], nhac: [], tieng_phu: ['nhac', 'dap'] };
   const CON = Object.freeze(DS.con.map((c) => Object.freeze({ ...c })));
+  const DOI_MA = Object.freeze({ ...(DS.doi_ma && typeof DS.doi_ma === 'object' ? DS.doi_ma : {}) });
+  const giaiMa = (ma) => (typeof ma === 'string' && DOI_MA[ma] ? DOI_MA[ma] : ma);
   // Nhạc (assets/linh-vat/nhac/<ma>.mp3): giay = độ dài một vòng lặp liền; nhun = số phách mỗi nhịp nhún của con vật
   const NHAC = Object.freeze(DS.nhac.map((n) => Object.freeze({ ...n })));
 
@@ -56,9 +58,10 @@
     const d = macDinh();
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const co = Number(r.co);
+    const ma = giaiMa(r.con);
     return {
       bat: typeof r.bat === 'boolean' ? r.bat : d.bat,
-      con: typeof r.con === 'string' && conOf(r.con) ? r.con : d.con,
+      con: typeof ma === 'string' && conOf(ma) ? ma : d.con,
       co: CO_LIST.includes(co) ? co : d.co,
       keu: typeof r.keu === 'boolean' ? r.keu : d.keu,
       anToi: isoThat(r.anToi) ? r.anToi : '',

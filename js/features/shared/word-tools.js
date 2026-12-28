@@ -1,13 +1,4 @@
-/**
- * Công cụ cho ô nhập từ vựng khi mở bằng Nhip.cmd (máy chủ cục bộ):
- * - Chính tả: GET /api/spell (bộ kiểm tra chính tả của Windows, offline). Gợi ý "Có phải …?" dưới ô "Từ".
- * - Phiên âm: GET /api/ipa (Wiktionary, GỌI MẠNG: chỉ khi người học bấm "Tìm phiên âm" hoặc bật tự tìm trong Cài đặt);
- *   trả thêm ipa2 (giọng còn lại) và check (kiểm chéo với lõi từ điển: đã kiểm chéo, một nguồn, xem lại).
- * Mở bằng index.html (file://) thì không có: available() = false, các ô nhập giữ nguyên như cũ.
- * Riêng từ điển (dict) chạy cả khi mở bằng index.html: lõi offline nạp trong trang (TA.dict); khi mở bằng Nhip.cmd thì có
- * thêm Wiktionary, vi.wiktionary, Datamuse qua GET /api/dict?online=1 (GỌI MẠNG: chỉ khi người học bấm "Tra trực tuyến"
- * hoặc bật trong Cài đặt → Từ điển).
- */
+/** Công cụ ô nhập từ vựng (TA.wordTools): /api/spell, /api/ipa (có mạng) và dict (lõi offline + /api/dict?online=1). */
 (function (TA) {
   'use strict';
 
@@ -68,13 +59,7 @@
   /** Cho phép tra trực tuyến tự động (Cài đặt → Từ điển; chỉ khi mở bằng Nhip.cmd). */
   const onlineAllowed = () => available() && !!(TA.store.get().settings.dict || {}).online;
 
-  /**
-   * Tra từ điển một từ → { word, core, merged, online, cached }:
-   *  - core: kết quả tra lõi offline (TA.dict.lookupCore) hoặc null; merged: khối dict đúng hình card.dict (TA.vocab.dictOf).
-   *  - online: true khi đã có phần trực tuyến (Wiktionary, vi.wiktionary, Datamuse; cached: lấy từ bộ đệm của máy chủ).
-   * Mặc định chỉ tra lõi (nạp lười trong trang). online: true và mở bằng Nhip.cmd thì hỏi máy chủ (GỌI MẠNG). Không nạp được
-   * lõi, mất mạng: ném lỗi.
-   */
+  /** Tra từ điển → { word, core, merged, online, cached }; mặc định lõi offline, online=true gọi máy chủ. */
   async function dict(word, pos = '', { online = false } = {}) {
     const w = String(word || '').trim();
     if (!w) return null;

@@ -1,7 +1,5 @@
 /**
- * Bản dữ liệu 4 trong SQLite (tools/lib/db.mjs) và bộ theo dõi của trang (js/core/remote.js): bảng `dictations`
- * (bài nghe chép chính tả, js/domain/dictations.js). Kiểm chứng như tools/tests/server.test.mjs: sau mỗi thao tác,
- * trạng thái dựng lại từ CSDL khớp trạng thái trong bộ nhớ; nhip.db cũ (trước bản 4) vẫn mở được.
+ * Lưu trữ bảng `dictations` trong SQLite (db.mjs) và bộ theo dõi remote.js; tương thích nhip.db cũ.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

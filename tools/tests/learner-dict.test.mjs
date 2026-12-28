@@ -1,7 +1,5 @@
 /**
- * Kiểm thử Từ điển học tập TOEIC có cấu trúc (tools/learner-dict.mjs, data/tu-dien-hoc-tap.js),
- * 3 bản vá parser Wiktionary (tools/lib/dict.mjs), bộ chấm điểm GDEX-TOEIC (Node ↔ app),
- * trích dẫn ngữ cảnh từ chính bài học (TA.dict.sessionExamples), và thanh liên kết hợp pháp (TA.dictView.extBar).
+ * Từ điển học tập TOEIC (data/tu-dien-hoc-tap.js), parser Wiktionary, GDEX-TOEIC, trích dẫn buổi học và thanh liên kết ngoài.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

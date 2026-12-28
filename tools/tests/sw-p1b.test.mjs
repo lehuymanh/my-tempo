@@ -1,11 +1,4 @@
-/**
- * Bộ kiểm thử Chặng P1b (G6) — Tự học Nói & Viết không cần chờ AI:
- *   - js/domain/sw-guide.js: đủ 8 khung trả lời, cụm từ ăn điểm, bài mẫu và checklist rubric ETS;
- *     itemHints, suggestScore, weakQuestions (không cần AI và kết hợp AI), summarizeSelfChecks, retryRoute;
- *   - js/features/sw-self-check.js: endpointFor, renderPracticeGuide (bài mẫu đóng sẵn),
- *     renderSelfCheckChip, renderSelfCheckCard (an toàn XSS, không raw());
- *   - Kiểm tra tĩnh tích hợp trên 2 phòng luyện, 2 màn xem lại, chuẩn NFC, Q4/Q6.
- */
+/** Kiểm thử tự học Nói & Viết không cần chờ AI: khung trả lời, cụm từ, bài mẫu, tự chấm và tích hợp tĩnh. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

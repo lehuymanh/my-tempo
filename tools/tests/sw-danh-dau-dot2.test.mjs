@@ -1,9 +1,4 @@
-/**
- * Trang đánh dấu chỗ bắt đầu câu, đợt 2:
- *   - Bản dở (chưa đủ 11 câu) được giữ trên máy, lấy lại sau khi tải lại, bỏ được và hoàn tác được.
- *   - Nói rõ Nhịp cần video đủ 11 câu; phím Space; hoàn tác ảnh; tự lưu thử lại; lưu ý không lặp; hai đoạn liền nhau;
- *     lời báo xuất gói đề; dòng hướng dẫn cũ; nút Làm bài bị khoá không mở được bằng bàn phím.
- */
+/** Kiểm thử trang đánh dấu chỗ bắt đầu câu đợt 2: bản dở, thông báo, phím Space, tự lưu và nút Làm bài/Xem thử. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -260,7 +255,9 @@ test('Bản dở: có tệp đã lưu thì nút ghi "Bỏ bản dở, lấy lạ
   b.h['click [data-mk-discard-draft]']();
   await tick();
   assert.equal(store.has(KEY), false);
-  assert.equal(b.TA.swMarker.validateDraft(JSON.parse(JSON.stringify({ items: {} })), null).ok, false);
+  assert.equal(b.restore.innerHTML, '');
+  assert.equal(await b.save(), true, 'bỏ bản dở chồng đoạn thì quay về bản 11 câu hợp lệ và lưu được');
+  assert.deepEqual(b.server.file.items.find((i) => i.q === 1).play, [[10, 15]]);
   b.done();
 });
 
@@ -581,15 +578,21 @@ test('Nút Làm bài và Xem thử khi chưa dùng được: không có đích �
   assert.equal(take.getAttribute('aria-disabled'), 'true');
   assert.equal(take.getAttribute('href'), null, 'không còn href: Enter không vào được phòng luyện');
   assert.equal(take.getAttribute('tabindex'), '-1');
+  assert.equal(prev.getAttribute('aria-disabled'), 'true');
+  assert.equal(prev.getAttribute('href'), null, 'Xem thử chưa dùng được cũng không còn href');
+  assert.equal(prev.getAttribute('tabindex'), '-1');
   m.done();
 
   const ok = await mountMarker({});
   const take2 = ok.root.querySelector('[data-mk-take]');
+  const prev2 = ok.root.querySelector('[data-mk-preview]');
   assert.equal(take2.getAttribute('aria-disabled'), null);
   assert.match(String(take2.getAttribute('href')), /#\/sw\/speaking\/de-video/);
   assert.equal(take2.getAttribute('tabindex'), null);
+  assert.equal(prev2.getAttribute('aria-disabled'), null);
+  assert.match(String(prev2.getAttribute('href')), /#\/sw\/speaking\/de-video\?preview=1/);
+  assert.equal(prev2.getAttribute('tabindex'), null);
   ok.done();
-  assert.ok(prev);
 });
 
 // ============================================================================

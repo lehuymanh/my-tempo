@@ -1,20 +1,5 @@
 /**
- * Bộ phân tích phụ đề: tệp phụ đề hoặc lời thoại dán → câu chép chính tả có mốc thời gian.
- * Dùng chung cho #/dictation/new (js/features/dictation-new.js), CLI `dictation import` và MCP nhip_create_dictation.
- * Không đụng DOM, kho dữ liệu hay mạng; không dùng TextDecoder (vm của Node thiếu): bảng mã tự giải.
- * Tham số và tách câu: TA.dictation (dictation-engine.js).
- *
- *   detect(bytes | chuỗi, tên)         → { format, encoding, bom, text, fps?, needFps?, reason? }
- *   decode(bytes, { encoding? })       → { text, encoding, bom }
- *   parse(text, format, { fps })       → cues
- *   clean(cues, opts)                  → cues đã dọn (+ .stats)
- *   toSentences(cues, opts)            → segments (+ .dropped)
- *   group(segments, opts)              → sets
- *   difficulty(segment | segments, core?) → { score, label: 'de' | 'vua' | 'kho', wps, words, … }
- *   fromPaste(text)                    → { format, cues, … }
- *   toVtt(segments)                    → chuỗi WebVTT cho <track>
- *   load(bytes, tên, opts)             → detect + parse + dịch mốc
- *   analyze(cues, opts)                → clean + toSentences + group + độ khó + cờ
+ * Bộ phân tích phụ đề (thuần, không đụng DOM/mạng/TextDecoder): giải mã, nhận dạng và chuyển đổi sang câu chép chính tả có mốc.
  */
 (function (TA) {
   'use strict';
@@ -848,7 +833,7 @@
   /** Định dạng theo chữ ký của nội dung (đã giải mã); null khi không khớp chữ ký nào. */
   function sniff(text) {
     const head = text.slice(0, 30000);
-    const lead = head.replace(/^﻿/, '').trimStart();
+    const lead = head.replace(/^\uFEFF/, '').trimStart();
     if (/^WEBVTT(?:[ \t\r\n]|$)/.test(lead)) return 'vtt';
     if (/^\[Script Info\]/i.test(lead) || /^\[V4\+? Styles\]/i.test(lead) || /^\[Events\]/i.test(lead) || /^Dialogue:\s*\d+\s*,\s*\d+:\d{2}:\d{2}[.:]\d{2}/m.test(head)) return 'ass';
     if (lead[0] === '<') {
@@ -859,7 +844,8 @@
     }
     if (lead[0] === '{' || lead[0] === '[') {
       let j = null;
-      try { j = JSON.parse(lead); } catch { /* không phải JSON (vd. LRC bắt đầu bằng [00:12.00]) */ }
+      // Không cắt 30 KB khi parse JSON kẻo phụ đề json3/Whisper/WhisperX/whisper.cpp dài bị rơi về text thường.
+      try { j = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { /* không phải JSON (vd. LRC bắt đầu bằng [00:12.00]) */ }
       const f = jsonFormat(j);
       if (f) return f;
     }

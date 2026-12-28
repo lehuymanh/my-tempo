@@ -1,9 +1,5 @@
 /**
- * Cảnh nền có sẵn cho màn Cài đặt (lớp .canh và .che; cả hai ẩn khi linh vật đi dạo). Mỗi cảnh trả { svg, che, css }:
- *   svg  nội dung lớp .canh (trời, đồi, mặt đất, vài chi tiết chuyển động rất chậm)
- *   che  nội dung lớp .che (vài ngọn cỏ ở hai góc dưới, vẽ đè lên chân con vật; không che thân)
- *   css  quy tắc và keyframes (đã tiền tố theo mã); chuyển động nhẹ, chu kỳ ≥ 4 giây, không nhấp nháy
- * Mặt đất nằm dưới y = 250; chân linh vật ở y = 344.
+ * Cảnh nền Cài đặt (.canh, .che — ẩn khi đi dạo). Chu kỳ ≥ 4s; mặt đất dưới y = 250, chân ở y = 344.
  */
 
 const grad = (id, a, b, y2 = 0.6) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;

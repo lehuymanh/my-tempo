@@ -1,8 +1,6 @@
 [hidden] { display: none !important; }
 
-/* ==========================================================================
-   Base — reset, chữ, khung ứng dụng (header, main, tab bar di động)
-   ========================================================================== */
+/* Base: reset, chữ và khung ứng dụng (header, main, tab bar di động). */
 
 *,
 *::before,

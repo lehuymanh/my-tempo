@@ -1,14 +1,4 @@
-/**
- * Lỗi do kiểm thử khám phá theo vai (persona) tìm ra ở Writing, thư viện đề và Bài đã làm, 2026-12-10:
- *   W3-S1 / W2-S6. Bài làm bị xoá ở tab khác: không lặp "Lưu lại" vô ích, báo rõ, giữ bản nháp, có lối ra.
- *   W4-S3. Câu > 20.000 ký tự: báo đúng giới hạn, textarea có maxlength, cho cắt bớt rồi nộp.
- *   W3-S3. Nộp (finish) lỗi: không thẻ cụt; cho nộp lại, nói rõ bài đã lưu, chỉ đường nộp sau.
- *   W3-S5. Trang sửa đề Writing không ghi đè tên/câu vừa đổi ở tab khác (gộp ba chiều, hỏi khi đụng nhau).
- *   W3-S7. Lỗi "Không tìm thấy" trên thẻ cũ: tự làm mới thư viện / Bài đã làm.
- *   W3-S4. Nút "Khôi phục" đề đã xoá còn sau khi rời trang / tải lại (nhớ mã thùng rác cục bộ 7 ngày).
- *   W2-S5. Huy hiệu điểm nạp cho mọi lượt đã chấm, không dừng ở 15 lượt đầu.
- * Chạy trong vm với DOM giả tối thiểu.
- */
+/** Kiểm thử phòng luyện Writing, sửa đề, thư viện và khôi phục đề trong vm với DOM giả tối thiểu. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

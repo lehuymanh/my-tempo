@@ -1,9 +1,4 @@
-/**
- * Đề mẫu ngắn cho người chưa có đề nào: 15 câu Reading tự soạn (Part 5, 6, 7) kèm lời giải, để làm quen phòng thi, chấm điểm
- * và Sổ lỗi sai ngay lần đầu mở Nhịp. Câu lấy từ bài mẫu của dự án (content/examples/), không trích từ sách hay đề có bản quyền.
- *
- *   TA.sampleExam.add(state, { sample }) → bài đã có hoặc vừa thêm (thuộc về người học: sửa, xoá như mọi đề khác)
- */
+/** Đề mẫu ngắn 15 câu Reading tự soạn để làm quen phòng thi (không ước tính điểm TOEIC). */
 (function (TA) {
   'use strict';
 

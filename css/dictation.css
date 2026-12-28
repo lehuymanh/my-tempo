@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Chép chính tả (js/features/dictation.js, js/features/session/dictation.js).
-   Màu, cỡ chữ, khoảng cách lấy từ css/tokens.css (sáng + tối); không có màu viết cứng.
-   ========================================================================== */
+/* Chép chính tả: chỉ dùng token từ css/tokens.css (sáng + tối). */
 
 /* ---------- Màn giới thiệu ---------- */
 .dict-intro__main { padding: var(--sp-8); }

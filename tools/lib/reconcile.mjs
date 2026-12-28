@@ -1,18 +1,4 @@
-/**
- * Đối chiếu hai lần đọc cho ảnh (scan, ảnh chụp): chữ OCR Windows (có toạ độ từng từ) so với bản AI chép.
- * Không phụ thuộc thư viện. Chuyển từ bản thử docs/thu-nghiem/2026-09-25/boc-tach/reconcile.mjs (đã đo trên máy này).
- *
- *   reconcile(ocr, chữAI) → { flags: [{ sev: 'HIGH' | 'MEDIUM' | 'LOW', type, line?, ai?, ocr?, box? }], stats }
- *     ocr: { width, height, textAngle, lines: [{ text, words: [{ t, x, y, w, h }] }] }   (JSON của lệnh render)
- *     box: [x, y, rộng, cao] theo điểm ảnh của ảnh trang, để cắt đúng vùng cho người duyệt.
- *
- * Dòng chữ: mỗi dòng AI chép được gióng (theo từ) vào dãy từ OCR; phần không khớp được tách và tìm lại (OCR hay đẩy
- * phần sau chỗ trống ra sau các lựa chọn, đọc lưới lựa chọn và cột bảng riêng). Hàng bảng ("| a | b |"): mỗi ô được
- * tìm trong đúng dải hàng và cột của nó (bắt giá trị bị dời sang hàng khác).
- * Mức: số hoặc chữ cái đáp án khác → HIGH; từ tiếng Anh khác 1–2 chữ → MEDIUM; còn lại LOW.
- * OCR chỉ có tiếng Anh: chữ Việt và phiên âm không bao giờ bị báo (cần lần đọc thứ hai hoặc người duyệt).
- * Ảnh quá mờ (OCR tự mâu thuẫn): chỉ giữ cờ số/chữ cái, cả trang được đánh dấu "cần đọc lần hai và người xem".
- */
+/** Đối chiếu OCR Windows (toạ độ từ) với bản AI chép từ ảnh; số/chữ cái đáp án khác → HIGH, từ Anh lệch → MEDIUM. */
 
 const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036F]/g, '').replace(/[đĐ]/g, 'd');
 const tok = (s) => fold(s).toLowerCase().replace(/[^a-z0-9]/g, '');

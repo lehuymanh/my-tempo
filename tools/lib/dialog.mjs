@@ -1,18 +1,4 @@
-/**
- * Hộp thoại và Thùng rác của hệ điều hành, không thư viện (tools/launch.mjs, tools/install.mjs):
- *   alert(msg, { title, kind })                  → hiện thông báo, chờ bấm OK
- *   choose(msg, buttons, { title, def, cancel }) → nhãn nút được bấm, null khi đóng hộp thoại hoặc không hỏi được
- *   trash(dir)                                   → chuyển thư mục vào Thùng rác (khôi phục được); { ok, how, error }
- *
- * Windows: PowerShell + WinForms (nút mang chữ tiếng Việt, cửa sổ luôn ở trên), Thùng rác bằng SHFileOperation với
- *   FOF_ALLOWUNDO | FOF_WANTNUKEWARNING. Windows vẫn có thể XOÁ VĨNH VIỄN mà báo thành công (mục lớn hơn sức chứa Thùng rác,
- *   ổ NukeOnDelete, đường dẫn quá dài), nên trash() kiểm trước (recycleVerdict: không an toàn thì không đụng gì, unsafe: true)
- *   và kiểm sau (mục phải thật sự nằm trong Thùng rác, không thì nuked: true).
- * macOS: osascript -l JavaScript (hộp thoại gốc), Thùng rác bằng NSFileManager trashItemAtURL (không cần quyền điều khiển Finder).
- * Linux: hỏi trên dòng lệnh; Thùng rác bằng `gio trash` nếu có.
- * Chữ (tiêu đề, nội dung, nhãn nút) đi qua biến môi trường, không ghép vào mã lệnh: không phải thoát ký tự, giữ đúng dấu.
- * NHIP_DIALOG_AUTO=<số thứ tự nút, từ 0> (kiểm thử tự động, tools/install-e2e.mjs): không hiện hộp thoại, in câu hỏi rồi chọn nút đó.
- */
+/** Hộp thoại và Thùng rác OS (Windows WinForms/SHFileOperation có kiểm trước-sau, macOS osascript/NSFileManager, Linux gio); chữ đi qua biến môi trường. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

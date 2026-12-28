@@ -1149,8 +1149,7 @@
       saveForm('exam', (s, v) => {
         s.settings.exam = { ...s.settings.exam, strict: !!v.strict, showEstimate: !!v.showEstimate, scaleTable: v.scaleTable || 'pltmax-2024' };
       });
-      // Xoá dữ liệu: lời nhắn đúng theo nơi lưu (F-04, UX-04). Máy chủ: chọn thêm bài Nói & Viết, bản sao lưu; máy chủ xoá
-      // tất cả trong một yêu cầu (POST /api/reset), không tick sao lưu thì ghi một bản ngay trước khi xoá.
+      // Xoá dữ liệu theo nơi lưu; trên máy chủ xoá gọn trong POST /api/reset (tự sao lưu trước nếu chưa tick).
       ctx.on('click', '[data-action="reset"]', async () => {
         const server = TA.storage.mode === 'server';
         const ok = await TA.ui.confirm(server ? {

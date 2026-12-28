@@ -1,18 +1,4 @@
-/**
- * Trình vẽ sơ đồ Mermaid tối giản 100% offline bằng SVG + CSS token.
- * Hỗ trợ: mindmap, flowchart / graph (TD/TB/LR/RL), timeline.
- * An toàn XSS: chỉ sinh thẻ SVG tĩnh, thoát toàn bộ văn bản, không <script>/<foreignObject>/on*=/javascript:/data:.
- *
- *   TA.mermaidLite = {
- *     render(code, { edit }), detectType(code), escapeSvg(s),   // edit: mindmap có vị trí từng ô để sửa trên sơ đồ
- *     PRESETS, TYPE_LABELS, sanitizeText, countDangerous,
- *     detectDirection, setFlowchartDirection,
- *     parseMindmapItems, mindmapTree, mindmapToken, parseFlowchartGraph, parseTimelineData,
- *     analyze, extractTitle, stripTitleComment, applyTitle,
- *     extractMermaidBlocks, getQuickModel, buildCodeFromQuickModel,
- *     wrapFence, listMarkdownBlocks, replaceMarkdownBlock, removeMarkdownBlock,
- *   }
- */
+/** Trình vẽ sơ đồ Mermaid offline bằng SVG tĩnh (mindmap, flowchart, timeline); thoát toàn bộ chữ, chặn thẻ/thuộc tính nguy hiểm. */
 (function (TA) {
   'use strict';
 

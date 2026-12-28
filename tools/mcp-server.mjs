@@ -1,32 +1,7 @@
 #!/usr/bin/env node
 /**
- * Máy chủ MCP của Nhịp (stdio, JSON-RPC 2.0, 0 thư viện) cho Claude Code, Claude Desktop, Codex, Cursor, VS Code.
- *
- *   node tools/mcp-server.mjs [--chi-doc]   (thư mục dự án: thư mục chứa tệp này; NHIP_ROOT chỉ dùng cho test)
- *
- * --chi-doc: cho trợ lý có terminal trong dự án (Claude Code, .mcp.json). Chỉ đưa ra các tool đọc đã được phép sẵn và
- * nhip_learner_insights (không có lệnh tương đương); việc khác làm bằng lệnh. Hai đường ghi song song từng làm trợ lý chọn tool
- * ghi, bị chặn quyền rồi dừng (docs/danh-gia/2026-12-23-kien-truc-va-doi-thu/bao-cao.md mục 2).
- * Máy không có Node trên PATH thì lệnh không chạy được: trình cài bỏ cờ này (tools/install.mjs, pointMcpToRuntime).
- *
- * --soan-bai: cho nút "Nhờ AI soạn bài" (tools/lib/ai-compose.mjs). Chỉ còn COMPOSE_TOOLS, và chỉ đọc, chép được đúng các tệp người
- * học đã đồng ý gửi (biến NHIP_SOAN_TEP: mảng JSON đường dẫn tương đối); thiếu hay hỏng biến này thì không tệp nào được phép.
- *
- * Lớp mỏng: mọi thao tác ghi gọi đúng lệnh đã kiểm tra `node tools/content.mjs …` (new, attach, answers, build, read)
- * hoặc hàm kiểm tra của tools/lib/content.mjs, nên luật của dự án nằm trong mã, không nằm trong lời nhắc:
- * - Không có công cụ xoá; không ghi đè: đáp án tài liệu/người học đã có thì `answers` từ chối (không bao giờ --overwrite).
- * - nhip_save_draft ép mọi "answer" về null: đáp án chỉ vào qua nhip_set_answers, kèm nguồn.
- * - nhip_create_dictation bọc `dictation import` (video + phụ đề → bài chép chính tả, không gửi video đi đâu); nhip_save_draft thêm bài chép mới
- *   nhưng với bài đã có chỉ bổ sung summary, focus, tags, level, note từng câu: không bao giờ đổi text, mốc, media (docs/agent/chep-chinh-ta.md).
- * - nhip_fill_mock bọc `mock fill`: điền chữ đề thi thử (prompt, options, lời đọc Part 1–2, lời thoại Part 3–4, đoạn văn Part 6–7, đoạn kép Part 7 tách
- *   bằng "### Văn bản k") từ Markdown của đề hoặc của bản lời thoại; chữ đã có giữ nguyên, chỉ thay khi overwrite: true (người học yêu cầu);
- *   không bao giờ đụng đáp án (docs/agent/de-thi.md).
- * - Chỉ đọc tệp trong content/_inbox/ và tai-lieu/ của dự án; không gọi mạng, trừ nhip_lookup_word với online: true
- *   (Wiktionary, vi.wiktionary, Datamuse) mà trợ lý chỉ dùng khi người học đã đồng ý.
- * - nhip_learner_insights đọc du-lieu/nhip.db ở chế độ chỉ đọc (lỗi sai, thẻ hay quên, chép chính tả: số bài, câu đến hạn, điểm gần đây,
- *   câu khó nhất), chỉ khi người học nhờ soạn bài luyện.
- * Mỗi kết quả: text (đúng JSON của structuredContent) + structuredContent { message, …, next[] }.
- * Đầu ra thoát ASCII (\uXXXX) để trang mã console Windows không làm hỏng tiếng Việt. Nhật ký chỉ ra stderr.
+ * Máy chủ MCP Nhịp (stdio JSON-RPC 2.0, không thư viện ngoài); đầu ra thoát ASCII (\uXXXX), nhật ký ra stderr.
+ * `--chi-doc` chỉ mở công cụ đọc + `nhip_learner_insights`; `--soan-bai` giới hạn `COMPOSE_TOOLS` và danh sách `NHIP_SOAN_TEP`.
  */
 import fs from 'node:fs';
 import os from 'node:os';

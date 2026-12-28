@@ -1,7 +1,5 @@
 /**
- * "Nhờ máy chép lời thoại" (C3-12), phần máy chủ: tra tệp nghe và khoảng thời gian của một câu từ NỘI DUNG của đề
- * (tools/lib/mock-transcribe.mjs resolveClip), rồi POST /api/mock/transcribe → bộ máy (giả: fixtures/fake-engine.mjs).
- * Trình duyệt chỉ gửi mã buổi, mã bài, mã câu; không bao giờ gửi đường dẫn hay thời gian. Qua đúng lớp bảo vệ của /api/mock/fill.
+ * POST /api/mock/transcribe và resolveClip: máy chủ tự tra tệp nghe/mốc câu từ nội dung đề và chuyển tiếp sang bộ máy giả.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
