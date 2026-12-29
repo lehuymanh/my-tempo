@@ -53,10 +53,12 @@ def test_a_lien_like_video_is_still_accepted():
     assert s.missing == [] and s.unsure == []
 
 
-def test_a_slipped_beep_pair_is_not_called_ready():
-    # Q11's preparation is 51.2 s: Q8-10 slip by one beep pair and Q9 keeps a half second prompt.
-    s = suggest_marks(_lien(51.2))
-    assert len(s.unsure) >= 3, s.unsure  # so the app keeps the draft and does not say "ready"
+def test_a_long_last_preparation_does_not_slip_the_beep_pairs():
+    s = suggest_marks(_lien(51.2))  # Q11's preparation is 51.2 s
+    starts = {i["q"]: i["play"][-1][1] for i in s.items}
+    for q, (prep, answer, _) in LIEN.items():
+        want = 774.2 + 51.2 if q == 11 else prep if q in range(5, 11) else answer
+        assert abs(starts[q] - want) < 0.2, (q, starts[q])
 
 
 # --- finish_recorded writes exam.json before it commits ------------------------------------
