@@ -2,12 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { crc32Update, crc32End, findEnd, parseCentralDir } from './zip.mjs';
+import { crc32Update, crc32End, findEnd, parseCentralDir, printOf } from './zip.mjs';
 import { renameAtomicSync } from './fs-atomic.mjs';
 
 export const KIND = 'nhip-goi-de';
 export const MANIFEST = 'nhip-goi-de.json';
-const ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/;
+export const ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/;
 const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:wav|mp3|m4a|png|jpe?g|webp|pdf)$/i;
 const MB = 1024 * 1024;
 const MAX_SESSION = 48 * MB;
@@ -312,14 +312,25 @@ export function mergeLocalSession(pack, local) {
   return { kept, answersChanged, localOnly };
 }
 
+/** Dọn thư mục giải nén dở .tmp/de-nhap-* (máy tắt giữa lúc nhập). Chỉ gọi khi chắc chắn không có lần nhập nào đang chạy. */
+export function sweepExamStage(root) {
+  const tmp = path.join(root, '.tmp');
+  let n = 0;
+  let items = [];
+  try { items = fs.readdirSync(tmp, { withFileTypes: true }); } catch { return 0; }
+  for (const d of items) if (d.isDirectory() && /^de-nhap-[0-9a-f]{8}$/.test(d.name)) { try { fs.rmSync(path.join(tmp, d.name), { recursive: true, force: true }); n += 1; } catch { /* lần sau */ } }
+  return n;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
 /**
  * Giải gói vào content/sessions/<id> và tai-lieu/<id>, rồi gọi build() nếu có.
  * Buổi đã có thì đổi tên thành _cu-<ngày giờ>-<id> (thư mục _ không vào bản build).
+ * onProgress(bước, xong, tổng): 'unpack' theo tệp, rồi 'build'. Tệp mô tả được cất cạnh session.json để lần sau so mới hay cũ (pack-info.mjs).
  */
-export async function installExamPack(zipPath, { root, build = null, now = new Date() }) {
+export async function installExamPack(zipPath, { root, build = null, now = new Date(), onProgress = () => {} }) {
   const entries = listZip(zipPath);
   let totalUncompressed = 0;
   const seenLower = new Set();
@@ -336,7 +347,8 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
   if (!manE || !sesE) throw bad('gói đề thiếu nhip-goi-de.json hoặc session.json');
   let manifest;
   try { manifest = JSON.parse(readStored(zipPath, manE, MB).toString('utf8')); } catch (e) { if (e.status) throw e; throw bad('nhip-goi-de.json không phải JSON'); }
-  if (!manifest || manifest.kind !== KIND || manifest.version !== 1) throw bad('không phải gói đề của Nhịp');
+  if (!manifest || manifest.kind !== KIND) throw bad('không phải gói đề của Nhịp');
+  if (manifest.version !== 1) throw bad(`gói đề làm bằng bản Nhịp mới hơn (phiên bản gói ${String(manifest.version).slice(0, 20)}): cập nhật Nhịp rồi nhập lại`);
   const id = String(manifest.id || '');
   if (!ID_RE.test(id)) throw bad('mã buổi trong gói không hợp lệ');
   const sessionBuf = readStored(zipPath, sesE, MAX_SESSION);
@@ -380,6 +392,10 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
     fs.writeFileSync(path.join(stageSession, 'session.json'), keptAny ? `${JSON.stringify(json, null, 2)}\n` : sessionBuf);
     mergeInfo = merge;
     if (lessonE) fs.writeFileSync(path.join(stageSession, 'lesson.md'), readStored(zipPath, lessonE, MAX_LESSON));
+    const sums = entries.map((e) => [e.name, e.size, e.crc]);
+    fs.writeFileSync(path.join(stageSession, MANIFEST), `${JSON.stringify({ ...manifest, importedAt: now.toISOString(), print: printOf(sums, MANIFEST), crc: Object.fromEntries(sums.map(([n, , c]) => [n, c])) })}\n`);
+    let done = 0;
+    onProgress('unpack', 0, mediaEntries.length);
     for (const e of mediaEntries) {
       const name = e.name.slice('media/'.length);
       await extractStored(zipPath, e, path.join(stageMedia, name));
@@ -387,6 +403,8 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
       const fd = fs.openSync(path.join(stageMedia, name), 'r');
       try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
       if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh, âm thanh hoặc PDF)`);
+      onProgress('unpack', done += 1, mediaEntries.length);
+      if (done % 8 === 0) await new Promise((r) => setImmediate(r));   // nhường lượt: máy chủ vẫn trả lời được tiến độ và các cửa sổ khác
     }
     fs.mkdirSync(path.dirname(sessionDest), { recursive: true });
     fs.mkdirSync(path.dirname(mediaDest), { recursive: true });
@@ -395,6 +413,7 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
     renameAtomicSync(stageSession, sessionDest); movedSession = true;
     renameAtomicSync(stageMedia, mediaDest); movedMedia = true;
     if (build) {
+      onProgress('build', 0, 1);
       const built = await build();
       if (!built || built.ok === false) {
         const e = bad(built && built.message ? built.message : 'build nội dung thất bại');

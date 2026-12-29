@@ -803,6 +803,30 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
   pointer-events: none;
 }
 
+/* ---------- Tiến độ nhập gói: nổi ở góc, đổi trang vẫn còn, xong thì ở lại tới khi bấm Đóng ---------- */
+.pack-job {
+  position: fixed;
+  right: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: var(--z-toast);
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+}
+@media (max-width: 860px) { .pack-job { right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); } }
+.pack-job__head { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; margin-bottom: var(--sp-2); }
+.pack-job__head strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.pack-job__icon { display: inline-flex; color: var(--ink-3); }
+.pack-job__icon svg { width: 18px; height: 18px; }
+.pack-job[data-state="done"] .pack-job__icon { color: var(--accent); }
+.pack-job[data-state="fail"] .pack-job__icon { color: var(--danger); }
+.pack-job[data-state="fail"] .meter, .pack-job[data-state="fail"] .pack-job__step { display: none; }
+.pack-job__step { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-2); }
+.pack-job__end { margin-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+
 /* ---------- Menu thả (mở từ trên xuống, ngắt được giữa chừng) ---------- */
 .menu-wrap { position: relative; }
 .menu {

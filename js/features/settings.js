@@ -617,6 +617,7 @@
             <div class="cloud-backup-box card card--flat card--pad-sm stack" data-cloud-backup>
               ${cloudBackupBody()}
             </div>
+            ${TA.storage.mode === 'server' ? html`<div data-old-packs></div>` : ''}
             ${TA.exit && TA.exit.available() ? html`<div class="row-wrap"><button type="button" class="btn" data-exit-open>${TA.icon('power')}Thoát Nhịp</button><span class="small muted">Sao lưu rồi mới tắt Nhịp.</span></div>` : ''}
             <hr style="margin:6px 0">
             <div class="row-wrap">
@@ -1129,6 +1130,22 @@
         } catch (err) {
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa khôi phục được.', { type: 'error', timeout: 8000 });
         }
+      });
+      // Bản cũ của gói đề, gói sách: mỗi lần cập nhật giữ một bản, có khi vài trăm MB
+      const oldBox = root.querySelector('[data-old-packs]');
+      let oldRows = [];
+      const paintOld = (rows) => {
+        oldRows = rows || [];
+        if (!oldBox) return;
+        const sum = oldRows.reduce((n, x) => n + x.bytes, 0);
+        oldBox.innerHTML = String(oldRows.length ? html`<details class="card card--flat card--pad-sm"><summary><strong>Bản cũ của gói đề, gói sách</strong>: ${oldRows.length} bản, ${U.fmtBytes(sum)}</summary>
+          <p class="small muted" style="margin:8px 0">Nhịp cất lại bản cũ mỗi khi bạn cập nhật gói. Bản đang dùng không nằm ở đây.</p>
+          <ul class="stack-sm" style="list-style:none;margin:0;padding:0">${oldRows.map((x, i) => html`<li class="row-wrap"><span class="small" style="flex:1">${x.title}, cất ngày ${U.fmtDate(U.toISO(new Date(x.at)), 'numeric')}, ${U.fmtBytes(x.bytes)}</span><button type="button" class="btn btn--sm btn--danger" data-old-pack="${i}" aria-label="Xoá bản cũ ${x.title}">Xoá</button></li>`)}</ul></details>` : '');
+      };
+      if (oldBox && TA.packs) TA.packs.oldList().then((rows) => { if (oldBox.isConnected) paintOld(rows); }, () => {});
+      ctx.on('click', '[data-old-pack]', async (e, b) => {
+        const rows = await TA.packs.removeOld(oldRows[Number(b.dataset.oldPack)]);
+        if (rows) { paintOld(rows); const d = oldBox.querySelector('details'); if (d) { d.open = true; d.querySelector('button, summary').focus(); } }
       });
       ctx.on('click', '[data-action="load-sample"]', async () => {
         const hasData = ctx.state.sessions.length || ctx.state.vocab.length || ctx.state.exercises.length;

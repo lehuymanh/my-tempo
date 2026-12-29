@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { readZip, writeZip, scanZip } from './zip.mjs';
+import { readZip, writeZip, scanZip, printOf } from './zip.mjs';
 import { writeAtomicSync } from './fs-atomic.mjs';
 
 export const KIND = 'nhip-visual-dict';
@@ -168,7 +168,7 @@ export function validatePackage(entries) {
 /** Các sách có thể chung thư mục visual-toeic: Stage không ghi "book" là 4800. */
 export const BOOKS = Object.freeze(['4800', 'oxford']);
 const BOOK_TITLES = { 4800: '4800 Visual TOEIC Words', oxford: 'The Oxford Picture Dictionary (Second Edition)' };
-const bookOf = (st) => String((st && st.book) || '4800');
+export const bookOf = (st) => String((st && st.book) || '4800');
 
 /** Phần catalog của một sách (keep = true) hoặc mọi sách trừ sách đó (keep = false). Trang, tranh cắt, từ, unit theo Stage. */
 export function catalogPart(cat, book, keep = true) {
@@ -187,6 +187,19 @@ function imagesOf(cat) {
   const add = (src) => { if (typeof src === 'string' && src.startsWith('tai-lieu/visual-toeic/')) out.add(src.slice('tai-lieu/visual-toeic/'.length)); };
   for (const p of Object.values(cat.pages)) { add(p.origSrc); add(p.viSrc); }
   for (const c of Object.values(cat.crops)) add(c.src);
+  return out;
+}
+
+/** Phần ghi riêng của các cuốn được giữ lại; bản cài từ Nhịp cũ chỉ biết ngày của đúng cuốn (hoặc cả bộ) ghi trong tệp mô tả. */
+function booksOf(dir, ids) {
+  let m = null;
+  try { m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8')); } catch { return {}; }
+  if (!plainObj(m)) return {};
+  const out = {};
+  for (const b of ids) {
+    if (plainObj(m.books) && plainObj(m.books[b])) out[b] = m.books[b];
+    else if (m.book == null || m.book === b) out[b] = { createdAt: m.createdAt, importedAt: m.importedAt, words: m.words, files: m.files };
+  }
   return out;
 }
 
@@ -309,9 +322,10 @@ export function sweepStale(root, { now = new Date(), maxAgeMs = 3600 * 1000 } = 
  * Lỗi bất cứ bước nào: dọn thư mục tạm, trả lại tên cũ; không có gì đổi.
  * Ngoại lệ trung thực: đặt mới lỗi VÀ trả lại bản cũ cũng lỗi → ném lỗi code 'VD_RESTORE_FAILED' (backup, stage), giữ cả hai thư mục.
  * free(dir) → byte trống (tuỳ chọn): kiểm theo cỡ GIẢI NÉN thật (không phải cỡ zip), thiếu chỗ thì status 507, trước khi ghi gì.
+ * onProgress('unpack', xong, tổng) theo tệp. Tệp mô tả ghi riêng từng cuốn (books) ngày tạo, ngày nhập, dấu, CRC để so mới hay cũ (pack-info.mjs).
  * Đầu mỗi lần dọn thư mục tạm cũ quá sweepAgeMs (máy chủ chỉ cho một lần nhập chạy một lúc; 0 = dọn hết).
  */
-export async function installPackage(buf, { root, now = new Date(), free = null, sweepAgeMs = 3600 * 1000 }) {
+export async function installPackage(buf, { root, now = new Date(), free = null, sweepAgeMs = 3600 * 1000, onProgress = () => {} }) {
   let v, bytes;
   try {
     const entries = readPackZip(buf);
@@ -358,7 +372,12 @@ export async function installPackage(buf, { root, now = new Date(), free = null,
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, data, { flag: 'wx' });
     };
-    for (const f of v.files) put(f.name, f.data);
+    onProgress('unpack', 0, v.files.length);
+    for (const [i, f] of v.files.entries()) {
+      put(f.name, f.data);
+      onProgress('unpack', i + 1, v.files.length);
+      if (i % 16 === 15) await new Promise((r) => setImmediate(r));   // nhường lượt cho máy chủ trả lời tiến độ
+    }
     let catalog = v.catalog;
     if (merge) {
       // Gói một sách: chép ảnh của sách kia từ thư mục đang dùng sang, ghép catalog (sách trong gói thay phần cùng sách)
@@ -371,7 +390,10 @@ export async function installPackage(buf, { root, now = new Date(), free = null,
       checkCatalog(catalog);
     }
     put('catalog.js', buildCatalogJs(catalog));
-    put(MANIFEST, `${JSON.stringify({ ...v.manifest, ...(merge ? { kept: merge.kept } : {}), importedAt: now.toISOString() }, null, 2)}\n`);
+    const sums = scanZip(buf).map((e) => [e.name, e.size, e.crc]);
+    const mark = { createdAt: v.manifest.createdAt, importedAt: now.toISOString(), words: v.words, files: v.files.length, print: printOf(sums, MANIFEST), crc: Object.fromEntries(sums.map(([n, , c]) => [n, c])) };
+    const books = { ...(merge ? booksOf(dest, merge.kept) : {}), ...Object.fromEntries([...new Set(v.catalog.stages.map(bookOf))].map((b) => [b, mark])) };
+    put(MANIFEST, `${JSON.stringify({ ...v.manifest, ...(merge ? { kept: merge.kept } : {}), importedAt: now.toISOString(), books })}\n`);
     if (fs.existsSync(dest) || isLink(dest)) {
       let name = `visual-toeic.cu-${stamp(now)}`;
       for (let i = 2; fs.existsSync(path.join(lieu, name)); i++) name = `visual-toeic.cu-${stamp(now)}-${i}`;

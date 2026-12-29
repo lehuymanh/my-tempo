@@ -19,7 +19,7 @@ const CORE = ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js
   'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js'];
 const DOMAIN = ['js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/content-sync.js', 'js/domain/seed.js', 'js/domain/exam.js'];
-const FEATURES = ['js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/practice.js', 'js/features/exam.js',
+const FEATURES = ['js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/shared/pack-import.js', 'js/features/practice.js', 'js/features/exam.js',
   'js/features/mistakes.js', 'js/features/dashboard.js'];
 
 function load() {

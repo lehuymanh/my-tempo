@@ -26,6 +26,7 @@ import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MI
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
+import { sweepExamStage } from './lib/exam-pack.mjs';
 import { createAlarmService } from './lib/alarm.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 import { createExit } from './lib/exit.mjs';
@@ -654,6 +655,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
     if (p === '/api/mock/fill' && m === 'POST') return apiMockFill(req, res);
     if (p === '/api/mock/transcribe' && m === 'POST') return apiMockTranscribe(req, res);
+    if (p === '/api/packs/check' && m === 'POST') return apiPacksCheck(req, res);
+    if (p === '/api/packs/old' && (m === 'GET' || m === 'POST')) return apiPacksOld(req, res, m);
+    if (p === '/api/packs/progress' && m === 'GET') return send(res, 200, packJob ? { running: true, ...packJob } : { running: false });
     if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
     if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
     if (p === '/api/exam-pack/export' && m === 'POST') return apiExamPackExport(req, res);
@@ -762,13 +766,38 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     return fail(res, 404, 'không có đường dẫn này');
   }
 
+  // ---------- Gói đề, gói sách: so với bản đang có trước khi gửi, và tiến độ lúc đang cài ----------
+  let packJob = null;   // { kind, phase: 'send' | 'unpack' | 'build', done, total } trong lúc máy chủ nhận và cài gói
+  const packStep = (kind) => (phase, done, total) => { packJob = { kind, phase, done, total }; };
+  async function apiPacksCheck(req, res) {
+    const j = await readJson(req, 4 * 1024 * 1024);
+    const { checkPack } = await import('./lib/pack-info.mjs');
+    try { return send(res, 200, { ok: true, ...checkPack(root, j || {}) }); } catch (e) {
+      if (e.status === 400) throw new HttpError(400, e.message);
+      throw e;
+    }
+  }
+
+  /** GET: các bản cũ giữ lại sau mỗi lần cập nhật gói; POST { name }: xoá một bản. */
+  async function apiPacksOld(req, res, m) {
+    const { oldCopies, removeOldCopy } = await import('./lib/pack-info.mjs');
+    if (m === 'GET') return send(res, 200, { ok: true, rows: oldCopies(root) });
+    const j = await readJson(req, 4096);
+    if (vdBusy || examPackBusy) throw new HttpError(409, 'đang nhập gói, chờ xong rồi xoá');
+    try { return send(res, 200, { ok: true, ...removeOldCopy(root, j && j.name), rows: oldCopies(root) }); } catch (e) {
+      if (e.status === 400) throw new HttpError(400, e.message);
+      throw new HttpError(500, 'chưa xoá được: đóng chương trình đang mở thư mục đó rồi thử lại');
+    }
+  }
+
   // ---------- Nhập gói sách Từ điển Hình ảnh (tools/lib/visual-dict-pack.mjs) ----------
   const vdMax = upload.visualDictMax || VD_ZIP_MAX;
   let vdBusy = false;
-  try { sweepStale(root, { maxAgeMs: 0 }); } catch { /* không dọn được thì để lần nhập sau */ } // khởi động: chưa có lần nhập nào chạy
+  try { sweepStale(root, { maxAgeMs: 0 }); sweepExamStage(root); } catch { /* không dọn được thì để lần nhập sau */ } // khởi động: chưa có lần nhập nào chạy
   async function apiVisualDictImport(req, res) {
     if (vdBusy) throw new HttpError(409, 'đang nhập một gói sách khác, chờ xong rồi thử lại', { close: true });
     vdBusy = true;
+    packStep('sach')('send', 0, 0);
     let got = null;
     try {
       const len = declaredLength(req);
@@ -778,7 +807,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       let out;
       // Một lần nhập một lúc (vdBusy): thư mục .vd-nhap-* còn lại là của lần chạy dở trước, dọn hết. Chỗ trống kiểm theo cỡ GIẢI NÉN
       // sau khi nhận (kể cả khi không có Content-Length), vì tệp tạm đã nằm trên ổ.
-      try { out = await installPackage(fs.readFileSync(got.tmp), { root, free, sweepAgeMs: 0 }); } catch (e) {
+      try { out = await installPackage(fs.readFileSync(got.tmp), { root, free, sweepAgeMs: 0, onProgress: packStep('sach') }); } catch (e) {
         if (e.status === 400) throw new HttpError(400, `gói sách không dùng được: ${e.message}`);
         if (e.status === 507) throw new HttpError(507, e.message);
         if (e.code === 'VD_RESTORE_FAILED') {
@@ -793,6 +822,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     } finally {
       if (got) fs.rmSync(got.tmp, { force: true });
       vdBusy = false;
+      packJob = null;
     }
   }
 
@@ -801,6 +831,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   async function apiExamPackImport(req, res) {
     if (examPackBusy) throw new HttpError(409, 'đang nhập một gói đề khác, chờ xong rồi thử lại', { close: true });
     examPackBusy = true;
+    packStep('de')('send', 0, 0);
     let got = null;
     try {
       const len = declaredLength(req);
@@ -810,7 +841,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const { installExamPack } = await import('./lib/exam-pack.mjs');
       let out;
       try {
-        out = await installExamPack(got.tmp, { root, build: buildContent });
+        out = await installExamPack(got.tmp, { root, build: buildContent, onProgress: packStep('de') });
       } catch (e) {
         if (e.status === 400) throw new HttpError(400, `gói đề không dùng được: ${e.message}`, e.code === 'BUILD_FAILED' ? { body: { code: 'build' } } : {});
         log(`[nhip] nhập gói đề lỗi: ${e.message}`);
@@ -821,6 +852,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     } finally {
       if (got) fs.rmSync(got.tmp, { force: true });
       examPackBusy = false;
+      packJob = null;
     }
   }
 

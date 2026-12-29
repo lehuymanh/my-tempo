@@ -631,8 +631,8 @@ test('Giao diện: reload() trả null thì importPackage báo "chưa nạp lạ
   const src = fs.readFileSync(path.join(ROOT, 'js', 'features', 'visual-dict.js'), 'utf8');
   const i = src.indexOf('const cat = await TA.visualDict.reload();');
   assert.ok(i > 0);
-  const block = src.slice(i, src.indexOf('} catch (e)', i));
-  assert.match(block, /if \(!cat\)[\s\S]*Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang \(F5\)[\s\S]*return( false)?;[\s\S]*Đã nhập \$\{r\.words\} từ/);
+  const block = src.slice(i, src.indexOf('return !!out;', i));
+  assert.match(block, /if \(!cat\) return \{ head: 'Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang \(F5\)[\s\S]*Đã nhập \$\{r\.words\} từ/);
   // Ô trống: một câu ngắn, nút chính, hướng dẫn dòng lệnh nằm trong <details>
   const empty = src.slice(src.indexOf('function unavailableView'), src.indexOf('function renderInspector'));
   assert.match(empty, /Dữ liệu lấy từ bản sách của chính bạn, chỉ nằm trên máy này/);
