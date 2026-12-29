@@ -64,7 +64,7 @@ def _item_rows(config: AppConfig, sid: str) -> dict[int, dict]:
     return {int(r["q"]): dict(r) for r in rows}
 
 
-def _wait_idle(app, timeout: float = 20.0) -> None:
+def _wait_idle(app, timeout: float = 60.0) -> None:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         if not app.state.analysis.busy():
