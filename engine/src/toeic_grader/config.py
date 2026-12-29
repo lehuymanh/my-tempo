@@ -74,6 +74,9 @@ class SignalConfig(_Section):
     clipping_ratio: float = Field(default=0.001, ge=0, le=1)
     noisy_snr_db: float = 15.0
     min_speech_s: float = Field(default=1.0, ge=0)
+    # Less speech than min_speech_s is still an answer ("Yes, I do.") when it lasts this long and
+    # stands clearly above the background (noisy_snr_db, too_quiet_dbfs).
+    min_clear_speech_s: float = Field(default=0.3, ge=0)
     highpass_hz: float = Field(default=80.0, ge=0, le=300)
     # Look for a leaked beep tail in the first beep_search_s seconds.
     beep_search_s: float = Field(default=0.5, ge=0, le=2)

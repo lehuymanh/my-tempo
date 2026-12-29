@@ -207,6 +207,9 @@ registerProcessor("gate-recorder", GateRecorder);
   const MIC_LOW_DBFS = -42;
   // Giọng nói thường không bao giờ có mức trung bình trên -8 dBFS; trên mức này tiếng gần như chắc chắn bị cắt đỉnh (mic khuếch đại quá to).
   const MIC_HOT_DBFS = -8;
+  // Giọng nói lên xuống theo âm tiết (thường trên 10 dB); quạt, máy lạnh, phòng yên thì mức gần như không đổi.
+  const MIC_STEADY_DB = 5;
+  const MIC_STEADY_MIN = 20;   // đủ khung mới kết luận (khoảng 1 giây)
   function micLevelCheck(levels) {
     if (micCheckVerdict(levels) === 'quiet') return { state: 'quiet', dbfs: null };
     const powers = (levels || []).map((x) => (Number(x) || 0) ** 2).filter((p) => p > 0).sort((a, b) => a - b);
@@ -215,6 +218,8 @@ registerProcessor("gate-recorder", GateRecorder);
     const active = powers.filter((p) => p >= ref / 31.62);
     const mean = active.reduce((a, b) => a + Math.min(b, ref * 2), 0) / active.length; // khung quá to bị chặn ở +3 dB
     const dbfs = Math.round(10 * Math.log10(mean) * 10) / 10;
+    const at = (p) => powers[Math.min(powers.length - 1, Math.floor(powers.length * p))];
+    if (powers.length >= MIC_STEADY_MIN && 10 * Math.log10(at(0.95) / at(0.1)) < MIC_STEADY_DB) return { state: 'noise', dbfs };
     return { state: dbfs < MIC_LOW_DBFS ? 'low' : dbfs > MIC_HOT_DBFS ? 'hot' : 'ok', dbfs };
   }
 

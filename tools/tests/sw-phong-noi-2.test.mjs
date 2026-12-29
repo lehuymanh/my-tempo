@@ -581,3 +581,12 @@ test('css: thanh trên phòng Speaking dính; ghi chú và đồng hồ giữ ch
   assert.match(css, /\.sw-room:has\(> \.sw-video-stage:not\(\[hidden\]\)\) \.sw-room__stage \{\s*min-height:\s*0/);
   assert.match(css, /\.sw-room--speaking \.sw-clock \{\s*white-space:\s*nowrap/);
 });
+
+test('D-09: chỉ có tiếng ồn đều (không có giọng nói) khi kiểm mic là "noise", không phải "ok"', () => {
+  const rec = loadRecorder();
+  const deu = (db) => Array.from({ length: 50 }, (_, i) => amp(db + (i % 5) * 0.4));
+  assert.equal(rec.micLevelCheck(deu(-23)).state, 'noise', 'quạt, máy lạnh, đám đông');
+  assert.equal(rec.micLevelCheck(deu(-58)).state, 'noise', 'phòng yên, chưa ai nói');
+  // nói liền không nghỉ: âm tiết lên xuống hơn 6 dB
+  assert.equal(rec.micLevelCheck(Array.from({ length: 50 }, (_, i) => amp(-20 - (i % 4) * 4))).state, 'ok');
+});

@@ -1142,6 +1142,14 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
   border-color: var(--warn);
 }
 
+.wp-chip--error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
+
 /* ---------- Thoát Nhịp (js/features/thoat.js): màn phủ tiến trình, lỗi, "Nhịp đã tắt" ---------- */
 .exit-screen {
   position: fixed; inset: 0; z-index: var(--z-palette);

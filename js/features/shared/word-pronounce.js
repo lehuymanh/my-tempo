@@ -2,41 +2,10 @@
   'use strict';
   const { html } = TA.h;
 
-  /** Chuyển Float32Array PCM sang WAV 16-bit mono 16 kHz. */
+  /** Float32Array PCM ở nhịp của mic thành WAV 16-bit mono 16 kHz (bộ lọc và bộ ghi chung với phòng Nói). */
   function encodeWav16k(samples, inputRate) {
-    const targetRate = 16000;
-    let out = samples;
-    if (inputRate && inputRate !== targetRate && inputRate > targetRate) {
-      const ratio = inputRate / targetRate;
-      const len = Math.floor(samples.length / ratio);
-      out = new Float32Array(len);
-      for (let i = 0; i < len; i++) {
-        out[i] = samples[Math.min(samples.length - 1, Math.floor(i * ratio))];
-      }
-    }
-    const buf = new ArrayBuffer(44 + out.length * 2);
-    const view = new DataView(buf);
-    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + out.length * 2, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, targetRate, true);
-    view.setUint32(28, targetRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, 'data');
-    view.setUint32(40, out.length * 2, true);
-    let offset = 44;
-    for (let i = 0; i < out.length; i++) {
-      const s = Math.max(-1, Math.min(1, out[i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-      offset += 2;
-    }
-    return new Blob([buf], { type: 'audio/wav' });
+    const R = TA.swRecorder;
+    return R.encodeWav(R.resampleTo16k(samples, inputRate || R.TARGET_RATE));
   }
 
   function render(word, opts = {}) {
@@ -67,6 +36,8 @@
     fd.append('audio', wavBlob, 'word.wav');
     fd.append('word', String(word || '').trim());
     if (ipa) fd.append('ipa', String(ipa).trim());
+    const c = TA.speech && TA.speech.cfg ? TA.speech.cfg() : {};
+    fd.append('accent', c.accent === 'uk' || c.accent === 'au' ? 'uk' : 'us');
     return TA.sw.api.post('/pronunciation/check-word', fd);
   }
 
@@ -80,8 +51,8 @@
       <div class="wp-res">
         ${res.expected_ipa ? html`<div class="small">IPA chuẩn: <span class="word__ipa" lang="en">${res.expected_ipa}</span></div>` : ''}
         ${phones.length ? html`<div class="wp-chips">${phones.map((p) => {
-          const ok = p.status === 'ok';
-          return html`<span class="wp-chip ${ok ? 'wp-chip--ok' : 'wp-chip--warn'}" lang="en" title="${ok ? 'Đúng' : 'Cần luyện thêm'}">${p.ipa || p.phone || ''}</span>`;
+          const [kind, label] = p.status === 'ok' ? ['ok', 'Đúng'] : p.status === 'error' ? ['error', 'Chưa đúng'] : ['warn', 'Cần chú ý'];
+          return html`<span class="wp-chip wp-chip--${kind}" lang="en" title="${label}">${p.ipa || p.phone || ''}${kind === 'ok' ? '' : html`<span class="sr-only" lang="vi"> (${label.toLowerCase()})</span>`}</span>`;
         })}</div>` : ''}
         ${tips.map((t) => html`<p class="small wp-res__hint">${t}</p>`)}
         ${res.message ? html`<p class="small wp-res__hint">${res.message}</p>` : ''}

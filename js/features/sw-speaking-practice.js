@@ -4,7 +4,8 @@
 
   const { html } = TA.h;
 
-  const MAX_SHORTFALL_S = 0.2;
+  // Thiếu dưới mức này (máy khựng thoáng qua lúc phân tích nền) thì không ngắt lượt thi: bộ máy vẫn gắn cờ timer_lag cho màn xem lại
+  const MAX_SHORTFALL_S = 1;
   const MAX_GLITCHES = 5;
   const TARGET_DBFS = -24;
   const CLOCK_RECT = { x: 0.408, y: 0.819, w: 0.184, h: 0.097 };
@@ -409,6 +410,8 @@
     return '[data-sw-sp-begin]';
   }
 
+  const lostFocus = () => { const a = document.activeElement; return !a || a === document.body || a.isConnected === false; };
+
   function sameQs(list, set) {
     return list.length === set.size && list.every((q) => set.has(q));
   }
@@ -490,6 +493,7 @@
       let micQuiet = false; // lần kiểm gần nhất không thu được tiếng nào
       let micLow = false; // lần kiểm gần nhất nghe được nhưng giọng nhỏ (dưới khoảng -42 dBFS khi đang nói)
       let micHot = false; // lần kiểm gần nhất tiếng quá to, bị cắt đỉnh (trên khoảng -8 dBFS)
+      let micNoise = false; // lần kiểm gần nhất chỉ có tiếng nền đều, chưa thấy giọng nói
       let resumeOffer = null; // lượt dở của đề này: { id, missing: [số câu chưa ghi] }
       let marksProblem = null; // câu có chỗ bắt đầu nằm sau cuối video: { dur, qs }
       const cleanups = [];
@@ -1258,7 +1262,7 @@
         }
         if (speed !== 1) return null;
         if (diag.shortfall_s !== null && diag.shortfall_s > MAX_SHORTFALL_S) {
-          if (Number(diag.audio_suspended_ms) > MAX_SHORTFALL_S * 1000) {
+          if (Number(diag.audio_suspended_ms) > 200) {
             return `âm thanh của máy bị tạm dừng khoảng ${(diag.audio_suspended_ms / 1000).toFixed(1)} giây giữa lúc trả lời (tai nghe Bluetooth ngủ hoặc đổi thiết bị âm thanh)`;
           }
           return `trình duyệt thu thiếu khoảng ${diag.shortfall_s.toFixed(1)} giây âm thanh (máy đang bận)`;
@@ -1446,14 +1450,15 @@
             ${!preview ? html`
               <div class="sw-mic-setup">
                 <div class="row-wrap">
-                  <span class="chip ${micChecking ? 'chip--warn' : micReady && !micQuiet && !micLow && !micHot ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}" role="status">
-                    ${TA.icon(micReady && !micQuiet && !micLow && !micHot && !micChecking ? 'check' : 'mic')}${micChecking ? 'Đang kiểm tra mic: nói thử vài từ…' : micReady ? (micQuiet ? 'Mic không nghe thấy tiếng' : micLow ? 'Giọng nghe còn nhỏ' : micHot ? 'Tiếng quá to' : 'Mic đã sẵn sàng') : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
+                  <span class="chip ${micChecking ? 'chip--warn' : micReady && !micQuiet && !micLow && !micHot && !micNoise ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}" role="status">
+                    ${TA.icon(micReady && !micQuiet && !micLow && !micHot && !micNoise && !micChecking ? 'check' : 'mic')}${micChecking ? 'Đang kiểm tra mic: nói thử vài từ…' : micReady ? (micQuiet ? 'Mic không nghe thấy tiếng' : micLow ? 'Giọng nghe còn nhỏ' : micHot ? 'Tiếng quá to' : micNoise ? 'Chưa nghe thấy giọng bạn' : 'Mic đã sẵn sàng') : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
                   </span>
                   <button type="button" class="btn btn--sm" data-sw-sp-init-mic ${micChecking ? 'disabled' : ''}>${TA.icon('mic')}${micReady ? 'Thử lại mic' : 'Cho phép & kiểm tra mic'}</button>
                 </div>
                 ${micErrorMsg ? html`<p class="xs sw-error-text">${micErrorMsg}</p>` : micReady && micLow && !micChecking ? html`
                   <p class="xs sw-warn-text" data-sw-sp-mic-low>Giọng nghe còn nhỏ, chữ chép lời có thể sai nhiều. Ngồi gần micro hơn, tăng mức micro trong ${TA.swRecorder.soundSettingsText ? TA.swRecorder.soundSettingsText() : 'cài đặt âm thanh của máy'}, hoặc dùng tai nghe có micro, rồi bấm Thử lại mic. Vẫn bắt đầu được.</p>` : micReady && micHot && !micChecking ? html`
-                  <p class="xs sw-warn-text" data-sw-sp-mic-hot>Tiếng thu quá to nên bị méo, chữ chép lời có thể sai. Hãy giảm mức micro trong ${TA.swRecorder.soundSettingsText ? TA.swRecorder.soundSettingsText() : 'cài đặt âm thanh của máy'} hoặc ngồi xa micro hơn, rồi bấm Thử lại mic. Vẫn bắt đầu được.</p>` : micReady && micQuiet && !micChecking ? html`
+                  <p class="xs sw-warn-text" data-sw-sp-mic-hot>Tiếng thu quá to nên bị méo, chữ chép lời có thể sai. Hãy giảm mức micro trong ${TA.swRecorder.soundSettingsText ? TA.swRecorder.soundSettingsText() : 'cài đặt âm thanh của máy'} hoặc ngồi xa micro hơn, rồi bấm Thử lại mic. Vẫn bắt đầu được.</p>` : micReady && micNoise && !micChecking ? html`
+                  <p class="xs sw-warn-text" data-sw-sp-mic-noise>Mic có thu tiếng nhưng chỉ là tiếng nền đều (quạt, máy lạnh, phòng yên), chưa thấy giọng nói. Bấm Thử lại mic rồi nói vài từ ngay khi thanh mức âm chạy. Vẫn bắt đầu được.</p>` : micReady && micQuiet && !micChecking ? html`
                   <p class="xs sw-warn-text">Mic không thu được tiếng nào trong lúc kiểm tra. Xem mic có bị tắt tiếng hay chọn nhầm thiết bị, rồi nói thử vài từ và bấm Thử lại mic. Vẫn bắt đầu được, nhưng bài có thể không có tiếng.</p>` : html`
                   <p class="xs muted">Bấm nút trên, nói thử vài từ và nhìn thanh mức âm ở góc trên để chắc mic đang nhận tiếng. Kiểm xong mic tắt, chỉ bật lại khi tới lượt trả lời.</p>`}
               </div>` : ''}
@@ -1535,13 +1540,21 @@
           stopTick();
           micChecking = false;
           if (!alive) return false;
+          // Rút mic, tai nghe hết pin ngay trong lúc kiểm: các mức đo trước đó vẫn đẹp nhưng mic đã chết
+          if (typeof rec.ready === 'function' && await rec.ready() === 'mic_ended') {
+            throw new Error('Mic đã bị ngắt trong lúc kiểm tra (bị rút, hết pin hoặc bị tắt). Cắm lại mic rồi bấm Cho phép & kiểm tra mic.');
+          }
           if (recorder === rec) rec.setMic(false);
           const lv = typeof TA.swRecorder.micLevelCheck === 'function' ? TA.swRecorder.micLevelCheck(levels).state : TA.swRecorder.micCheckVerdict(levels);
           micQuiet = lv === 'quiet';
           micLow = lv === 'low';
           micHot = lv === 'hot';
+          micNoise = lv === 'noise';
           micReady = true;
           renderStartScreen();
+          // Nút vừa bấm bị khoá trong lúc kiểm nên mất tiêu điểm: đưa sang việc kế tiếp
+          const next = stageEl && stageEl.querySelector('[data-sw-sp-begin]');
+          if (next && !next.disabled && lostFocus()) next.focus({ preventScroll: true });
           ok = true;
           return true;
         } catch (err) {
@@ -1555,6 +1568,7 @@
           micQuiet = false;
           micLow = false;
           micHot = false;
+          micNoise = false;
           micReady = false;
           micErrorMsg = (err && err.message) || 'Không mở được mic.';
           renderStartScreen();

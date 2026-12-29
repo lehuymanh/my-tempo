@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from toeic_grader.audio.wav import WavError, frame_dbfs, read_wav
 from toeic_grader.db import connect
 from toeic_grader.paths import db_path
+from toeic_grader.pipeline.vad import has_voice
 from toeic_grader.pronunciation import gop, lexicon, phoneset
 from toeic_grader.sessions import SessionNotFound
 from toeic_grader.tts.kokoro import MAX_TTS_CHARS, TtsBusy, TtsEngine, TtsError, TtsUnavailable
@@ -262,6 +263,18 @@ async def check_word_pronunciation(
         }
 
     audio_np = np.asarray(samples, dtype=np.float32) / 32768.0
+    if not has_voice(audio_np, _config(request).vad):
+        # The phone model names some sound for every frame, even silence: never score that.
+        return {
+            "status": "no_speech",
+            "word": clean_word,
+            "accent": accent,
+            "expected_ipa": expected_ipa,
+            "phonemes": [],
+            "audio": audio_info,
+            "message": "Không nghe thấy giọng bạn trong bản ghi. Xem mic có bật và đúng thiết bị "
+            "không, rồi đọc to hơn và thử lại.",
+        }
     logits = await run_in_threadpool(phones.logits, audio_np)
     scored = gop.score(logits, wp_list) if measured_words else None
     if not scored:
@@ -283,6 +296,10 @@ async def check_word_pronunciation(
                 for p in expected_phones
             ],
             "audio": audio_info,
+            "message": "Từ này chưa có trong bộ âm chuẩn trên máy nên chưa chấm được từng âm. "
+            "Bạn bấm US hoặc UK để nghe mẫu rồi tự so."
+            if not measured_words
+            else "Chưa tách được từng âm trong bản ghi này. Bạn đọc chậm và rõ hơn rồi thử lại.",
         }
 
     flagged_ids = {id(p) for _w, p in gop.flag(scored)}
@@ -329,4 +346,9 @@ async def check_word_pronunciation(
         "expected_ipa": expected_ipa,
         "phonemes": phonemes_out,
         "audio": audio_info,
+        # The sound inventory (CMUdict) is American only.
+        "message": "Nhịp đang so với cách đọc giọng Mỹ. Giọng Anh có thể khác ở vài âm "
+        "(vd. âm /r/ cuối từ), khác như vậy không phải là sai."
+        if accent == "uk"
+        else None,
     }
