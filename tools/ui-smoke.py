@@ -15,6 +15,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
 DEFAULT_ROUTES = [
     "#/",
     "#/progress",
@@ -108,7 +110,7 @@ def launch_browser(p):
     last_err = None
     for kwargs in attempts:
         try:
-            return p.chromium.launch(**kwargs), kwargs.get("channel") or ("tuy-chon" if "executable_path" in kwargs else "chromium")
+            return p.chromium.launch(args=CO_TRINH_DUYET, **kwargs), kwargs.get("channel") or ("tuy-chon" if "executable_path" in kwargs else "chromium")
         except Exception as exc:
             last_err = exc
     raise RuntimeError(f"Không khởi động được trình duyệt Playwright: {last_err}")
@@ -179,6 +181,7 @@ def main() -> int:
         proc = subprocess.Popen(
             ["node", "tools/server.mjs", "--data", str(tmp_data), "--port", str(port)],
             cwd=str(ROOT),
+            env=moi_truong_rieng(tmp_data),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

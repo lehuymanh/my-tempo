@@ -14,6 +14,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
@@ -31,7 +33,7 @@ def wait_server(base: str, timeout: float = 20.0) -> None:
 
 def launch(p):
     exe = os.environ.get("NHIP_E2E_CHROMIUM", "")
-    kw = {"headless": True, "args": ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]}
+    kw = {"headless": True, "args": [*CO_TRINH_DUYET, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]}
     if exe and Path(exe).exists():
         kw["executable_path"] = exe
     return p.chromium.launch(**kw)
@@ -280,7 +282,7 @@ def main() -> int:
         shots.mkdir(parents=True, exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="mo-dau-", dir=str(ROOT / ".tmp")))
     srv = subprocess.Popen(["node", str(ROOT / "tools" / "server.mjs"), "--port", str(a.port), "--data", str(data)],
-                           cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           cwd=str(ROOT), env=moi_truong_rieng(data), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{a.port}"
     results, ok = {}, True
     try:
