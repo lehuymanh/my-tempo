@@ -96,6 +96,8 @@ def _read_ready_line(proc: subprocess.Popen[str], timeout_s: float = 30.0) -> di
 def _stop_proc(proc: subprocess.Popen[str]) -> None:
     if proc.poll() is None:
         proc.kill()
+    if proc.stdin is not None and proc.stdin.closed:
+        proc.stdin = None  # communicate() would flush it
     try:
         proc.communicate(timeout=10)
     except subprocess.TimeoutExpired:
