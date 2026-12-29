@@ -578,7 +578,7 @@ test('L5.5 features/upload.js: gọi reauth 401, chặn tệp 0-byte / thư mụ
 test('L5.6 visual-dict.js: khoá nút khi gửi gói, đăng ký ctx.guard và gọi reauth khi 401', () => {
   const src = read('js/features/visual-dict.js');
   assert.match(src, /ctx\.guard\s*\(/, 'visual-dict.js phải đăng ký ctx.guard khi đang nhập gói');
-  assert.match(src, /reauth/, 'visual-dict.js phải gọi TA.remote.reauth khi gặp 401');
+  assert.match(read('js/features/shared/pack-import.js'), /e\.status !== 401[\s\S]{0,200}reauth/, 'gửi gói gặp 401 thì xin lại phiên rồi gửi lại');
   assert.match(src, /importing|disabled\s*=\s*true/i, 'visual-dict.js phải khoá nút khi đang tải gói');
 });
 

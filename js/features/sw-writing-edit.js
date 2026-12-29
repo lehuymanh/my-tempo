@@ -786,8 +786,15 @@
         if (t && typeof t.focus === 'function') t.focus();
       });
 
-      ctx.on('click', '[data-we-drop-extra]', () => {
+      ctx.on('click', '[data-we-drop-extra]', async () => {
         if (!extras.length) return;
+        const n = extras.length;
+        const ok = await TA.ui.confirm({
+          title: `Bỏ ${n} câu thừa?`,
+          message: 'Đề Writing có đúng 8 câu. Chữ và ảnh của câu thừa sẽ mất khi bạn bấm Lưu đề; rời trang mà không lưu thì đề giữ như cũ.',
+          confirmLabel: 'Bỏ câu thừa', cancelLabel: 'Giữ lại', danger: true,
+        });
+        if (!ok || !alive) return;
         extras = [];
         touch();
         renderStatus();
@@ -808,6 +815,12 @@
       });
 
       ctx.on('click', '[data-we-restore-sample]', async (e, btn) => {
+        const ok = await TA.ui.confirm({
+          title: 'Khôi phục đề mẫu gốc?',
+          message: 'Mọi chỗ bạn đã sửa trong đề mẫu này sẽ được thay bằng bản gốc, không lấy lại được. Bài bạn đã làm vẫn giữ nguyên.',
+          confirmLabel: 'Khôi phục bản gốc', cancelLabel: 'Giữ bản đã sửa', danger: true,
+        });
+        if (!ok || !alive) return;
         if (btn) btn.disabled = true;
         try {
           await TA.sw.api.post('/writing/draft/restore-sample', {}, { query: { id: examId } });

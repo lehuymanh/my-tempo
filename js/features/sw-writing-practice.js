@@ -98,17 +98,26 @@
   // clock: { key: 'các câu của phần', left: giây còn lại } để làm tiếp đúng giờ.
   // attempt: { id, qs } là lượt làm trên bộ máy đang giữ các câu này, để "Khôi phục nháp" dùng lại đúng lượt đó.
   // undefined: giữ mã lượt đã lưu; null: bỏ mã lượt (lượt đã xoá).
+  // Hai cửa sổ cùng mở một đề dùng chung một nháp: chỉ ghi câu mà cửa sổ này đã đổi (entry.draftSeen: chữ cửa sổ này biết đang nằm trong
+  // nháp); cửa sổ kia vừa viết đúng câu đó thì cất bản của nó vào `other` để chọn lại được, không đè mất.
   function saveLocalDraft(examId, answersMap, clock, attempt) {
     try {
       const prev = loadLocalDraft(examId);
       const kept = prev && prev.answers && typeof prev.answers === 'object' ? prev.answers : {};
       const payload = { updatedAt: new Date().toISOString(), answers: { ...kept }, left: { ...((prev && prev.left) || {}) } };
+      const other = { ...((prev && prev.other) || {}) };
       if (clock && clock.key) payload.left[clock.key] = Math.max(0, Math.round(clock.left));
       const keepAttempt = attempt === undefined ? (prev && prev.attempt) : attempt;
       if (keepAttempt && keepAttempt.id) payload.attempt = { id: String(keepAttempt.id), qs: (keepAttempt.qs || []).map(Number) };
       for (const [q, entry] of Object.entries(answersMap || {})) {
-        payload.answers[q] = String((entry && entry.text) || '');
+        const text = String((entry && entry.text) || '');
+        const seen = String((entry && entry.draftSeen) || ''), was = String(kept[q] || '');
+        if (text === seen && q in kept) continue;
+        if (was.trim() && was !== seen && was !== text) other[q] = was;
+        payload.answers[q] = text;
+        if (entry) entry.draftSeen = text;
       }
+      if (Object.keys(other).length) payload.other = other;
       localStorage.setItem(draftKey(examId), JSON.stringify(payload));
     } catch { /* localStorage đầy hoặc bị chặn */ }
   }
@@ -139,16 +148,28 @@
     return Number.isNaN(best) ? null : Math.max(60, best);
   }
 
+  /** Đổi chỗ bản đang dùng và bản viết ở cửa sổ khác của một câu (bấm lại là đổi về). */
+  function swapOther(examId, q) {
+    const d = loadLocalDraft(examId);
+    if (!d || !d.other || typeof d.other[q] !== 'string') return;
+    const now = String((d.answers || {})[q] || '');
+    d.answers = { ...d.answers, [q]: d.other[q] };
+    if (now.trim()) d.other = { ...d.other, [q]: now }; else { d.other = { ...d.other }; delete d.other[q]; }
+    if (!Object.keys(d.other).length) delete d.other;
+    try { localStorage.setItem(draftKey(examId), JSON.stringify(d)); } catch { /* đầy: giữ như cũ */ }
+  }
+
   /** Xoá nháp của đề; truyền `qs` thì chỉ xoá các câu đó (câu vừa nộp), giữ nháp các câu khác. */
   function clearLocalDraft(examId, qs) {
     try {
       if (Array.isArray(qs)) {
         const prev = loadLocalDraft(examId);
         const left = { ...((prev && prev.answers) || {}) };
-        for (const q of qs) delete left[String(q)];
+        const other = { ...((prev && prev.other) || {}) };
+        for (const q of qs) { delete left[String(q)]; delete other[String(q)]; }
         const clocks = Object.fromEntries(Object.entries((prev && prev.left) || {}).filter(([k]) => !k.split(',').some((q) => qs.includes(Number(q)))));
         if (Object.values(left).some((v) => String(v || '').trim())) {
-          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left, left: clocks }));
+          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left, left: clocks, other: Object.keys(other).length ? other : undefined }));
           return;
         }
       }
@@ -442,7 +463,7 @@
         const now = Date.now();
         if (now - draftWarnAt < 10000) return; // không spam mỗi lần tab kia gõ
         draftWarnAt = now;
-        TA.ui.toast('Nháp của đề này vừa được cập nhật ở một tab khác. Nội dung tab này có thể ghi đè lên — nếu đang sửa song song, hãy hợp nhất tay trước khi nộp.', { type: 'info', timeout: 9000 });
+        TA.ui.toast('Đề này cũng đang được viết ở một cửa sổ khác. Câu nào chỉ viết ở một cửa sổ thì được giữ; cùng viết một câu thì Nhịp dùng bản gõ sau và cất bản kia, chọn lại được ở màn bắt đầu của đề.', { type: 'info', timeout: 9000 });
       };
       window.addEventListener('storage', onDraftStorage);
       // Rời tab rồi quay lại: clipboard thật có thể đã đổi, để phím Ctrl V dùng lại clipboard thật.
@@ -553,8 +574,10 @@
         }
         a.dirty = false;
         const body = { answer: a.text, active_s: activeSeconds(q) };
+        // Trình duyệt bỏ qua yêu cầu keepalive quá 64 KB mà không báo: bài dài thì gửi thường, nháp trên máy vẫn giữ đủ
+        const light = keepalive && new TextEncoder().encode(JSON.stringify(body)).length < 60000;
         try {
-          await TA.sw.api.put(`/writing/sessions/${encodeURIComponent(sessionId)}/answers/${q}`, body, { keepalive });
+          await TA.sw.api.put(`/writing/sessions/${encodeURIComponent(sessionId)}/answers/${q}`, body, { keepalive: light });
           a.problem = null;
           a.error = '';
           if (alive) {
@@ -680,6 +703,9 @@
                       <input type="checkbox" data-sw-wr-keep-clock ${keepClock ? 'checked' : ''}>
                       <span>Đồng hồ chạy tiếp: ${clocks.map((x) => `${questionsLabel(x.sec.qs)} còn ${TA.sw.formatTimer(x.left)}`).join(', ')}</span>
                     </label>` : ''}
+                  ${Object.entries((localDraft && localDraft.other) || {}).map(([q, t]) => html`<details class="small"><summary>Câu ${q} còn một bản khác (${TA.sw.countWords(t)} từ), viết ở cửa sổ khác</summary>
+                    <p lang="en" style="white-space:pre-wrap;margin:6px 0">${t}</p>
+                    <button type="button" class="btn btn--sm" data-sw-wr-use-other="${q}">Dùng bản này</button></details>`)}
                 </div>
                 <div class="row-wrap">
                   ${onlyDraft ? html`<button type="button" class="btn btn--sm" data-sw-wr-draft-only>Chỉ làm tiếp Câu ${draftQs.join(', ')}</button>` : ''}
@@ -826,10 +852,10 @@
           ? TA.swSelfCheck.renderPracticeGuide(item, { open: false }) : '';
 
         stageEl.innerHTML = String(html`
-          <section class="card sw-wr-card${isEssay ? ' sw-wr-card--split' : ''}">
+          <section class="card sw-wr-card${isEssay || item.task === 'respond_email' ? ' sw-wr-card--split' : ''}">
             ${view.notice ? html`<p class="small sw-room__note sw-wr-timeup" role="status" lang="vi">${view.notice}</p>` : ''}
             ${qPills}
-            <div class="sw-wr-layout${isEssay ? ' sw-wr-layout--split' : item.task === 'write_sentence' ? ' sw-wr-layout--pic' : ''}">
+            <div class="sw-wr-layout${isEssay || item.task === 'respond_email' ? ' sw-wr-layout--split' : item.task === 'write_sentence' ? ' sw-wr-layout--pic' : ''}">
               ${promptHtml}
               <div class="sw-wr-editor">
                 <div class="sw-wr-toolbar" role="toolbar" aria-label="Công cụ soạn thảo" aria-controls="sw-wr-area-${q}">
@@ -937,7 +963,8 @@
 
         area.addEventListener('input', (ev) => {
           const now = performance.now();
-          const typing = ev.inputType === 'insertText';
+          // Bộ gõ tiếng Việt của Windows gửi insertCompositionText cho từng dấu: tính là đang gõ, để Hoàn tác lùi theo từ chứ không theo dấu
+          const typing = ev.inputType === 'insertText' || ev.inputType === 'insertCompositionText';
           if (!typing || ev.data === ' ' || now - a.lastTyped > 1000) remember();
           a.lastTyped = typing ? now : 0;
           a.lastSnap = snap();
@@ -1189,6 +1216,7 @@
             const initial = (localDraft && localDraft.answers && localDraft.answers[q]) || (kept && kept.text) || '';
             answers[q] = {
               text: initial,
+              draftSeen: String((localDraft && localDraft.answers && localDraft.answers[q]) || ''),
               dirty: Boolean(initial),
               activeS: (kept && kept.activeS) || 0,
               shownAt: null,
@@ -1418,6 +1446,11 @@
       ctx.on('click', '[data-sw-wr-draft-only]', () => {
         selectedQs = new Set(draftQuestions(loadLocalDraft(examId)).map((x) => x.q));
         restoreDraft = true;
+        renderStartScreen();
+      });
+      ctx.on('click', '[data-sw-wr-use-other]', (e, b) => {
+        swapOther(examId, b.dataset.swWrUseOther);
+        TA.ui.toast(`Câu ${b.dataset.swWrUseOther} dùng bản vừa chọn. Bản kia vẫn được cất, bấm lại để đổi về.`);
         renderStartScreen();
       });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });

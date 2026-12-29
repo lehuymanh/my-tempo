@@ -21,6 +21,7 @@ from toeic_grader.exams.writing import (
     measure,
     sentence_count,
     validate_writing,
+    word_count,
 )
 from toeic_grader.mcp_server.server import prompt_file
 
@@ -97,10 +98,42 @@ def test_every_writing_task_has_a_rubric(task: str):
         ("The children's toys are here.", "child", "children's"),
         ("He carried the umbrella.", "carry", "carried"),
         ("A box is on the table.", "push", None),
+        ("The flowers are dying in the sun.", "die", "dying"),
+        ("They built a house last year.", "build", "built"),
+        ("He broke the vase.", "break", "broke"),
+        ("The show began at noon.", "begin", "began"),
+        ("Two mice eat the cheese.", "mouse", "mice"),
+        ("This option is better.", "good", "better"),
+        ("A cup is next-to a laptop.", "next to", "next to"),
+        ("The check in desk is busy.", "check-in", "check in"),
+        ("She is a well-known author.", "well", None),
     ],
 )
 def test_given_words_are_found_in_any_form(text: str, given: str, found: str | None):
     assert find_given(text, given) == found
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("Mr. Smith sits on a bench.", 1),
+        ("The meeting starts at 9:30 a.m. in room 2.", 1),
+        ("The meeting starts at 9 a.m. We should hurry.", 2),
+        ("She works at U.S. Bank in New York.", 1),
+        ("Dr. Lee read the chart, e.g. the sales figures.", 1),
+        ("He waits... and then he leaves.", 1),
+        ("No. I do not agree.", 2),
+        ("he sits. she reads.", 2),
+        ("", 0),
+    ],
+)
+def test_abbreviations_do_not_end_a_sentence(text: str, count: int):
+    assert sentence_count(text) == count
+
+
+def test_words_are_counted_without_loose_punctuation():
+    assert word_count("hello - world ... ! ?") == 2
+    assert word_count("I don't have 3 e-mails.") == 5
 
 
 def test_measure_reports_facts_per_task():

@@ -252,7 +252,7 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     words = [[m.group(1).strip(), m.group(2).strip()] for m in found][:5]
     pictures = [b["image"] for b in blocks if isinstance(b.get("image"), str)][:5]
     emails: list[dict[str, Any]] = []
-    i = 0
+    i = end = 0  # end: first line after the last e-mail, where the essay question is looked for
     while i < len(lines) and len(emails) < 2:
         head = _HEADER.match(lines[i])
         if not head or head.group(1).lower() != "from":
@@ -284,10 +284,11 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
             i += 1
         email["body"] = "\n".join(body).strip()
         emails.append({"email": email, "directions": directions})
+        end = i
     # The essay question: the longest remaining line that reads like one.
     rest = [
         ln
-        for ln in lines[i:]
+        for ln in lines[end if emails else i :]
         if not _DIRECTIONS.match(ln) and not _QUESTION_MARK.match(ln) and len(ln.split()) >= 6
     ]
     question = max(rest, key=lambda ln: ("?" in ln, len(ln)), default="")

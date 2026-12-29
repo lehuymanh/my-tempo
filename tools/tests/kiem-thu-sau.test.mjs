@@ -127,3 +127,47 @@ test('A-06: đề chỉ có phần đọc thì lịch sử ghi Reading, không g
   assert.equal(nhan(['5', '6', '7']), 'Reading');
   assert.equal(nhan(['1', '2', '3', '4', '5', '6', '7']), 'Cả đề');
 });
+
+// ---------- Luyện viết: hai cửa sổ cùng mở một đề ----------
+function khoVe() {
+  const kho = new Map();
+  const mo = () => {
+    const window = { addEventListener() {}, removeEventListener() {}, location: { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', hash: '' } };
+    const ctx = vm.createContext({ window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, performance,
+      localStorage: { getItem: (k) => kho.get(k) ?? null, setItem: (k, v) => kho.set(k, String(v)), removeItem: (k) => kho.delete(k) } });
+    for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/registry.js', 'js/core/sw.js', 'js/domain/sw.js', 'js/features/sw-writing-practice.js']) vm.runInContext(read(f), ctx, { filename: f });
+    return window.TA;
+  };
+  return { kho, mo };
+}
+test('E-01: hai cửa sổ cùng mở một đề Viết: câu cửa sổ này chưa đụng tới không đè chữ của cửa sổ kia; cùng một câu thì bản bị thay được cất lại', () => {
+  const { mo } = khoVe();
+  const W1 = mo().swWritingPractice, W2 = mo().swWritingPractice;
+  const a = { 1: { text: 'A man is reading a book.' }, 5: { text: '' } }, b = { 1: { text: '' }, 5: { text: '' } };
+  W1.saveLocalDraft('w', a);
+  b[5].text = 'They are waiting.';
+  W2.saveLocalDraft('w', b);
+  assert.deepEqual(plain(W1.loadLocalDraft('w').answers), { 1: 'A man is reading a book.', 5: 'They are waiting.' });
+  a[1].text = 'A man is reading a book on a bench.';
+  W1.saveLocalDraft('w', a);
+  assert.equal(W1.loadLocalDraft('w').answers[5], 'They are waiting.');
+  assert.equal(W1.loadLocalDraft('w').other, undefined, 'viết tiếp câu của mình không sinh bản khác');
+  // Cửa sổ hai viết đè đúng câu 1
+  b[1].text = 'Man read.';
+  W2.saveLocalDraft('w', b);
+  const d = plain(W2.loadLocalDraft('w'));
+  assert.equal(d.answers[1], 'Man read.');
+  assert.deepEqual(d.other, { 1: 'A man is reading a book on a bench.' });
+  // Xoá trắng câu mình đã viết vẫn là xoá thật
+  b[1].text = '';
+  W2.saveLocalDraft('w', b);
+  assert.equal(W2.loadLocalDraft('w').answers[1], '');
+  W2.clearLocalDraft('w', [1]);
+  assert.equal(W2.loadLocalDraft('w').other, undefined, 'nộp câu 1 thì bản khác của câu 1 cũng xong');
+});
+test('E-11: dấu câu đứng riêng không tính là một từ', () => {
+  const { countWords } = khoVe().mo().sw;
+  assert.equal(countWords('hello - world ... ! ?'), 2);
+  assert.equal(countWords("I don't have 3 e-mails."), 5);
+  assert.equal(countWords('  '), 0);
+});
