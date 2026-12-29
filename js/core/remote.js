@@ -490,7 +490,9 @@
   async function replayOutbox() {
     if (replayed) return;
     replayed = true;
-    const boxes = readBoxes();
+    await replayBoxes(readBoxes());
+  }
+  async function replayBoxes(boxes) {
     if (!boxes.length) return;
     stashed = true;
     const ctx = { applied: 0, conflicts: [], skipped: 0 };
@@ -744,53 +746,116 @@
     retryTimer = null;
     if (sse) { try { sse.close(); } catch { /* bỏ qua */ } sse = null; }
   };
+  // Trình duyệt chỉ cho 6 kết nối tới một máy chủ và luồng sự kiện giữ một kết nối suốt lúc trang mở: mỗi cửa sổ một luồng thì cửa sổ
+  // thứ 6 làm mọi cửa sổ đứng im. Nên cả trình duyệt chỉ một cửa sổ (giữ khoá EVENTS_LOCK) mở luồng rồi chuyển lại qua BroadcastChannel;
+  // cửa sổ đó đóng thì khoá nhả, cửa sổ đang chờ nhận thay. Không có Web Locks thì mỗi cửa sổ tự mở như cũ.
+  const EVENTS_LOCK = 'nhip-events', TAB_LOCK = 'nhip-tab:';
+  const locks = typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null;
+  let chan = null, linkDown = false;
+
+  /** Một sự kiện của máy chủ, nhận thẳng hoặc do cửa sổ giữ luồng chuyển lại. */
+  function onEvent(ev, d) {
+    if (halted && ev !== 'bye') return undefined;
+    if (ev === 'content') { TA.bus.emit('content:changed', { via: 'server' }); return undefined; }
+    // Tab khác (hoặc trợ lý AI) vừa ghi; 'hello' là vừa nối lại, máy chủ báo rev hiện tại. Còn thao tác chưa gửi thì catchUp đánh dấu
+    // và nạp lại ngay sau lần gửi kế (bản ghi sau thắng), không bỏ sót thay đổi của nơi khác.
+    if (ev === 'change' || ev === 'hello') return started && d.client !== api.client && Number(d.rev) > rev ? catchUp() : undefined;
+    // "Thoát Nhịp" ở một cửa sổ nào đó: mọi cửa sổ hiện tiến trình, rồi màn "Nhịp đã tắt"
+    if (ev === 'bye') api.halt();
+    TA.bus && TA.bus.emit('server:exit', { phase: ev, ...d });
+    return undefined;
+  }
+  function onLink(up) {
+    if (halted) return;
+    if (!up) {
+      if (linkDown || offline) { linkDown = true; return; }
+      offline = true;
+      linkDown = true;
+      TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
+      return;
+    }
+    const was = linkDown || offline;
+    offline = false;
+    linkDown = false;
+    if (was) TA.bus && TA.bus.emit('sync:state', { state: 'online' });
+    if (unacked.length || tracker.pending()) retryNow();
+  }
+  const relay = (m) => { if (chan) try { chan.postMessage(m); } catch { /* kênh đã đóng */ } };
+
+  let again401 = 0;
   function connect() {
     if (typeof EventSource !== 'function' || halted) return;
     const es = new EventSource('/api/events');
     sse = es;
-    // Tab khác (hoặc trợ lý AI) vừa ghi. Còn thao tác chưa gửi thì catchUp đánh dấu và nạp lại ngay sau lần gửi kế
-    // (bản ghi sau thắng), không bỏ sót thay đổi của nơi khác.
-    const onRemote = (e) => {
-      let d = {};
-      try { d = JSON.parse(e.data); } catch { return undefined; }
-      if (!started || d.client === api.client || !(Number(d.rev) > rev)) return undefined;
-      return catchUp();
-    };
-    es.addEventListener('change', onRemote);
-    es.addEventListener('hello', onRemote); // kết nối lại sau khi đứt: máy chủ báo rev hiện tại, đã tiến thì nạp lại
-    es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
-    // "Thoát Nhịp" ở một cửa sổ nào đó: mọi cửa sổ hiện tiến trình, rồi màn "Nhịp đã tắt"
-    for (const ev of ['exiting', 'exit-failed', 'bye']) {
+    for (const ev of ['change', 'hello', 'content', 'exiting', 'exit-failed', 'bye']) {
       es.addEventListener(ev, (e) => {
         let d = {};
-        try { d = JSON.parse(e.data); } catch { /* bỏ qua */ }
-        if (ev === 'bye') api.halt();
-        TA.bus && TA.bus.emit('server:exit', { phase: ev, ...d });
+        try { d = JSON.parse(e.data); } catch { if (ev === 'change' || ev === 'hello') return undefined; }
+        relay({ ev, d });
+        return onEvent(ev, d);
       });
     }
     es.onerror = () => {
       if (halted) return;
-      if (!offline) {
-        offline = true;
-        TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
-      }
+      relay({ link: false });
+      onLink(false);
       // Trình duyệt bỏ hẳn kết nối (readyState CLOSED, vd. 401 khi mất cookie) thì xin lại cookie rồi tự mở lại,
       // để còn nhận thay đổi và biết lúc có mạng lại
       if (es.readyState === 2) {
         try { es.close(); } catch { /* bỏ qua */ }
-        setTimeout(() => { reauth().then(connect, connect); }, 5000);
+        clearTimeout(again401);
+        again401 = setTimeout(reopen, 5000);
       }
     };
     es.onopen = () => {
-      if (offline) {
-        offline = false;
-        TA.bus && TA.bus.emit('sync:state', { state: 'online' });
-      }
-      if (unacked.length || tracker.pending()) retryNow();
+      relay({ link: true });
+      onLink(true);
+      adoptSoon();
     };
   }
+  function reopen() { clearTimeout(again401); again401 = 0; reauth().then(connect, connect); }
+
+  /**
+   * Cửa sổ giữ luồng gửi thay thao tác còn chờ của cửa sổ đã đóng (hộp thư đi không còn chủ: chủ nào còn mở thì còn giữ khoá TAB_LOCK),
+   * để người học không phải tải lại trang mới thấy phần vừa sửa.
+   */
+  let adoptT = 0;
+  function adoptSoon() {
+    if (!chan || !locks) return;
+    clearTimeout(adoptT);
+    adoptT = setTimeout(() => { chain = chain.then(adoptOrphans).catch(() => {}); }, 1500);
+  }
+  async function adoptOrphans() {
+    if (halted || offline || !started) return;
+    const { held = [] } = await locks.query();
+    const alive = new Set(held.map((l) => l.name));
+    const orphans = readBoxes().filter((x) => x.key.startsWith(`${OUTBOX}:`) && !alive.has(TAB_LOCK + x.key.slice(OUTBOX.length + 1)));
+    if (!orphans.length) return;
+    await replayBoxes(orphans);
+    resync = true;
+    if (unacked.length) scheduleRetry(); else catchUp();
+  }
+
+  function listen() {
+    if (!locks || typeof BroadcastChannel !== 'function') { connect(); return; }
+    chan = new BroadcastChannel('nhip-events');
+    chan.onmessage = (e) => {
+      const m = (e && e.data) || {};
+      if (m.ev) onEvent(m.ev, m.d || {});
+      else if (typeof m.link === 'boolean') onLink(m.link);
+      else if (sse && m.left) adoptSoon();
+      else if (sse && m.kick && again401) reopen();   // hẹn giờ của cửa sổ ẩn bị trình duyệt làm chậm: cửa sổ đang xem nhắc nối lại ngay
+    };
+    locks.request(TAB_LOCK + api.client, () => new Promise(() => {})).catch(() => {});
+    locks.request(EVENTS_LOCK, () => { connect(); return new Promise(() => {}); }).catch(connect);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => relay({ left: 1 }));
+  }
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', retryNow);
-  if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible' && unacked.length) retryNow(); });
+  if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState !== 'visible') return;
+    if (linkDown) relay({ kick: 1 });
+    if (unacked.length) retryNow();
+  });
 
   // ---------- Tệp đính kèm trên máy chủ (du-lieu/tep/) ----------
   const VIEWABLE = TA.storage.VIEWABLE;
@@ -866,5 +931,5 @@
   TA.storage.main = main;
   TA.storage.files = files;
   TA.storage.mode = 'server';
-  connect();
+  listen();
 })(window.TA);
