@@ -120,7 +120,7 @@
         if (TA.bookPack && TA.bookPack.importFile) await TA.bookPack.importFile(file);
         else TA.ui.toast('Chưa nạp được phần nhập sách: tải lại trang (F5) rồi thử lại.', { type: 'error' });
       } else {
-        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng nút Xuất gói trên thẻ đề ở máy kia.`, { type: 'error', timeout: 12000 });
+        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng nút Xuất gói trên thẻ đề ở máy kia; gói sách là tệp goi-sach-….zip.`, { type: 'error', timeout: 12000 });
       }
     });
     input.click();

@@ -33,6 +33,7 @@ Khi chấm:
 - Thời gian thi theo ETS, nguồn duy nhất ở `engine/src/toeic_grader/exams/timings.py`; màn thi giữ tĩnh hoàn toàn.
 - Speaking video ngắn: `auto_marks.py` nhận cửa sổ trả lời ngắn (`≥ max(5, 0.3·resp_s)`), `auto_apply.py` tránh chồng `sample_answer`; giao diện (`sw-speaking-practice.js`) đếm bù đủ ETS, mặc định tắt tiếng pha đọc/chuẩn bị/trả lời.
 - Tự đánh mốc: bíp chuẩn bị 3 s (Liên TOEIC, câu 5-10) chỉ được dùng khi ≥ 5/6 câu có và khớp (`LATE_PREP_*` trong `auto_marks.py`); còn nghi ngờ thì giữ mốc cũ. Lịch vô lý (đoạn đề < 3 s, hai câu sát nhau quá) vào danh sách `unsure`.
+- Bíp: thử từng nhóm âm lặp lại (một tần số, hai tần số, tiếng chuông, bíp chìm trong ồn), khớp với ba kiểu video (`STYLES`). Thiếu câu hoặc `unsure` thì nghe lời dẫn (`spoken_cues.py`, "Begin speaking now") bằng mô hình đã có trên máy. Hai cách khớp ngang nhau thì câu đó vào `unsure` và không tự lưu. Test: `test_chia_doan.py`, `test_loi_dan.py`.
 - Khởi động bộ máy đưa lại hàng đợi các câu chưa phân tích (`AnalysisQueue.resume_stranded`); thiếu mô hình nghe thì chúng `failed` ("Phân tích bị gián đoạn…"). Phiên mới chép tranh vào `media/` (`SessionStore.media_path`), MCP và chấm bằng API lấy ảnh ở đó trước. `POST /api/sessions/{id}/finish-recorded` nộp phần đã ghi.
 - API chia theo miền ở `web/routes/*.py`; không thêm route vào `web/api.py`.
 - Không nới kiểm tra `X-Engine-Key`, `Origin`, `Host` trong `web/security.py`. Khoá đi qua biến môi trường `TOEIC_ENGINE_KEY`, không vào CLI/log; Node không chuyển cookie, Origin, Referer sang bộ máy.
