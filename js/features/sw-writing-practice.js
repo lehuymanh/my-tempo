@@ -1455,7 +1455,7 @@
       });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });
       ctx.on('click', '[data-sw-wr-clear-draft]', async () => {
-        const ok = await confirmUntil({ title: 'Xoá nháp cũ?', message: 'Phần bạn đã viết của đề này chỉ lưu trên máy bạn, xoá rồi không lấy lại được.', confirmLabel: 'Xoá nháp', cancelLabel: 'Giữ lại', danger: true });
+        const ok = await confirmUntil({ title: 'Xoá nháp cũ?', message: `${draftQuestions(loadLocalDraft(examId)).map((x) => `Câu ${x.q} (${x.words} từ)`).join(', ')}: phần này chỉ lưu trên máy bạn, xoá rồi không lấy lại được.`, confirmLabel: 'Xoá nháp', cancelLabel: 'Giữ lại', danger: true });
         if (!ok) return;
         clearLocalDraft(examId);
         restoreDraft = false;

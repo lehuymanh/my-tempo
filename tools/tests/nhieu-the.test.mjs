@@ -88,3 +88,30 @@ test('G-03: cửa sổ đóng khi Nhịp đang tắt: cửa sổ còn mở gửi
     assert.deepEqual(left, [], 'gửi xong thì dọn hộp thư đi');
   } finally { await ctx.close(); await s.dong(); }
 });
+
+test('G-02: hai cửa sổ cùng làm một bài, mỗi bên một câu: đáp án của cả hai đều còn', async (t) => {
+  if (!b) return t.skip('không có Chromium');
+  const s = await mayChu();
+  const ctx = await b.browser.newContext({ viewport: { width: 1366, height: 768 } });
+  try {
+    const a = await vao(ctx, s.base);
+    const id = await a.evaluate(() => {
+      let e = null;
+      const q = (i) => ({ id: `q${i}`, no: i, prompt: `Câu ${i}`, options: ['a', 'b', 'c', 'd'], answer: 'A' });
+      TA.store.update((st) => { e = TA.exercises.add(st, { title: 'Bài thử', kind: 'homework', scope: '5', date: '2026-12-29' }); e.questions = [q(1), q(2), q(3)]; });
+      return e.id;
+    });
+    await a.evaluate(() => TA.store.settle());
+    await a.evaluate((x) => { location.hash = `#/quiz/${x}`; }, id);
+    const c = await vao(ctx, s.base, `#/quiz/${id}`);
+    for (const p of [a, c]) await p.click('[data-start] button[type=submit]');
+    const lam = async (p) => { await p.click('button[data-opt="0"]'); await p.click('[data-action="check"]'); await p.evaluate(() => TA.store.settle()); };
+    await lam(a);
+    await c.waitForFunction((x) => Object.keys((TA.exercises.get(TA.store.get(), x).quizRun || {}).answers || {}).includes('q1'), id);
+    await c.click('[data-goto="1"]');
+    await lam(c);
+    await a.waitForTimeout(600);   // hai bên gửi sát nhau: bên bị đè nhận tin rồi gửi bù
+    const dap = () => a.evaluate(async (x) => Object.keys((await (await fetch('/api/state', { headers: { 'X-Nhip': '1' } })).json()).exercises.find((e) => e.id === x).quizRun.answers).sort(), id);
+    assert.deepEqual(await dap(), ['q1', 'q2']);
+  } finally { await ctx.close(); await s.dong(); }
+});

@@ -935,6 +935,7 @@ test('16. js/features/notes.js: dọn debounce applySearch ở Mục Ghi chép v
   const ctxVm = vm.createContext({
     window: win, document: doc, console, Intl, Date, Math, JSON,
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    location: { hash: '#/notes?new=note' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   });
   for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/registry.js', 'js/domain/notes.js']) {
     vm.runInContext(read(f), ctxVm, { filename: f });

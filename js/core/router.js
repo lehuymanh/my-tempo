@@ -7,7 +7,10 @@
   let cleanups = [];
   let leaveGuard = null;
   let guardKeepDom = false; // ctx.guard(fn, { keepDom: true }): chữ chưa lưu nằm trong DOM, vẽ lại cùng trang cũng làm mất
+  let layerGuard = null;    // panel đang mở có chữ chưa lưu (js/features/shared/forms.js askClose): đổi trang là đóng panel, nên hỏi trước
   let bypassGuard = false;
+  const guarded = () => !!(layerGuard || leaveGuard);
+  const leaveMsg = (dest) => (layerGuard && layerGuard(dest)) || (leaveGuard && leaveGuard(dest)) || null;
   let syncNotified = false;
   let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
   // Back/Forward bị chặn bởi ctx.guard thì quay về đúng mục cũ bằng history.go(±n) để giữ chuỗi Back.
@@ -309,8 +312,8 @@
     const nextPath = String(path || '/').split('?')[0].split('#')[0] || '/';
     // Thay mục lịch sử (setQuery) vẫn vẽ lại trang: trang keepDom có chữ chưa lưu thì cũng hỏi
     const risky = replace ? (guardKeepDom && leavesPage(path)) : (!current || nextPath !== current.path || leavesPage(path));
-    if (!bypassGuard && leaveGuard && risky) {
-      const msg = leaveGuard(path);
+    if (!bypassGuard && guarded() && risky) {
+      const msg = leaveMsg(path);
       if (msg) {
         ask(msg, () => navigate(path, { replace }));
         return;
@@ -335,8 +338,8 @@
     const href = a && a.getAttribute('href');
     if (!href) return;
     if (href.startsWith('#/')) {
-      if (!bypassGuard && leaveGuard && leavesPage(href.slice(1))) {
-        const msg = leaveGuard(href.slice(1));
+      if (!bypassGuard && guarded() && leavesPage(href.slice(1))) {
+        const msg = leaveMsg(href.slice(1));
         if (msg) {
           e.preventDefault();
           ask(msg, () => navigate(href.slice(1)));
@@ -362,11 +365,11 @@
         reverting = null;
         if (location.hash === back) return;   // chính lần quay về sau khi chặn: trang đang mở giữ nguyên, không vẽ lại
       }
-      if (!bypassGuard && leaveGuard) {
+      if (!bypassGuard && guarded()) {
         const { path, query } = parseHash();
         const qs = new URLSearchParams(query).toString();
         if (leavesPage(path + (qs ? `?${qs}` : ''))) {
-          const msg = leaveGuard(path);
+          const msg = leaveMsg(path);
           if (msg) {
             const nextHash = location.hash;
             const h = hist();
@@ -448,12 +451,17 @@
    * dùng để nói rõ trong câu hỏi; không đổi trạng thái nào.
    */
   function pendingGuard() {
-    if (!leaveGuard) return null;
-    try { return leaveGuard('/') || null; } catch { return null; }
+    if (!guarded()) return null;
+    try { return leaveMsg('/'); } catch { return null; }
+  }
+  /** Panel có chữ chưa lưu báo với router; trả hàm gỡ. */
+  function guardLayer(fn) {
+    layerGuard = fn;
+    return () => { if (layerGuard === fn) layerGuard = null; };
   }
 
   TA.router = {
-    start, navigate, render, refresh, isExamLocked, pendingGuard,
+    start, navigate, render, refresh, isExamLocked, pendingGuard, guardLayer,
     setPageTop(fn) { pageTop = typeof fn === 'function' ? fn : null; },
     get current() { return current; },
     parseHash, focusKey, findByKey,

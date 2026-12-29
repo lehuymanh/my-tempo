@@ -618,7 +618,8 @@
         }
       });
       ctx.on('click', '[data-sw-sp-recovery-clear]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Xoá các bản ghi dở?', message: 'Các bản ghi chưa tải lên sẽ bị xoá khỏi máy, không khôi phục được.', confirmLabel: 'Xoá', danger: true });
+        const n = (await recovery.all().catch(() => [])).length;
+        const ok = await TA.ui.confirm({ title: `Xoá ${n || 'các'} bản ghi dở?`, message: 'Các bản ghi âm này chưa được lưu vào bài nói của bạn. Xoá rồi thì không khôi phục được.', confirmLabel: 'Xoá bản ghi', danger: true });
         if (!ok) return;
         await recovery.clear().catch(() => {});
         renderRecoveryBanner([]);

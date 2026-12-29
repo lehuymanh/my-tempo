@@ -316,6 +316,7 @@
       recording: null, recStartedAt: 0, recMode: 'solo', listening: null, comparing: null,
       playingShadow: null, shadowLoop: false, shadowLoopId: null, shadowBlind: false, shadowView: 'one', shadowPos: 0, playingTts: false,
     };
+    run.typed = typedBefore();
     return true;
   }
 
@@ -347,8 +348,13 @@
     return run.seed;
   }
 
+  // Chữ đang gõ của từng câu giữ trong phiên trình duyệt: rời trang, tải lại rồi quay lại câu đó thì gõ tiếp được
+  const typedKey = () => (run && run.queue && run.queue[run.pos] ? `nhip:dict-typed:${run.id}:${run.queue[run.pos].i}` : '');
+  const keepTyped = (text) => { try { const k = typedKey(); if (!k) return; if (String(text || '').trim()) sessionStorage.setItem(k, text); else sessionStorage.removeItem(k); } catch { /* bị chặn */ } };
+  const typedBefore = () => { try { return sessionStorage.getItem(typedKey()) || ''; } catch { return ''; } };
+
   function resetSeg() {
-    Object.assign(run, { typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
+    Object.assign(run, { typed: typedBefore(), checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
   }
 
   /** Chấm câu hiện tại, lưu tiến độ, xếp học lại; revealed: người học xem đáp án (tính 0 điểm). */
@@ -361,6 +367,7 @@
     const ratio = revealed ? 0 : res.score.ratio;
     const hints = Math.min(9, run.hint + (run.slowUsed ? 1 : 0));
     run.checked = true;
+    keepTyped('');
     run.revealed = revealed;
     run.result = res;
     run.tries[item.i] = (run.tries[item.i] || 0) + 1;
@@ -1242,7 +1249,7 @@
     const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') showDone(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
 
     if (input) {
-      input.addEventListener('input', () => { run.typed = input.value; });
+      input.addEventListener('input', () => { run.typed = input.value; keepTyped(input.value); });
       if (TA.ui && TA.ui.autosize) TA.ui.autosize(root);
     }
     ctx.on('click', '[data-action="replay"]', replay);

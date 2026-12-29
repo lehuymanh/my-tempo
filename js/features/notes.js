@@ -1092,7 +1092,12 @@
 
       ctx.on('click', '[data-note-delete]', async () => {
         if (!curId) return;
-        const ok = await TA.ui.confirm({ title: 'Xoá ghi chép này?', message: 'Nội dung đã viết sẽ bị xoá vĩnh viễn.', confirmLabel: 'Xoá', danger: true });
+        const n = stored();
+        const ok = await TA.ui.confirm({
+          title: `Xoá “${(n && n.title) || 'Ghi chép'}”?`,
+          message: `${N().wordCount((n && n.body) || '')} từ đã viết sẽ bị xoá, không lấy lại được.${dirty ? ' Chữ đang gõ chưa lưu cũng mất.' : ''}`,
+          confirmLabel: 'Xoá ghi chép', danger: true,
+        });
         if (!ok) return;
         setDirty(false);
         TA.store.update((s) => N().remove(s, curId));

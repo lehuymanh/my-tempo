@@ -268,3 +268,138 @@ test('Xoá dữ liệu học thì chữ ghi chép viết dở giữ riêng ở t
   assert.deepEqual(con, [null, 'dark']);
   await xong(p);
 });
+
+// ---------- Hộp hỏi: nói rõ mất gì, mặc định là không xoá ----------
+const hop = async (p) => { await p.waitForSelector('dialog[open]'); return { chu: (await p.textContent('dialog[open]')).replace(/\s+/g, ' '), nut: await p.evaluate(() => document.activeElement.value) }; };
+test('F-01, F-11: hộp xoá nêu tên và số lượng sẽ mất; Enter ngay lúc hộp mở không xoá', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 2 });
+  const id = await p.evaluate(() => {
+    let ex = null, note = null;
+    TA.store.update((s) => {
+      TA.srs.answer(s, 'cu0', 3); TA.srs.answer(s, 'cu0', 1);
+      ex = TA.exercises.add(s, { title: 'Part 5 tuần 3', kind: 'homework', scope: '5', date: '2026-12-29' });
+      ex.questions = [{ id: 'q1', no: 1, prompt: 'x', options: ['a', 'b', 'c', 'd'], answer: 'A' }];
+      ex.attempts = [{ at: '2026-12-29T01:00:00Z', correct: 0, total: 1, answers: { q1: { value: 'B', correct: false } } }];
+      ex.mistakes = [TA.exercises.newMistake({ question: 'x' })];
+      note = TA.notes.add(s, { title: 'Giới từ', body: 'một hai ba bốn', kind: 'note' });
+    });
+    TA.forms.vocab({ card: TA.store.get().vocab.find((c) => c.id === 'cu0') });
+    return { ex: ex.id, note: note.id };
+  });
+  await p.click('.panel [data-delete]');
+  let h = await hop(p);
+  assert.match(h.chu, /Xoá “old0”\?.*đã ôn 2 lượt/);
+  assert.equal(h.nut, 'cancel');
+  await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(() => TA.store.get().vocab.length), 2);
+  await p.click('.panel [data-close]');
+  await p.evaluate((x) => TA.forms.exercise({ ex: TA.exercises.get(TA.store.get(), x) }), id.ex);
+  await p.click('.panel [data-delete]');
+  h = await hop(p);
+  assert.match(h.chu, /Xoá “Part 5 tuần 3”\?.*1 lần làm và 1 lỗi sai/);
+  await p.keyboard.press('Escape');
+  await p.click('.panel [data-close]');
+  await p.evaluate((x) => { location.hash = `#/notes?id=${x}`; }, id.note);
+  await p.click('[data-note-delete]');
+  h = await hop(p);
+  assert.match(h.chu, /Xoá “Giới từ”\?.*4 từ/);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { TA.seed.load(); location.hash = '#/settings'; });
+  await p.click('[data-action="remove-sample"]');
+  h = await hop(p);
+  assert.match(h.chu, /\d+ buổi học, \d+ từ/);
+  assert.equal(h.nut, 'cancel', 'Enter theo quán tính không được xoá dữ liệu mẫu');
+  await xong(p);
+});
+test('F-08: huỷ hộp xoá mở từ menu ⋯ thì tiêu điểm về nút ⋯, không rơi về đầu trang', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => { TA.store.update((s) => { TA.sampleExam.add(s); }); location.hash = '#/de-sach?tab=de'; });
+  const nut = await p.waitForSelector('.exam-card [data-menu-toggle][aria-label], .exam-card [data-menu-toggle]');
+  const menu = await p.evaluate(() => document.querySelector('[data-de-delete]').closest('.menu').id);
+  await p.click(`[aria-controls="${menu}"]`);
+  await p.click('[data-de-delete]');
+  assert.match((await hop(p)).chu, /15 câu/);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-controls')), menu);
+  assert.ok(nut);
+  await xong(p);
+});
+// ---------- Việc dở dang ----------
+test('G-05: Hôm nay nhắc đề đang thi dở và bài tập đang làm dở, bấm vào về đúng chỗ', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => {
+    TA.store.update((s) => {
+      const de = TA.sampleExam.add(s);
+      TA.exam.begin ? 0 : 0;
+      de.examRun = { mode: 'luyen', startedAt: Date.now() - 60000, answers: {}, idx: 0 };
+      const ex = TA.exercises.add(s, { title: 'Part 5 tuần 3', kind: 'homework', scope: '5', date: '2026-12-29' });
+      ex.questions = [1, 2, 3].map((i) => ({ id: `q${i}`, no: i, prompt: 'x', options: ['a', 'b', 'c', 'd'], answer: 'A' }));
+      ex.quizRun = { v: 1, order: ['q1', 'q2', 'q3'], idx: 1, answers: { q1: { value: 'A', correct: true } }, startedAt: Date.now(), savedAt: new Date().toISOString() };
+    });
+    location.hash = '#/vocab'; location.hash = '#/';
+  });
+  await p.waitForSelector('[data-exam-shortcut]');
+  assert.match(await p.textContent('[data-exam-shortcut]'), /Đề đang thi dở/);
+  const quiz = (await p.textContent('[data-quiz-shortcut]')).replace(/\s+/g, ' ');
+  assert.match(quiz, /Bài đang làm dở: Part 5 tuần 3.*đã làm 1\/3 câu/);
+  await xong(p);
+});
+test('G-06: chép chính tả đang gõ dở rồi rời trang: quay lại đúng câu thì chữ còn nguyên; kiểm tra xong thì thôi giữ', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  const id = await p.evaluate(() => {
+    let r = null;
+    TA.speech.env = () => ({ localVoice: true });
+    TA.store.update((s) => { r = TA.dictations.add(s, { title: 'Bài đọc', media: { kind: 'tts' }, segments: [{ i: 1, text: 'One two three.' }, { i: 2, text: 'Four five.' }] }); });
+    return r.id;
+  });
+  const vaoBai = async () => {
+    await p.evaluate((x) => { location.hash = `#/dictation/${x}`; }, id);
+    await p.waitForSelector('[data-start]');
+    await p.evaluate(() => { const b = document.querySelector('[data-start] button[type=submit]'); b.disabled = false; b.click(); });
+    await p.waitForSelector('[data-typed]');
+  };
+  await vaoBai();
+  await p.fill('[data-typed]', 'one two');
+  await p.evaluate(() => { location.hash = '#/vocab'; });
+  await p.waitForFunction(() => /vocab/.test(location.hash));
+  const hoi = await p.$('dialog[open] button[value=ok]');
+  if (hoi) await hoi.click();
+  await p.waitForSelector('[data-page="vocab"]');
+  await p.evaluate((x) => { location.hash = `#/dictation/${x}`; }, id);
+  assert.equal(await p.inputValue('[data-typed]'), 'one two', 'đổi trang rồi quay lại');
+  await p.reload();
+  await p.waitForSelector('#app-main .page');
+  await p.evaluate(() => { TA.speech.env = () => ({ localVoice: true }); location.hash = '#/vocab'; });
+  await p.waitForSelector('[data-page="vocab"]');
+  await vaoBai();
+  assert.equal(await p.inputValue('[data-typed]'), 'one two', 'tải lại trang');
+  await p.keyboard.press('Control+Enter');
+  await p.evaluate(() => { const c = document.querySelector('[data-action="check"]'); if (c) c.click(); });
+  assert.equal(await p.evaluate(() => Object.keys(sessionStorage).filter((k) => /dict-typed/.test(k)).length), 0);
+  await xong(p);
+});
+test('G-06: đang dán danh sách từ mà bấm Back hoặc tải lại thì được hỏi trước', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => { location.hash = '#/vocab'; });
+  await p.waitForSelector('[data-page="vocab"]');
+  await p.evaluate(() => TA.forms.bulkVocab({}));
+  await p.fill('[name=bulk]', 'agenda - chương trình');
+  assert.equal(await p.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), false, 'tải lại: trình duyệt hỏi');
+  await p.goBack();
+  assert.match((await hop(p)).chu, /chưa được thêm vào sổ/);
+  await p.click('dialog[open] button[value=cancel]');
+  assert.equal(await p.inputValue('[name=bulk]'), 'agenda - chương trình');
+  assert.match(await p.evaluate(() => location.hash), /vocab/);
+  await p.goBack();
+  await hop(p);
+  await p.click('dialog[open] button[value=ok]');
+  await p.waitForSelector('[data-page="dashboard"], [data-page="home"]');
+  assert.equal(await p.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true, 'đóng rồi thì thôi hỏi');
+  await xong(p);
+});

@@ -20,7 +20,7 @@ const FILES = [
 
 /** Ứng dụng trong vm, chế độ máy chủ (có "Tìm ảnh", tra trực tuyến, gửi tệp); kho giả; TA.ui ghi lại panel, toast, hỏi. */
 function load({ learner = false } = {}) {
-  const window = { addEventListener() {}, TA_CONTENT: null };
+  const window = { addEventListener() {}, removeEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, Blob: class {},
     localStorage: { getItem: () => null, setItem() {} },

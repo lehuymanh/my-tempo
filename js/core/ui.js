@@ -239,6 +239,8 @@
             <button type="button" class="btn ${danger ? 'btn--danger-solid' : 'btn--primary'}" value="ok">${confirmLabel}</button>
           </div>
         </dialog>`);
+      // Mở từ một mục trong menu thả: menu đóng lại nên mục đó không nhận lại tiêu điểm được, trả về nút mở menu
+      const from = document.activeElement, menu = from && from.closest ? from.closest('.menu[id]') : null;
       document.body.appendChild(dlg);
       // Hộp hỏi tự đóng khi rời sang trang khác; vẽ lại cùng trang (query/sync) thì giữ nguyên.
       const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
@@ -248,6 +250,8 @@
         done = true;
         if (off) off();
         dismiss(dlg);
+        const back = menu && !v ? document.querySelector(`[aria-controls="${menu.id}"]`) : null;
+        if (back) back.focus({ preventScroll: true });
         resolve(v);
       };
       if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });

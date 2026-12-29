@@ -19,6 +19,12 @@
     ['forms', 'Dạng từ (họ từ): cho Part 5'],
   ];
   const TEST_WORD = 'schedule'; // đọc khác nhau rõ giữa giọng Mỹ và giọng Anh
+  /** "3 buổi học, 120 từ, 8 bài tập, 5 ghi chép": số bản ghi sắp mất, cho hộp hỏi. */
+  function countText(s) {
+    const n = (k, unit) => { const c = (s[k] || []).length; return c ? `${c} ${unit}` : ''; };
+    return [n('sessions', 'buổi học'), n('vocab', 'từ'), n('exercises', 'bài tập'), n('dictations', 'bài chép chính tả'), n('notes', 'ghi chép')].filter(Boolean).join(', ') || '0 bản ghi';
+  }
+
   const TEST_SENTENCE = 'Please review the updated itinerary before our quarterly meeting.';
   let neuralState = { loaded: false, loading: false, variant: 'fp16', info: null, error: '' };
 
@@ -1150,14 +1156,15 @@
       ctx.on('click', '[data-action="load-sample"]', async () => {
         const hasData = ctx.state.sessions.length || ctx.state.vocab.length || ctx.state.exercises.length;
         if (hasData) {
-          const ok = await TA.ui.confirm({ title: 'Tải dữ liệu mẫu?', message: 'Buổi học, từ vựng và bài tập hiện tại sẽ bị thay thế. Hồ sơ và cài đặt của bạn được giữ. Hãy xuất sao lưu trước nếu cần.', confirmLabel: 'Tải mẫu', danger: true });
+          const ok = await TA.ui.confirm({ title: 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?', message: `${countText(ctx.state)} hiện có sẽ bị thay bằng dữ liệu mẫu. Hồ sơ và cài đặt của bạn được giữ. Hãy xuất sao lưu trước nếu cần.`, confirmLabel: 'Thay bằng dữ liệu mẫu', danger: true });
           if (!ok) return;
         }
         TA.seed.load();
         TA.ui.toast('Đã tải dữ liệu mẫu');
       });
       ctx.on('click', '[data-action="remove-sample"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Xoá dữ liệu mẫu?', message: 'Chỉ xoá các buổi học, từ vựng, bài tập mẫu và các cài đặt mẫu bạn chưa sửa (điểm đầu vào, ngày thi, lịch lớp). Dữ liệu bạn tự nhập được giữ nguyên.', confirmLabel: 'Xoá mẫu' });
+        const st = TA.store.get(), mau = (l) => (l || []).filter((x) => x.sample);
+        const ok = await TA.ui.confirm({ title: 'Xoá dữ liệu mẫu?', message: `Xoá ${countText({ sessions: mau(st.sessions), vocab: mau(st.vocab), exercises: mau(st.exercises) })} mẫu, cùng các cài đặt mẫu bạn chưa sửa (điểm đầu vào, ngày thi, lịch lớp). Dữ liệu bạn tự nhập được giữ nguyên.`, confirmLabel: 'Xoá dữ liệu mẫu', danger: true });
         if (!ok) return;
         TA.store.update((s) => TA.seed.removeSample(s));
         TA.ui.toast('Đã xoá dữ liệu mẫu');
@@ -1172,7 +1179,7 @@
         const server = TA.storage.mode === 'server';
         const ok = await TA.ui.confirm(server ? {
           title: 'Xoá dữ liệu học trên máy này?',
-          message: 'Buổi học, ghi chú, từ vựng, tiến độ ôn, bài tập, tệp đính kèm và ảnh từ vựng trong thư mục du-lieu/ sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.',
+          message: `${countText(TA.store.get())}, cùng tiến độ ôn, tệp đính kèm và ảnh từ vựng trên máy này sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.`,
           choices: [
             { name: 'sw', label: 'Xoá cả bài Nói & Viết', hint: 'Bản ghi âm, bài viết, điểm và đề bạn tự thêm (du-lieu/noi-viet/). Cấu hình và model giữ nguyên; đề mẫu được cài lại.' },
             { name: 'books', label: 'Xoá cả sách Từ điển Hình ảnh đã nhập', hint: 'Ảnh trang sách và danh sách từ của các gói sách (tai-lieu/visual-toeic), kể cả các bản sách cũ Nhịp giữ lại sau mỗi lần nhập. Muốn dùng lại thì nhập lại tệp gói sách.' },
@@ -1182,7 +1189,7 @@
           confirmLabel: 'Xoá', danger: true,
         } : {
           title: 'Xoá toàn bộ dữ liệu?',
-          message: 'Mọi buổi học, ghi chú, từ vựng, tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.',
+          message: `${countText(TA.store.get())}, cùng tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.`,
           confirmLabel: 'Xoá tất cả', danger: true,
         });
         if (!ok) return;

@@ -112,9 +112,19 @@
       e.stopPropagation();
       ask();
     };
+    // Back, liên kết: router hỏi trước khi đổi trang (đổi trang là đóng panel); tải lại, đóng cửa sổ: trình duyệt hỏi
+    const onUnload = (e) => { if (el.isConnected && dirty()) e.preventDefault(); };
+    const offLayer = TA.router && TA.router.guardLayer ? TA.router.guardLayer(() => (el.isConnected && dirty()
+      ? { title: 'Bỏ nội dung đang nhập?', message, confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true } : null)) : () => {};
     doc.addEventListener('keydown', onKeyCap, true);
     doc.addEventListener('click', onClickCap, true);
-    return () => { doc.removeEventListener('keydown', onKeyCap, true); doc.removeEventListener('click', onClickCap, true); };
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      offLayer();
+      doc.removeEventListener('keydown', onKeyCap, true);
+      doc.removeEventListener('click', onClickCap, true);
+      window.removeEventListener('beforeunload', onUnload);
+    };
   }
 
   // ---------- Từ vựng ----------
@@ -791,7 +801,8 @@
         offClose = () => { rawOffClose(); if (offSpell) offSpell(); if (offNewImg) offNewImg(); clearNewImg(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
-          const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
+          const n = TA.store.get().reviewLog.filter((r) => r.c === card.id).length;
+          const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: n ? `Tiến độ ôn của từ này (đã ôn ${n} lượt) cũng bị xoá, không lấy lại được.` : 'Từ này chưa ôn lần nào. Xoá rồi thì không lấy lại được.', confirmLabel: 'Xoá từ', danger: true });
           if (!ok) return;
           let removed = null;
           TA.store.update((s) => {
@@ -1440,8 +1451,12 @@
           readMistakes();
           const key = TA.router.focusKey(b, list);
           const id = b.closest('[data-mistake]').dataset.mistake;
+          const at = mistakes.findIndex((m) => m.id === id), gone = mistakes[at];
           mistakes = mistakes.filter((m) => m.id !== id);
           redraw();
+          if (gone && (gone.question || gone.why || gone.correct || gone.wrong)) {
+            TA.ui.toast('Đã bỏ một lỗi sai khỏi bài', { action: { label: 'Hoàn tác', run() { if (!list.isConnected) return; readMistakes(); mistakes.splice(at, 0, gone); redraw(); } } });
+          }
           // Nút vừa bấm đã bị vẽ lại: đưa focus sang nút xoá ở cùng vị trí, hoặc nút “Thêm lỗi”
           (TA.router.findByKey(key, list) || el.querySelector('[data-add-mistake]')).focus();
         });
@@ -1522,7 +1537,7 @@
         });
 
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
-          const okDel = await TA.ui.confirm({ title: 'Xoá bài tập này?', message: 'Kết quả và sổ lỗi sai của bài cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
+          const okDel = await TA.ui.confirm({ title: `Xoá “${ex.title}”?`, message: `${TA.exercises.lossText(TA.exercises.get(TA.store.get(), ex.id) || ex)} Xoá rồi thì không lấy lại được.`, confirmLabel: 'Xoá bài tập', danger: true });
           if (!okDel) return;
           TA.store.update((s) => {
             if (ex.contentKey) TA.content.ignore(s, ex.contentKey);

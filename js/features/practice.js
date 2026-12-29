@@ -432,7 +432,7 @@
   async function removeExam(id) {
     const ex = TA.exercises.get(TA.store.get(), id);
     if (!ex) return;
-    const ok = await TA.ui.confirm({ title: `Xoá “${ex.title}”?`, message: 'Các lần thi, điểm và lỗi sai của đề này cũng bị xoá khỏi sổ. Tệp nghe, ảnh của đề trên máy vẫn giữ nguyên.', confirmLabel: 'Xoá', danger: true });
+    const ok = await TA.ui.confirm({ title: `Xoá “${ex.title}”?`, message: `Đề ${(ex.questions || []).length} câu. ${TA.exercises.lossText(ex)} Tệp nghe, ảnh của đề trên máy vẫn giữ nguyên.`, confirmLabel: 'Xoá đề', danger: true });
     if (!ok) return;
     TA.store.update((s) => {
       if (ex.contentKey) TA.content.ignore(s, ex.contentKey);
