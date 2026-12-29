@@ -463,3 +463,38 @@ test('B-09: máy chưa có sách tranh thì lời báo là lời thường, khô
   assert.doesNotMatch(await p.innerText('.panel'), /tai-lieu\/|catalog|Stage/);
   await xong(p);
 });
+
+test('A-09, D-11, E-12: linh vật đậu ở chỗ trống, không che chữ trên trang', async (t) => {
+  if (khongMay(t)) return;
+  const ctx = await b.browser.newContext({ viewport: { width: 911, height: 512 }, reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  await p.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+  await p.waitForSelector('#app-main .page');
+  await p.evaluate(() => TA.store.update((s) => {
+    s.settings.notices = [];
+    s.settings.linhVat = { ...(s.settings.linhVat || {}), bat: true };
+    for (let i = 0; i < 12; i++) TA.vocab.add(s, { word: `word${i}`, meaning: `nghĩa ${i}`, date: '2026-12-20', example: `This is an example sentence number ${i}.` });
+  }));
+  await p.waitForSelector('.linh-vat', { state: 'attached' });
+  const che = () => p.evaluate(() => {
+    const r = document.querySelector('.linh-vat').getBoundingClientRect(), c = r.width;
+    const x1 = r.left + c * 0.3, x2 = r.right - c * 0.3, y1 = r.top + c * 0.25, y2 = r.bottom - c * 0.14, chu = [];
+    const w = document.createTreeWalker(document.querySelector('#app-main'), NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      if (!w.currentNode.data.trim()) continue;
+      const g = document.createRange();
+      g.selectNodeContents(w.currentNode);
+      if ([...g.getClientRects()].some((q) => q.width && q.right > x1 && q.left < x2 && q.bottom > y1 && q.top < y2)) chu.push(w.currentNode.data.trim().slice(0, 30));
+    }
+    return chu;
+  });
+  const loi = [];
+  for (const h of ['#/', '#/vocab', '#/review', '#/progress', '#/calendar', '#/notes']) {
+    await p.evaluate((x) => { location.hash = x; }, h);
+    await p.waitForTimeout(700);
+    const chu = await che();
+    if (chu.length) loi.push(`${h}: ${chu.join(' | ')}`);
+  }
+  assert.deepEqual(loi, []);
+  await ctx.close();
+});
