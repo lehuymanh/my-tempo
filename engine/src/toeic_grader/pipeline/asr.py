@@ -290,6 +290,25 @@ class AsrEngine:
             language_probabilities=lang_probs,
         )
 
+    def quick_words(self, audio: np.ndarray) -> list[dict[str, Any]]:
+        """Words with times, decoded fast (for finding spoken directions, not for grading)."""
+        with self._lock:
+            if self._model is None:
+                self._model = self._load()
+            segments, _info = self._model.transcribe(
+                audio,
+                language="en",
+                beam_size=1,
+                temperature=0.0,
+                condition_on_previous_text=False,
+                word_timestamps=True,
+                vad_filter=_silero_vad_available(),
+            )
+            words = _word_dicts(list(segments))
+            self._last_used = time.monotonic()
+        self._schedule_unload()
+        return words
+
     def transcribe_dictation(
         self,
         audio: np.ndarray,

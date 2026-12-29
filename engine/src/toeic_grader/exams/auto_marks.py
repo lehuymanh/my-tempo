@@ -25,12 +25,13 @@ the marker page. Every number here is a heuristic and is reported with a per-que
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Any
 
 import numpy as np
 
+from toeic_grader.exams.spoken_cues import Cue
 from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS, STANDARD
 
 SAMPLE_RATE = 16000
@@ -84,6 +85,7 @@ CUE_MATCH = 1.0
 SKIP_EVENT = -0.3
 MISSING_RESPONSE = -2.5
 BAD_GAP = -3.0
+WRONG_CUE = -1e6  # the video says "prepare" where the label is an answer, or the reverse
 MAX_GAP_SCORE = 1.5  # the most _gap_score can add
 MAX_LABEL_JUMP = 8  # labels between two assigned beeps
 PERIOD_MATCH = 1.0
@@ -97,6 +99,8 @@ MIN_END_BEEPS = 6  # the bonus counts only for videos that really beep at the en
 # "Not sure" guard: a long preparation that shows far from its standard length counts as a
 # mismatch; with this many mismatches the marks are returned but not called ready.
 LONG_MISMATCH_S = 20.0
+CUE_BEEP_S = (-0.5, 2.5)  # a beep this far after a spoken command marks the same moment
+CUE_PREP_S = 9.0  # Q5-10: a spoken "Begin preparing now" at most this long before the answer
 MIN_PLAY_S = 3.0  # a question prompt shorter than this means its beeps were mismatched
 SHORT_WINDOW_RATIO = 0.6  # an answer window this short, while most are full, is doubtful
 FULL_WINDOW_RATIO = 0.8
@@ -130,6 +134,7 @@ class ToneEvent:
     end: float
     freq_hz: float
     tonality: float
+    said: str = ""  # what the video says here: "prep", "resp" or nothing
 
     @property
     def duration(self) -> float:
@@ -524,7 +529,8 @@ def fit_schedule(
 
 
 def fit_with_doubts(
-    beeps: list[ToneEvent], runs: list[float] | None = None
+    beeps: list[ToneEvent],
+    runs: list[float] | None = None,
 ) -> tuple[dict[_Label, ToneEvent], list[int], float]:
     """(assignment, questions in doubt, score) of the best style.
 
@@ -543,7 +549,8 @@ def fit_with_doubts(
 
     mine = answers(best)
     gaps = np.diff([b.start for b in beeps])
-    even = len(gaps) > 0 and np.std(gaps) < EVEN_SPREAD * np.median(gaps)
+    spoken = any(b.said for b in beeps)
+    even = not spoken and len(gaps) > 0 and np.std(gaps) < EVEN_SPREAD * np.median(gaps)
     if style is None or even:
         return best, sorted(mine), top
     doubts = {
@@ -557,7 +564,9 @@ def fit_with_doubts(
 
 
 def _fit(
-    beeps: list[ToneEvent], runs: list[float] | None, style: _Style | None
+    beeps: list[ToneEvent],
+    runs: list[float] | None,
+    style: _Style | None,
 ) -> tuple[float, dict[_Label, ToneEvent]]:
     """Best assignment and its score.
 
@@ -610,6 +619,8 @@ def _fit(
 
     def match_score(label: _Label, k: int) -> float:
         ev = beeps[k]
+        if ev.said and ev.said != ("resp" if label.kind == "resp" else "prep"):
+            return WRONG_CUE
         if label.kind == "read":
             return CUE_MATCH + _strength(ev, typical) + (READ_END_BONUS if ends_reading[k] else 0.0)
         if label.kind != "resp":
@@ -947,8 +958,30 @@ def _late_prep_beeps(
     return found
 
 
-def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
-    """Draft timing items for the 11 questions from a whole video's 16 kHz mono audio."""
+def _with_cues(beeps: list[ToneEvent], cues: list[Cue]) -> list[ToneEvent]:
+    """Beeps marked with what is said at them, plus an event for each command without a beep."""
+    length = float(np.median([b.duration for b in beeps])) if beeps else 0.4
+    out = list(beeps)
+    for cue in cues:
+        near = [
+            k
+            for k, b in enumerate(out)
+            if b.freq_hz > 0 and CUE_BEEP_S[0] <= b.start - cue.at <= CUE_BEEP_S[1] and not b.said
+        ]
+        if near:
+            out[near[0]] = replace(out[near[0]], said=cue.kind)
+        else:
+            out.append(ToneEvent(cue.at, cue.at + length, 0.0, 1.0, cue.kind))
+    return sorted(out, key=lambda e: e.start)
+
+
+def suggest_marks(
+    audio: np.ndarray, sr: int = SAMPLE_RATE, cues: list[Cue] | None = None
+) -> MarkSuggestion:
+    """Draft timing items for the 11 questions from a whole video's 16 kHz mono audio.
+
+    `cues`: spoken commands of the video; they stand in for the beeps it lacks.
+    """
     result = MarkSuggestion()
     features = _frame_features(audio, sr)
     level = features[0]
@@ -962,9 +995,11 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         groups: list[list[ToneEvent]],
     ) -> tuple[list[ToneEvent], dict[_Label, ToneEvent], list[int], float]:
         """The group of beeps whose times fit the exam best."""
-        fits = [
-            (g, *fit_with_doubts(g, [_activity_run_after(b, smooth) for b in g])) for g in groups
-        ]
+        fits = []
+        for g in [*groups, []] if cues else groups:
+            marks = _with_cues(g, cues or [])
+            runs = [_activity_run_after(b, smooth) for b in marks]
+            fits.append((marks, *fit_with_doubts(marks, runs)))
         return max(fits, key=lambda f: f[3], default=([], {}, [], -np.inf))
 
     beeps, assigned, doubts, score = try_groups(beep_groups(events))
@@ -976,10 +1011,11 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
             second = max(second, try_groups(heard), key=lambda f: f[3])
         if second[3] > score:
             beeps, assigned, doubts, score = second
-    beep_hz = float(np.median([b.freq_hz for b in beeps])) if beeps else None
+    heard_hz = [b.freq_hz for b in beeps if b.freq_hz > 0]
+    beep_hz = float(np.median(heard_hz)) if heard_hz else None
     result.beep_hz = round(beep_hz) if beep_hz else None
-    result.beeps_found = len(beeps)
-    if beep_hz is None:
+    result.beeps_found = len(heard_hz)
+    if not beeps:
         result.message = (
             "Không tìm thấy tiếng bíp đủ rõ trong video, nên không gợi ý được chỗ bắt đầu câu. "
             "Bạn đánh dấu tay như bình thường."
@@ -990,8 +1026,8 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
     duration = len(audio) / sr
     by_q: dict[int, dict[str, Period]] = {}
     # A second tone close to the main one (within 12 %) may be the "time is up" tone.
-    near = [e for e in events if abs(e.freq_hz - beep_hz) <= 0.12 * beep_hz]
-    two_tone = split_start_end(near, sr)
+    near = [e for e in events if beep_hz and abs(e.freq_hz - beep_hz) <= 0.12 * beep_hz]
+    two_tone = None if cues else split_start_end(near, sr)
     if two_tone is not None:
         starts, ends = two_tone
         result.beep_hz = round(float(np.median([e.freq_hz for e in starts])))
@@ -1021,6 +1057,16 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
                 found_q["prep3"] = Period(beep3, None)
         for q, beep6 in _late_prep_beeps(by_q, beeps, used, talking).items():
             by_q[q]["prep6"] = Period(beep6, None)
+        for b in beeps:  # "Begin preparing now" of Q5-10
+            after = [
+                q
+                for q, f in by_q.items()
+                if "resp" in f
+                and STANDARD[q].prep_s < LONG_PREP_S
+                and 0 < f["resp"].start.start - b.start <= CUE_PREP_S
+            ]
+            if after and id(b) not in used and b.said == "prep":
+                by_q[after[0]].setdefault("prep6", Period(b, None))
 
     prompt_start = 0.0
     pending: dict[int, list[float]] = {}  # sample answers, kept or dropped once all are known
@@ -1154,6 +1200,8 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         if answer_end > resp.start.end:
             ratios[q] = (answer_end - resp.start.end) / spec.resp_s
         result.items.append(item)
+        if resp.start.freq_hz <= 0:
+            notes.append("không có tiếng bíp; chỗ bắt đầu lấy từ lời dẫn trong video")
         prompt_start = max(next_start, answer_end)
     beds = _noise_bed_windows(windows)
     for item in result.items:

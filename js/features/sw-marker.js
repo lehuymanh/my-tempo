@@ -182,7 +182,7 @@
               </div>
 
               <div class="row-wrap sw-mk-auto-bar">
-                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý chỗ bắt đầu từ tiếng bíp</button>
+                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý chỗ bắt đầu từng câu</button>
                 <button type="button" class="btn btn--sm" data-mk-split>${TA.icon('layers')}Tách đề (ảnh &amp; chữ)</button>
               </div>
 
@@ -1506,7 +1506,7 @@
         suggestRunning = true;
         if (suggestBtn) suggestBtn.disabled = true;
         if (notesBox) {
-          notesBox.innerHTML = String(html`<p class="small muted">Đang nghe tiếng video để tìm tiếng bíp (video dài có thể mất 10–30 giây)…</p>`);
+          notesBox.innerHTML = String(html`<p class="small muted">Đang nghe tiếng video để tìm tiếng bíp, thường mất 10–30 giây. Nếu bíp chưa đủ, máy nghe thêm lời dẫn (“Begin speaking now”), có thể mất vài phút…</p>`);
         }
         try {
           const res = await TA.sw.api.post('/exam/suggest-marks', {}, { query: { id: examId } });
@@ -1522,7 +1522,7 @@
               TA.ui.toast(`Đã điền chỗ bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).${unsure.length ? ` Xem lại trước câu ${unsure.join(', ')}.` : ''}`);
             }
           } else if (TA.ui) {
-            TA.ui.toast('Không tìm thấy tiếng bíp rõ ràng để gợi ý.', { type: 'info' });
+            TA.ui.toast('Không tìm thấy tiếng bíp hay lời dẫn đủ rõ để gợi ý.', { type: 'info' });
           }
         } catch (err) {
           if (!alive) return;

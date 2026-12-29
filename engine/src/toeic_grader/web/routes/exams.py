@@ -427,15 +427,16 @@ def split_job(request: Request, job_id: str) -> dict[str, Any]:
 
 @router.post("/exam/suggest-marks")
 def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
-    """Draft timing marks from the beeps in the video's soundtrack (nothing is saved).
+    """Draft timing marks from the soundtrack's beeps, or its spoken directions (nothing is saved).
 
-    A sync endpoint: decoding a 20-minute soundtrack takes seconds, so it runs in a worker thread.
+    A sync endpoint: it takes seconds (beeps) to minutes (directions), so it runs in a thread.
     """
     from toeic_grader.exams.auto_apply import suggest_for_video
 
     entry = _video_entry(request, id)
     try:
-        return suggest_for_video(entry.video).as_dict()  # type: ignore[arg-type]
+        listen = request.app.state.analysis.analyzer.narration
+        return suggest_for_video(entry.video, listen).as_dict()  # type: ignore[arg-type]
     except ExamError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -506,7 +507,11 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
         from toeic_grader.exams.auto_apply import auto_mark
 
         try:
-            marks = (await run_in_threadpool(auto_mark, result.video, title=result.title)).as_dict()
+            listen = request.app.state.analysis.analyzer.narration
+            marked = await run_in_threadpool(
+                auto_mark, result.video, title=result.title, listen=listen
+            )
+            marks = marked.as_dict()
             if marks["status"] == "saved":
                 request.app.state.auto_split.start(result.video)
         except Exception as exc:  # a failed draft must not lose the imported video

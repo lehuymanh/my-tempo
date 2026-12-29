@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,7 @@ class Analyzer:
         self.phones = phones
         self.root = sessions_dir(cfg.paths.data_dir)
         self.engine: AsrEngine | None = None
+        self._heard: tuple[tuple[int, float], list[dict[str, Any]]] | None = None
         if transcriber is None:
             self.engine = AsrEngine(cfg.asr, models_dir(cfg), cfg.pipeline.unload_after_idle_s)
             transcriber = self.engine.transcribe
@@ -119,6 +121,25 @@ class Analyzer:
 
     def _connect(self) -> sqlite3.Connection:
         return connect(db_path(self.cfg.paths.data_dir))
+
+    def narration(
+        self, audio: Any, stop: Callable[[], bool] = lambda: False
+    ) -> list[dict[str, Any]]:
+        """Words of a whole video; [] when the speech model is not on this computer.
+
+        The last video is remembered: the marking page asks again after an import.
+        """
+        from toeic_grader.exams.spoken_cues import listen_in_parts
+
+        if self.engine is None or not self.engine.model_ready():
+            return []
+        key = (len(audio), float(audio[::997].sum()))
+        if self._heard is None or self._heard[0] != key:
+            words = listen_in_parts(audio, self.engine.quick_words, stop)
+            if stop():
+                return words
+            self._heard = (key, words)
+        return self._heard[1]
 
     def analyze(self, session_id: str, q: int, timer: StageTimer | None = None) -> dict[str, Any]:
         try:
