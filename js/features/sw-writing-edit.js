@@ -347,7 +347,11 @@
         for (const [q, m] of gaps) {
           rows.push(html`<li><button type="button" class="link-btn" data-we-jump="${q}">Câu ${q}</button>: ${m.join(', ')}</li>`);
         }
-        if (!rows.length) for (const err of serverErrors) rows.push(html`<li>${plainServerError(err)}</li>`);
+        if (!rows.length) {
+          for (const err of serverErrors.map(plainServerError)) {
+            if (!(extras.length && /^Đề có \d+ câu, nhiều hơn/.test(err))) rows.push(html`<li>${err}</li>`); // đã nêu ở notes
+          }
+        }
         box.innerHTML = String(html`
           <p class="small sw-warn-text">Đề chưa hoàn chỉnh:</p>
           ${notes.map((n) => html`<p class="small">${n}</p>`)}

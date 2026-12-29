@@ -845,10 +845,11 @@
         if (show && videoEl) placeOverVideo(videoClock, videoEl, CLOCK_RECT);
       };
 
+      const micProblem = () => (micQuiet ? 'Mic không nghe thấy tiếng' : micLow ? 'Giọng nghe còn nhỏ' : micHot ? 'Tiếng quá to' : micNoise ? 'Chưa nghe thấy giọng bạn' : '');
       const bindMic = (rec) => {
         rec.onMicChange = (on) => {
           if (micPill) micPill.classList.toggle('is-live', on);
-          if (micLabel) micLabel.textContent = on ? 'Đang thu âm' : 'Mic sẵn sàng';
+          if (micLabel) micLabel.textContent = on ? 'Đang thu âm' : micProblem() || 'Mic sẵn sàng';
         };
         rec.onLevel = (rms) => {
           if (!meterFill) return;
@@ -1437,7 +1438,7 @@
 
             <ul class="sw-start-bullets small">
               ${preview
-                ? html`<li>Chế độ xem thử chạy đúng chỗ bắt đầu từng câu và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
+                ? html`<li>Chế độ xem thử chạy đúng thứ tự câu và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
                 : html`
                   <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc bài thi TOEIC; nghe tiếng bíp thì bắt đầu nói.</li>
                   <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
@@ -1450,8 +1451,8 @@
             ${!preview ? html`
               <div class="sw-mic-setup">
                 <div class="row-wrap">
-                  <span class="chip ${micChecking ? 'chip--warn' : micReady && !micQuiet && !micLow && !micHot && !micNoise ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}" role="status">
-                    ${TA.icon(micReady && !micQuiet && !micLow && !micHot && !micNoise && !micChecking ? 'check' : 'mic')}${micChecking ? 'Đang kiểm tra mic: nói thử vài từ…' : micReady ? (micQuiet ? 'Mic không nghe thấy tiếng' : micLow ? 'Giọng nghe còn nhỏ' : micHot ? 'Tiếng quá to' : micNoise ? 'Chưa nghe thấy giọng bạn' : 'Mic đã sẵn sàng') : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
+                  <span class="chip ${micChecking ? 'chip--warn' : micReady && !micProblem() ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}" role="status">
+                    ${TA.icon(micReady && !micProblem() && !micChecking ? 'check' : 'mic')}${micChecking ? 'Đang kiểm tra mic: nói thử vài từ…' : micReady ? micProblem() || 'Mic đã sẵn sàng' : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
                   </span>
                   <button type="button" class="btn btn--sm" data-sw-sp-init-mic ${micChecking ? 'disabled' : ''}>${TA.icon('mic')}${micReady ? 'Thử lại mic' : 'Cho phép & kiểm tra mic'}</button>
                 </div>
@@ -1551,6 +1552,7 @@
           micHot = lv === 'hot';
           micNoise = lv === 'noise';
           micReady = true;
+          if (micLabel) micLabel.textContent = micProblem() || 'Mic sẵn sàng';
           renderStartScreen();
           // Nút vừa bấm bị khoá trong lúc kiểm nên mất tiêu điểm: đưa sang việc kế tiếp
           const next = stageEl && stageEl.querySelector('[data-sw-sp-begin]');

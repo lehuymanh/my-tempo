@@ -8,6 +8,11 @@
 
   let run = null;
 
+  // Ngày của lượt ôn đang dở: còn lại sau khi tải lại trang, để màn bắt đầu mời ôn tiếp
+  const OPEN_KEY = 'nhip:luot-on-do';
+  const setOpen = (on) => { try { if (on) sessionStorage.setItem(OPEN_KEY, U.todayISO()); else sessionStorage.removeItem(OPEN_KEY); } catch { /* bỏ qua */ } };
+  const wasOpen = () => { try { return sessionStorage.getItem(OPEN_KEY) === U.todayISO(); } catch { return false; } };
+
   const announce = (text) => TA.ui.announce && TA.ui.announce(text);
   const quickLimit = (state) => Math.max(10, (state.settings?.habit?.minMinutes || 5) * 3);
 
@@ -144,6 +149,8 @@
     const cap = quickLimit(state);
     const canQuick = !ses && total > cap;
     const preferQuick = canQuick && ctx.query.quick === '1';
+    const again = !ses && total > 0 && wasOpen();
+    const startLabel = again ? 'Ôn tiếp' : 'Bắt đầu ôn';
 
     return html`
       <header class="page-head">
@@ -167,14 +174,15 @@
               ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
               <span class="chip chip--outline">${TA.icon('clock')}khoảng ${minutes} phút</span>
             </div>
+            ${again ? html`<p class="small muted">Lượt ôn trước dừng giữa chừng. Các thẻ đã chấm đã lưu, còn ${total} thẻ.</p>` : ''}
             ${setupLine(state)}
             ${canQuick
               ? html`<div class="row-wrap">${preferQuick
                   ? html`<button type="button" class="btn btn--primary btn--lg" data-action="quick" data-autofocus>${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ) <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="start">${TA.icon('play')}Ôn hết (${total} thẻ)</button>`
-                  : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
+                  : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}${startLabel} <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="quick">${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ)</button>`}</div>`
-              : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>`}
+              : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}${startLabel} <kbd style="margin-left:6px">Enter</kbd></button>`}
           ` : !ses && !(state.vocab || []).length ? html`
             <div class="empty__icon">${TA.icon('book')}</div>
             <div><div class="section-title">Chưa có từ nào để ôn</div>
@@ -396,6 +404,7 @@
         run.doneDay = run.doneDay || U.todayISO();
         if (run.doneDay !== U.todayISO()) run = null;
       }
+      if (run) setOpen(!run.done && run.stats.first > 0 && !run.sessionFilter && !run.practice);
       if (!run) return startScreen(ctx);
       if (run.done) return doneScreen(ctx);
       return cardScreen(ctx);
@@ -472,6 +481,7 @@
       ctx.on('click', '[data-action="exit"]', () => {
         if (run && run.stats.first) run.done = true;
         else run = null;
+        setOpen(false);
         ctx.rerender();
       });
 

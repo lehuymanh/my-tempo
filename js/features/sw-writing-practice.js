@@ -881,7 +881,6 @@
                   autocorrect="off"
                   autocapitalize="off"
                   placeholder="${item.task === 'write_sentence' ? 'Viết một câu tiếng Anh dùng đủ 2 từ cho sẵn…' : 'Nhập bài viết tiếng Anh tại đây…'}"
-                  maxlength="${MAX_ANSWER_CHARS}"
                   data-sw-wr-textarea
                 >${a.text}</textarea>
               </div>
@@ -949,7 +948,7 @@
         };
 
         const replaceSelection = (raw) => {
-          // setRangeText bỏ qua maxlength: tự cắt theo ký tự Unicode (Array.from) để không cắt đôi emoji/surrogate pair.
+          // Cắt theo ký tự Unicode để không cắt đôi emoji
           const kept = area.value.slice(0, area.selectionStart) + area.value.slice(area.selectionEnd);
           const room = Math.max(0, MAX_ANSWER_CHARS - Array.from(kept).length);
           const chars = Array.from(String(raw ?? ''));
@@ -1275,6 +1274,7 @@
           await saveDirty();
           while (alive && !sessionLost && Object.values(answers).some((a) => a.dirty)) {
             setPhase('Chưa lưu được', 'danger');
+            setSaveLabel('');
             renderUnsavedCard();
             const act = await waitAction();
             if (!alive) return;

@@ -246,11 +246,6 @@ test('W4-S3: câu quá 20.000 ký tự → báo đúng giới hạn, không gử
   assert.deepEqual(calls.put.map((c) => c.len), [20000]);
   assert.equal(env.navigations[0], '/sw/writing-review/S1');
 
-  // Ô soạn bài có maxlength theo đúng giới hạn bộ máy; dán bằng thanh công cụ cũng bị chặn.
-  const src = fs.readFileSync(path.join(ROOT, 'js/features/sw-writing-practice.js'), 'utf8');
-  assert.match(src, /maxlength="\$\{MAX_ANSWER_CHARS\}"/);
-  assert.match(src, /setRangeText bỏ qua maxlength/);
-  pg.unmount();
 });
 
 test('W3-S1: lỗi kết nối khi lưu → nói đúng lỗi, Lưu lại vẫn dùng được và có nút thoát', async () => {

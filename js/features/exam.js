@@ -1277,7 +1277,7 @@
         if (ex && ex.examRun && ex.examRun.section === 'listening' && player.active(exId)) save(X.setAudioAt(ex.examRun, player.position()));
       };
 
-      function doFinish({ auto = false } = {}) {
+      function doFinish({ auto = false, away = false } = {}) {
         const ex = get();
         if (!ex || !ex.examRun) return;
         saveAudio();
@@ -1291,7 +1291,7 @@
         const est = res.estimate;
         announce(est ? `Đã nộp bài. Điểm ước tính ${est.total}: Listening ${est.listening}, Reading ${est.reading}`
           : res.attempt.total ? `Đã nộp bài: ${res.attempt.correct}/${res.attempt.total} câu đúng` : 'Đã nộp bài');
-        if (auto) TA.ui.toast('Hết giờ: bài đã được nộp tự động', { type: 'info', timeout: 6000 });
+        if (auto) TA.ui.toast(away ? 'Hết giờ trong lúc bạn rời trang hoặc máy ngủ: bài đã được nộp tự động' : 'Hết giờ: bài đã được nộp tự động', { type: 'info', timeout: 8000 });
       }
 
       // ----- Kết quả, xem lại -----
@@ -1571,7 +1571,7 @@
         // Hết giờ khi vắng mặt (Thi thật): nộp ngay (sau lần vẽ này)
         const r = X.resume(ex0, Date.now());
         if (r && r.autoSubmit) {
-          const autoTimer = setTimeout(() => { if (get() && get().examRun) doFinish({ auto: true }); }, 0);
+          const autoTimer = setTimeout(() => { if (get() && get().examRun) doFinish({ auto: true, away: true }); }, 0);
           ctx.cleanup(() => clearTimeout(autoTimer));
         }
         return;

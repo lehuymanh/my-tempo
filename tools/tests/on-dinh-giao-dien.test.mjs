@@ -427,6 +427,16 @@ test('D-03: mic bị rút trong lúc kiểm tra thì báo mic bị ngắt và kh
   assert.equal(swRec.recs[0].closed, true);
 });
 
+test('D-12: nhãn mic ở thanh trên nói đúng kết quả vừa kiểm, không ghi "Mic sẵn sàng" khi mic chưa nghe được', async () => {
+  const swRec = fakeSwRecorder();
+  swRec.api.micLevelCheck = () => ({ state: 'quiet' });
+  const m = mountSpeaking({ exam: PACK_EXAM, query: {}, swRec, timeoutShim: (ms) => Math.min(ms, 5) });
+  await until(() => /Bắt đầu/.test(m.stage.innerHTML));
+  m.ctx.handlers['click [data-sw-sp-init-mic]']();
+  assert.ok(await until(() => /Mic không nghe thấy tiếng/.test(m.stage.innerHTML)));
+  assert.equal(m.root.querySelector('[data-sw-sp-mic-label]').textContent, 'Mic không nghe thấy tiếng');
+});
+
 test('D-10: kiểm mic xong thì tiêu điểm vào nút Bắt đầu, không rơi về đầu trang', async () => {
   const swRec = fakeSwRecorder();
   const m = mountSpeaking({ exam: PACK_EXAM, query: {}, swRec, timeoutShim: (ms) => Math.min(ms, 5) });

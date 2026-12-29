@@ -511,7 +511,7 @@
         </section>
 
         <section class="settings-section">
-          <div><h2>Mục tiêu tuần</h2><p class="muted">Hiển thị trên trang chủ dưới dạng thanh tiến độ.</p></div>
+          <div><h2 id="muc-tieu-tuan">Mục tiêu tuần</h2><p class="muted">Hiển thị trên trang chủ dưới dạng thanh tiến độ.</p></div>
           <form class="form-grid" data-form="weekly" novalidate>
             ${field('Lượt ôn thẻ / tuần', html`<input class="input" type="number" name="reviews" min="0" value="${st.weeklyGoals.reviews}">`)}
             ${field('Từ mới / tuần', html`<input class="input" type="number" name="newWords" min="0" value="${st.weeklyGoals.newWords}">`)}

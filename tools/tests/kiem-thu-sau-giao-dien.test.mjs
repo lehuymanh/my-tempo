@@ -97,6 +97,28 @@ test('B-12: chấm nhầm thì bấm Hoàn tác (hoặc phím Z) về lại mặ
   await xong(p);
 });
 
+test('B-10: tải lại trang giữa lượt ôn thì màn bắt đầu nói còn lượt dở và nút là "Ôn tiếp"', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN);
+  await vaoOn(p);
+  await lat(p);
+  await p.keyboard.press('3');
+  await p.waitForSelector('[data-action="flip"]');
+  await p.evaluate(() => TA.store.saveNow());
+  await p.reload();
+  await p.waitForSelector('[data-action="start"]');
+  assert.match(await p.textContent('[data-action="start"]'), /Ôn tiếp/);
+  assert.match(await p.textContent('#app-main'), /Lượt ôn trước dừng giữa chừng/);
+  await p.click('[data-action="start"]');
+  await p.waitForSelector('[data-action="flip"]');
+  await p.click('[data-action="exit"]');
+  await p.evaluate(() => { location.hash = '#/'; });
+  await p.waitForFunction(() => !document.querySelector('.review-start'));
+  await p.evaluate(() => { location.hash = '#/review'; });
+  assert.match(await p.textContent('[data-action="start"]'), /Bắt đầu ôn/, 'tự thoát thì không còn là lượt dở');
+  await xong(p);
+});
+
 test('B-06: thẻ vừa bấm Quên ghi "Vừa quên · đang học lại", không ghi khả năng nhớ 100%', async (t) => {
   if (khongMay(t)) return;
   const p = await moSo(MAY_BAN, { n: 1 });

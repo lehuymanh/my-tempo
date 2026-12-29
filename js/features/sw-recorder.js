@@ -402,6 +402,16 @@ registerProcessor("gate-recorder", GateRecorder);
     });
   }
 
+  // Hai cửa sổ Nhịp cùng mở micro thì hai bài lẫn tiếng nhau: báo ở cả hai
+  let mics = null;
+  try { mics = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('nhip-mic') : null; } catch { /* bỏ qua */ }
+  if (mics) {
+    mics.onmessage = ({ data }) => {
+      if (!live.size) return;
+      if (data === 'mo') mics.postMessage('dang-mo');
+      if (TA.ui) TA.ui.toast('Một cửa sổ Nhịp khác cũng đang mở micro, hai bài sẽ lẫn tiếng nhau. Bạn nên đóng bớt một cửa sổ.', { type: 'info', timeout: 8000 });
+    };
+  }
   const live = new Set(); // bộ ghi chưa đóng: recording() cho "Thoát Nhịp" biết có đang ghi âm không
   class Recorder {
     constructor({ mode = preferredCaptureMode() } = {}) {
@@ -438,6 +448,7 @@ registerProcessor("gate-recorder", GateRecorder);
         throw micError(err);
       }
       this.track = this.stream.getAudioTracks()[0] || null;
+      this.announce();
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (this.mode === 'native') {
         this.ctx = new AudioCtx();
@@ -643,6 +654,9 @@ registerProcessor("gate-recorder", GateRecorder);
         else if (this.ctx && this.ctx.state !== 'running') this._watchState();
       });
     }
+
+    /** Hỏi các cửa sổ Nhịp khác có đang mở micro không. */
+    announce() { if (mics) mics.postMessage('mo'); }
 
     close() {
       live.delete(this);

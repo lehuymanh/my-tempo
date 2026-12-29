@@ -7,6 +7,12 @@
 
   const U = TA.util;
 
+  /** Đề tự nộp lúc hết giờ mà chưa trả lời câu nào (máy ngủ, bỏ dở): không phải một buổi học. */
+  function leftBlank(ex) {
+    const a = (ex.attempts || []).at(-1);
+    return !!(a && a.exam && a.exam.auto) && !Object.values(a.answers || {}).some((x) => x && x.chosen >= 0);
+  }
+
   /**
    * Số hoạt động theo ngày: lượt ôn + từ mới thêm + bài tập xong + buổi học đã học + ghi chép + chép chính tả.
    * swDays: các ngày 'YYYY-MM-DD' có làm bài Nói & Viết (TA.sw.activityDays(); kể cả bài luyện lẻ), mỗi ngày +1.
@@ -18,7 +24,7 @@
     if (Array.isArray(swDays)) for (const d of new Set(swDays)) if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) inc(d, 1);
     for (const [d, v] of Object.entries(state.daily || {})) inc(d, v.rv || 0);
     for (const v of state.vocab) inc(v.date);
-    for (const e of state.exercises) if (e.status === 'done') inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
+    for (const e of state.exercises) if (e.status === 'done' && !leftBlank(e)) inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
     for (const s of TA.sessions.studied(state)) inc(s.date, 5); // trừ buổi chỉ để cất gói đề
     for (const d of state.dictations || []) {
       for (const p of Object.values((d && d.progress) || {})) {

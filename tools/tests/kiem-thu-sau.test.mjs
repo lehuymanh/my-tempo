@@ -202,6 +202,15 @@ test('C-14, C-16: từ dán quá dài bị cắt như CSV; ngoặc kép mở mà
   assert.equal(vocab.parseDelimited('Word,Meaning\ntau,"nghĩa đủ"\nupsilon,nghĩa sau').unclosedQuote, false);
 });
 
+test('G-12: đề tự nộp lúc máy ngủ mà chưa trả lời câu nào thì không tính là ngày có học', () => {
+  const TA = load([...HOC, 'js/domain/sessions.js', 'js/domain/exercises.js', 'js/domain/stats.js']);
+  const lan = (chosen, auto) => ({ id: 'e', status: 'done', doneAt: '2026-12-29', attempts: [{ at: '2026-12-29T01:00:00Z', answers: { a: { chosen } }, exam: { auto } }] });
+  const ngay = (ex) => TA.stats.activityByDay({ settings: {}, sessions: [], vocab: [], notes: [], dictations: [], daily: {}, exercises: [ex] })['2026-12-29'] || 0;
+  assert.equal(ngay(lan(-1, true)), 0);
+  assert.ok(ngay(lan(0, true)) > 0, 'có trả lời');
+  assert.ok(ngay(lan(-1, false)) > 0, 'tự bấm nộp');
+});
+
 test('C-10: tỉ lệ nhớ trong tổng kết tuần cần đủ 5 lượt như trang Tiến độ; gợi ý Hôm nay nói đúng số thẻ sẽ ôn', () => {
   const TA = load([...HOC, 'js/domain/sessions.js', 'js/domain/exercises.js', 'js/domain/stats.js']);
   const today = TA.util.todayISO();

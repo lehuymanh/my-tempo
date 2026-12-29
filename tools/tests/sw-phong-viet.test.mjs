@@ -356,6 +356,16 @@ test('điểm 9b: nút Copy rồi Ctrl V dán đúng đoạn vừa copy dù clip
   env.unmount();
 });
 
+test('E-07: ô viết không tự chặn theo UTF-16 (emoji đếm đôi); quá giới hạn thì báo và giữ đủ chữ', async () => {
+  const env = setup(selfEnv());
+  await begin(env);
+  if (!env.area()) { env.click('[data-sw-wr-next]'); await flush(); }
+  assert.doesNotMatch(env.html(), /maxlength=/);
+  env.area().value = '😀'.repeat(20001);
+  env.area().fire('input', { inputType: 'insertFromPaste' });
+  assert.match(env.el('[data-sw-wr-note]').textContent, /quá giới hạn 20\.000 ký tự/);
+});
+
 test('điểm 9: Copy ở Câu 1 dán được ở Câu 2', async () => {
   const env = selfEnv({ clipboard: { readText: async () => { throw new Error('denied'); }, writeText: async () => { throw new Error('denied'); } } });
   await begin(env);
