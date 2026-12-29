@@ -308,7 +308,7 @@ test('F-01, F-11: hộp xoá nêu tên và số lượng sẽ mất; Enter ngay 
   });
   await p.click('.panel [data-delete]');
   let h = await hop(p);
-  assert.match(h.chu, /Xoá “old0”\?.*đã ôn 2 lượt/);
+  assert.match(h.chu, /Xoá “old0”\?.*đã ôn 4 lượt/);   // 2 lượt cũ + 2 lượt vừa ôn
   assert.equal(h.nut, 'cancel');
   await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(() => TA.store.get().vocab.length), 2);
