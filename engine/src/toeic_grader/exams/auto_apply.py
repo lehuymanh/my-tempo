@@ -12,6 +12,7 @@ Nothing is overwritten: when the video already has a timing file, the draft is o
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
     from toeic_grader.exams.auto_marks import MarkSuggestion
 
     Listen = Callable[[np.ndarray], list[dict[str, Any]]]
+
+log = logging.getLogger(__name__)
 
 # How the result is reported to the import screen and to MCP.
 STATUSES = ("saved", "draft", "no_beeps", "kept", "invalid", "error")
@@ -233,7 +236,11 @@ def suggest_for_video(video: Path, listen: Listen | None = None) -> MarkSuggesti
     audio = extract_audio(video, 0.0, float("inf"))
     suggestion = suggest_marks(audio)
     if listen is not None and (suggestion.missing or suggestion.unsure):
-        cues = find_cues(listen(audio))
+        try:
+            cues = find_cues(listen(audio))
+        except Exception as exc:  # keep what the beeps gave
+            log.warning("could not listen to the narration: %s", type(exc).__name__)
+            cues = []
         if cues:
             again = suggest_marks(audio, cues=cues)
             suggestion = min(suggestion, again, key=lambda s: (len(s.missing), len(s.unsure)))

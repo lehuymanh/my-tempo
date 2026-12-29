@@ -83,6 +83,19 @@ def test_the_app_listens_only_when_beeps_are_not_enough(
     assert (result.found, len(heard)) == (11, calls)
 
 
+def test_a_failure_while_listening_keeps_what_the_beeps_gave(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def listen(_audio: np.ndarray) -> list[dict]:
+        raise MemoryError
+
+    monkeypatch.setattr(
+        "toeic_grader.exams.video_tools.extract_audio", lambda *_a, **_k: _video(lost=(3, 9))
+    )
+    monkeypatch.setattr(auto_apply, "trim_prompt_starts", lambda *_a: {})
+    assert auto_apply.auto_mark(tmp_path / "de.mp4", save=False, listen=listen).found >= 9
+
+
 def test_long_audio_is_heard_in_parts_and_a_phrase_on_the_join_counts_once() -> None:
     said = _say("Begin speaking now.", 301.0) + _say("Begin preparing now.", 500.0)
 
