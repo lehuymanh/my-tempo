@@ -812,6 +812,7 @@
 .recall { color: var(--ink-2); font-size: var(--fs-xs); }
 .recall b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .review-keys { text-align: center; margin-top: var(--sp-3); }
+.review-undo { min-height: 34px; margin-top: var(--sp-2); text-align: center; }   /* giữ chỗ sẵn: nút Hoàn tác hiện ra không đẩy gì */
 .review-notice { margin-bottom: var(--sp-6); }
 /* Ảnh ở mặt sau thẻ và trong chi tiết từ: nhỏ, sau khi đã tự nhớ */
 .card-img { margin: var(--sp-2) 0 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }

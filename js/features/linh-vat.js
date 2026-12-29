@@ -951,6 +951,8 @@
   function khoaThi() {
     try {
       if (TA.router && typeof TA.router.isExamLocked === 'function' && TA.router.isExamLocked()) return true;
+      // Cửa sổ hẹp: đang ôn thẻ, làm bài thì các nút chấm nằm sát đáy, không còn chỗ trống cho con vật đậu
+      if (rongKhung() < LV.HEP && document.body.classList.contains('is-focus')) return true;
       return !!document.querySelector('[data-shadow-rec][aria-pressed="true"]');   // đang ghi âm ở Chép chính tả
     } catch { return false; }
   }

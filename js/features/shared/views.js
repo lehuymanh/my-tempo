@@ -185,6 +185,7 @@
   function recallText(state, card, kind = 'main', today = U.todayISO()) {
     const r = TA.srs.recall(state, card, kind, today);
     if (r == null) return '';
+    if (r > 0.99 && TA.srs.justForgot(state, card.id, kind)) return html`<span class="recall">Vừa quên · đang học lại</span>`;
     const pct = Math.round(r * 100);
     return html`<span class="recall" title="Ước lượng: xác suất bạn nhớ được thẻ này vào hôm nay">Khả năng nhớ bây giờ: <b>${pct}%</b></span>`;
   }

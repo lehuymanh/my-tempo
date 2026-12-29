@@ -1383,7 +1383,9 @@
           if (x.correct) r.correct += 1;
         }
         const present = Object.keys(parts).sort();
-        const scope = room ? (a.exam.parts ? scopeLabel(a.exam.parts) : 'Cả đề')
+        // Không chọn Part nào là làm hết đề; đề chỉ có vài Part (đề mẫu, đề chỉ có phần đọc) thì ghi đúng các Part đó
+        const inExam = room && !a.exam.parts && hasQs ? [...new Set(e.questions.map((q) => partOf(q.id)).filter(Boolean))].sort() : [];
+        const scope = room ? (a.exam.parts ? scopeLabel(a.exam.parts) : inExam.length && inExam.length < 7 ? scopeLabel(inExam) : 'Cả đề')
           : present.length === 7 ? 'Cả đề'
           : present.length ? scopeLabel(present)
           : digit ? `Part ${digit}` : e.scope === 'full' ? 'Cả đề' : '';

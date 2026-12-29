@@ -20,7 +20,7 @@
   /** Bộ theo dõi thay đổi (dùng cả trong test, không cần trình duyệt). */
   function makeTracker() {
     const toTarget = new WeakMap(), toProxy = new WeakMap();
-    let dirty = new Map(), dels = new Map(), appended = [], logReplaced = false;
+    let dirty = new Map(), dels = new Map(), appended = [], unlogged = [], logReplaced = false;
     let rootTarget = null, rootProxy = null;
     // bases: bản ghi trước lần sửa đầu tiên chưa gửi (JSON). Đi kèm thao tác put qua flush để hộp thư đi gộp được phần sửa
     // của cửa sổ khác thay vì bỏ cả bản ghi (remote.js replayBox).
@@ -110,7 +110,16 @@
           t[k] = v;
           return true;
         },
-        deleteProperty(t, k) { delete t[k]; return true; },
+        // pop (hoàn tác lượt chấm nhầm): bỏ lượt đó ở máy chủ. splice cắt lượt cũ cũng xoá các ô cuối, nhưng bản ghi ở đó đã dời lên trước
+        deleteProperty(t, k) {
+          const x = t[k];
+          delete t[k];
+          if (isIndex(k) && x && typeof x === 'object' && !t.includes(x)) {
+            if (appended.includes(x)) appended = appended.filter((y) => y !== x);
+            else unlogged.push(x);
+          }
+          return true;
+        },
       });
     }
     function daily(obj) {
@@ -160,8 +169,8 @@
       },
       /** Đánh dấu một bản ghi (lưới an toàn phát hiện đổi ngoài update). */
       mark,
-      pending: () => dirty.size + dels.size + appended.length + (logReplaced ? 1 : 0),
-      reset() { dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; rootTarget = null; rootProxy = null; bases = new Map(); },
+      pending: () => dirty.size + dels.size + appended.length + unlogged.length + (logReplaced ? 1 : 0),
+      reset() { dirty = new Map(); dels = new Map(); appended = []; unlogged = []; logReplaced = false; rootTarget = null; rootProxy = null; bases = new Map(); },
       /** Thao tác cần gửi cho các thay đổi từ lần trước; xoá danh sách chờ. */
       flush(state) {
         const ops = [];
@@ -175,8 +184,9 @@
         }
         if (logReplaced) ops.push({ op: 'setLog', coll: 'reviewLog', values: state.reviewLog.slice() });
         else if (appended.length) ops.push({ op: 'append', coll: 'reviewLog', values: appended });
+        for (const r of unlogged) ops.push({ op: 'del', coll: 'reviewLog', id: `${r.t}|${r.c}` });
         if (ops.length) ops.push({ op: 'put', coll: 'meta', id: 'meta', value: state.meta }); // store.update ghi meta.updatedAt ngoài hàm sửa
-        dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; bases = new Map();
+        dirty = new Map(); dels = new Map(); appended = []; unlogged = []; logReplaced = false; bases = new Map();
         return ops;
       },
     };
@@ -543,7 +553,7 @@
         let lastSetLog = null;
         for (const o of box.ops) {
           if (!o) continue;
-          if (o.op === 'append' && o.coll === 'reviewLog') { appends.push(o); continue; }
+          if ((o.op === 'append' || o.op === 'del') && o.coll === 'reviewLog') { appends.push(o); continue; }
           if (o.op === 'setLog' && o.coll === 'reviewLog') { lastSetLog = o; continue; }
           if (o.op !== 'put' || lastOf.get(`${o.coll}\u0001${o.id}`) !== o || (o.coll === 'meta' && o.id === 'meta')) continue;
           const cur = find(o);

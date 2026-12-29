@@ -492,6 +492,16 @@
       </div></details>`;
   }
 
+  /** Bỏ mốc đã sửa là mất công đánh dấu, không hoàn tác được: hỏi trước, nói rõ bao nhiêu câu. */
+  function askDropMarks(rec) {
+    const n = segList(rec).filter((s) => retimed(rec, s.i)).length;
+    return TA.ui.confirm({
+      title: `Bỏ mốc bạn đã sửa ở ${n} câu?`,
+      message: 'Các câu này quay về mốc ban đầu của bài. Mốc bạn sửa sẽ mất, muốn có lại phải đánh dấu lại.',
+      confirmLabel: 'Bỏ mốc đã sửa', cancelLabel: 'Giữ lại', danger: true,
+    });
+  }
+
   /** Dịch mọi mốc câu `delta` giây (so với mốc đang dùng): ghi vào overrides, câu trùng mốc gốc thì bỏ phần sửa. Trả về số câu không lưu được. */
   function shiftAll(rec, delta) {
     let bad = 0;
@@ -1116,7 +1126,8 @@
         rerender();
       });
       ctx.on('toggle', '.dict-offset', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
-      ctx.on('click', '[data-shift-reset]', () => {
+      ctx.on('click', '[data-shift-reset]', async () => {
+        if (!(await askDropMarks(fresh()))) return;
         TA.store.update((s) => { for (const x of segList(rec)) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
         toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');
         rerender();
@@ -1827,7 +1838,8 @@
       run = null;
       rerender();
     });
-    ctx.on('click', '[data-action="mark-reset"]', () => {
+    ctx.on('click', '[data-action="mark-reset"]', async () => {
+      if (!(await askDropMarks(D.get(TA.store.get(), rec.id) || rec))) return;
       TA.store.update((s) => { for (const x of segs) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
       toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');
       rerender();

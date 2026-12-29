@@ -450,6 +450,7 @@
                 <span class="xs muted">Nguồn:</span>
                 <a class="chip chip--info note-source__link" href="${U.safeUrl(sel.ref.href)}">${TA.icon('arrow-up-right', { size: 12 })}${sel.ref.label || 'Mở nguồn'}</a>
               </div>` : ''}
+            <div data-note-draft-slot></div>
 
             <label class="sr-only" for="note-title">Tiêu đề</label>
             <textarea id="note-title" class="note-title-input" name="title" rows="1"${attr('data-autofocus', isNew)} placeholder="${kind === 'journal' ? 'vd. A busy day at the office' : 'Tiêu đề ghi chép…'}">${defaultTitle}</textarea>
@@ -674,7 +675,60 @@
         saveBtn.classList.toggle('btn--primary', !subtle);
         saveBtn.classList.toggle('btn--ghost', subtle);
       };
-      const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; syncSaveBtn(); };
+      const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; syncSaveBtn(); if (dirty) keepDraft(); else dropDraft(); };
+
+      // --- Bản viết dở: giữ trên máy trong lúc chưa bấm Lưu, để tải lại trang, tắt máy hay mất điện không mất chữ
+      const DRAFT_KEYS = ['title', 'body', 'tags', 'topic', 'date'];
+      const draftKey = `nhip-toeic:note-draft:${curId || `moi-${form.dataset.noteKind === 'journal' ? 'journal' : 'note'}`}`;
+      const hash0 = typeof location !== 'undefined' ? location.hash : '';
+      const draftNow = () => Object.fromEntries(DRAFT_KEYS.map((k) => [k, form.elements[k] ? form.elements[k].value : '']));
+      const writeDraft = () => {
+        const v = draftNow();
+        try {
+          if (v.body.trim() || v.title.trim()) localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), ...v }));
+          else localStorage.removeItem(draftKey);
+        } catch { /* đầy hoặc bị chặn: vẫn còn hộp hỏi của trình duyệt khi rời trang */ }
+      };
+      const keepDraft = U.debounce(writeDraft, 400);
+      function dropDraft() { keepDraft.cancel(); try { localStorage.removeItem(draftKey); } catch { /* bỏ qua */ } }
+      const draftBox = form.querySelector('[data-note-draft-slot]');
+      let draftOld = null;
+      try { draftOld = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch { draftOld = null; }
+      if (draftOld && typeof draftOld === 'object' && draftBox) {
+        const cur = draftNow();
+        const same = DRAFT_KEYS.every((k) => k === 'date' || String(draftOld[k] || '') === cur[k]);
+        if (same) dropDraft();
+        else {
+          const at = new Date(Number(draftOld.at) || Date.now());
+          draftBox.innerHTML = String(html`<div class="callout callout--quiet" data-note-draft role="status"><div>
+            <p class="small">Có chữ viết dở lúc ${at.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${U.fmtDate(U.toISO(at), 'short')} chưa được lưu (${N().wordCount(draftOld.body || '')} từ).</p>
+            <div class="row-wrap" style="margin-top:8px"><button type="button" class="btn btn--sm btn--primary" data-note-draft-take>Lấy lại</button>
+            <button type="button" class="btn btn--sm btn--ghost" data-note-draft-drop>Bỏ bản dở</button></div></div></div>`);
+        }
+      }
+      ctx.on('click', '[data-note-draft-take]', () => {
+        for (const k of DRAFT_KEYS) if (form.elements[k] && typeof draftOld[k] === 'string') form.elements[k].value = draftOld[k];
+        draftBox.innerHTML = '';
+        if (viewMode === 'read') applyViewMode('write');
+        autoSizeTextarea(titleEl);
+        syncLive({ animate: false });
+        setDirty(true);
+        bodyEl?.focus();
+      });
+      ctx.on('click', '[data-note-draft-drop]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Bỏ chữ viết dở?', message: `${N().wordCount(draftOld.body || '')} từ chưa lưu sẽ mất, không lấy lại được.`, confirmLabel: 'Bỏ bản dở', cancelLabel: 'Giữ lại', danger: true });
+        if (!ok) return;
+        draftBox.innerHTML = '';
+        dropDraft();
+      });
+      // Đóng cửa sổ ngay sau khi gõ (chưa tới nhịp ghi): ghi nốt. Rời sang trang khác nghĩa là đã chọn "Rời trang" ở hộp hỏi: bỏ bản dở
+      const onHide = () => { if (dirty) writeDraft(); };
+      window.addEventListener('pagehide', onHide);
+      ctx.cleanup(() => {
+        window.removeEventListener('pagehide', onHide);
+        keepDraft.cancel();
+        if (dirty && location.hash !== hash0) dropDraft(); else if (dirty) writeDraft();
+      });
 
       const updateCheckStats = () => {
         if (!chkEl || !bodyEl || !N().checklistStats) return;

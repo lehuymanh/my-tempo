@@ -19,6 +19,13 @@
   // Tạo sẵn vùng toast khi nạp trang: vùng live có từ trước thì toast đầu tiên mới được đọc
   if (document.body) host();
 
+  const TOAST_MAX = 3;
+  let live = [];   // thông báo đang hiện, cũ trước
+  /** Nhiều thông báo liền nhau xếp chồng che nút bấm: quá 3 thì bỏ cái cũ nhất, ưu tiên giữ lỗi và cái còn nút Hoàn tác. */
+  function trimToasts() {
+    while (live.length > TOAST_MAX) (live.slice(0, -1).find((t) => !t.keep) || live[0]).remove();
+  }
+
   function toast(message, opts = {}) {
     const type = opts.type || 'ok';
     const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
@@ -27,6 +34,8 @@
     const closable = type === 'error' || duration > 4000;
     const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button" data-toast-action>${opts.action.label}</button>` : ''}${closable ? html`<button type="button" class="toast__close" aria-label="Đóng thông báo">${TA.icon('x')}</button>` : ''}</div>`);
     host().appendChild(el);
+    const entry = { keep: type === 'error' || !!opts.action, remove: () => remove() };
+    live.push(entry);
     let removed = false;
     let remaining = duration;
     let startedAt = 0;
@@ -38,6 +47,7 @@
     const remove = () => {
       if (removed) return;
       removed = true;
+      live = live.filter((t) => t !== entry);
       clearHide();
       el.classList.add('is-leaving');
       el.classList.add('is-closing');
@@ -78,6 +88,7 @@
       el.querySelector('[data-toast-action]').addEventListener('click', () => { opts.action.run(); remove(); });
     }
     if (closable) el.querySelector('.toast__close').addEventListener('click', remove);
+    trimToasts();
     schedule();
     return remove;
   }

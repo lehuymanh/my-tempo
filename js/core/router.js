@@ -252,6 +252,8 @@
         else if (!a || a === document.body) el = af;
         if (el) {
           el.focus({ preventScroll: true });
+          // Phần tử khớp chìa khoá nhưng lần vẽ này không nhận tiêu điểm được (thẻ ôn vừa chấm): sang [data-autofocus]
+          if (inPage && el === same && document.activeElement !== el) (af || root).focus({ preventScroll: true });
           if (el === same && focus.start != null && el.setSelectionRange) {
             try { el.setSelectionRange(focus.start, focus.end); } catch { /* input không hỗ trợ */ }
           }

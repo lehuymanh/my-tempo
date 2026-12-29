@@ -281,7 +281,8 @@
         // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
         const eng = await TA.sw.status();
         if (!eng || eng.state !== 'ready') {
-          const info = { state: eng ? eng.state : 'stopped', message: (eng && eng.message) || '' };
+          // 'missing' của bộ máy (chưa cài Nói & Viết) khác 'missing' của giọng đọc (chưa tải): không cho bấm tải khi chưa có bộ máy
+          const info = { state: !eng ? 'stopped' : eng.state === 'missing' ? 'no-engine' : eng.state, message: (eng && eng.message) || '' };
           if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
           return info;
         }

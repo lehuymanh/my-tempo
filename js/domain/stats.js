@@ -402,7 +402,7 @@
       const score = latest && latest.midpoint != null ? latest.midpoint : null;
       const rangeText = latest && latest.rangeText ? latest.rangeText : '';
       let detail;
-      if (!swAvail) detail = 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
+      if (!swAvail) detail = TA.sw && TA.sw.enabled ? 'Chưa có số liệu: xem ở trang Nói & Viết' : 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
       else if (latest) detail = [rangeText, latest.levels].filter(Boolean).join(' · ') || 'Đã chấm';
       else if (summaryKind && summaryKind.pending > 0) detail = `${summaryKind.pending} bài đang chờ chấm`;
       else if (summaryKind && summaryKind.graded > 0) detail = `Chưa có đề đủ (${summaryKind.graded} bài luyện lẻ đã chấm)`;

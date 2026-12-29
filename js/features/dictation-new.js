@@ -84,7 +84,12 @@
       fd.append('quality', normQuality(opts && opts.quality));
       return TA.sw.api.post('/dictation/extract-subtitles', fd);
     },
-    asrStatus: () => TA.sw.api.get('/asr'),
+    // Hỏi trạng thái bộ máy trước (luôn 200): chưa cài thì khỏi gọi /asr để không đỏ console
+    asrStatus: async () => {
+      const eng = TA.sw.status ? await TA.sw.status() : null;
+      if (eng && eng.state !== 'ready') throw Object.assign(new Error('Bộ máy Nói & Viết chưa sẵn sàng'), { status: 503 });
+      return TA.sw.api.get('/asr');
+    },
     installYoutube: async () => {
       const res = await fetch('/api/sw-youtube-setup', {
         method: 'POST',

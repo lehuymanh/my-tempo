@@ -92,7 +92,7 @@ test('TA.dict.ensureCore: chèn đúng một <script src="data/tu-dien-loi.js" a
   assert.equal(added.length, 1);
   assert.deepEqual([added[0].tag, added[0].src, added[0].async, added[0].attrs['data-dict-core']], ['script', 'data/tu-dien-loi.js', true, '1']);
   added[0].onerror();
-  await assert.rejects(p1, /không tải được data\/tu-dien-loi\.js/);
+  await assert.rejects(p1, (e) => /chưa đọc được từ điển trên máy/.test(e.message) && !/node |\.js/.test(e.message), 'lời báo không bắt người học chạy lệnh');
   assert.equal(added.length, 0, 'thẻ hỏng được gỡ');
   // Tệp tải được nhưng không đặt window.TA_DICT_CORE đúng dạng
   const p2 = TA.dict.ensureCore({ doc });

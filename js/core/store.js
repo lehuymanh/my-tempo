@@ -425,6 +425,14 @@
     });
   }
 
+  /** Xoá dữ liệu thì chữ viết dở giữ riêng ở trình duyệt cũng phải đi theo. */
+  function dropLocalDrafts(prefixes) {
+    try {
+      const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+      for (const k of keys) if (k && prefixes.some((p) => k.startsWith(p))) localStorage.removeItem(k);
+    } catch { /* bộ nhớ trình duyệt bị chặn */ }
+  }
+
   /** Về trạng thái mặc định; opts { sw, backups, books, content } chỉ có nghĩa ở chế độ máy chủ. */
   async function reset(opts = {}) {
     const next = defaults();
@@ -434,6 +442,7 @@
     if (typeof main.resetAll === 'function') out = await main.resetAll(next, opts);
     else if (typeof main.replaceAll === 'function') await main.replaceAll(next);
     else await main.save(next);
+    dropLocalDrafts(TA.storage.mode !== 'server' || opts.sw ? ['nhip-toeic:note-draft:', 'nhip-sw-writing-draft:', 'nhip-sw-marker-draft:'] : ['nhip-toeic:note-draft:']);
     mutGen += 1;
     savedGen = mutGen;
     state = next;

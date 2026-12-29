@@ -26,6 +26,7 @@
     if (!info) return 'Đang kiểm tra…';
     if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
     if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
+    if (info.state === 'no-engine') return 'Cần cài Nói & Viết trước: giọng đọc này chạy bằng bộ máy Nói & Viết. Xem cách cài ở trang Nói & Viết.';
     if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB)';
     if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
     if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
@@ -84,7 +85,7 @@
             <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao (~158 MB, khuyên dùng)</option>
             <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh (~91 MB)</option>
           </select>
-          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${st === 'stopped' || st === 'disabled' ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
+          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${['stopped', 'disabled', 'no-engine'].includes(st) ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
         </div>
       ` : ''}
     </div>`;

@@ -251,9 +251,16 @@ function tsvCells(line) {
   return out;
 }
 
+/** Ô của dòng "từ | nghĩa | …" (kể cả hàng bảng Markdown); null khi dấu | chỉ nằm trong phần nghĩa ("postpone - hoãn | dời"). */
+function pipeCells(line) {
+  if (!line.includes('|') || line.includes('\t')) return null;
+  const cells = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
+  return cells.length > 1 && cells[0] && !/\s[-–—:=]\s|:\s/.test(cells[0]) ? cells : null;
+}
+
 /**
  * Lõi đọc danh sách từ (không phụ thuộc tệp). Mỗi dòng: "word (pos) /ipa/ - nghĩa" (phiên âm và loại từ theo
- * thứ tự nào cũng được), hoặc các ô cách nhau bằng tab (dán từ bảng tính, ô Excel có ngoặc kép). Bỏ số thứ tự và dấu
+ * thứ tự nào cũng được), hoặc các ô cách nhau bằng tab (dán từ bảng tính, ô Excel có ngoặc kép) hay dấu |. Bỏ số thứ tự và dấu
  * đầu dòng ("1.", "(1)", "1/", "-", "•", "·", "a)"), dấu Markdown (**, ==, <u>), hàng tiêu đề và cột STT. Trong các ô,
  * phiên âm và loại từ (kể cả "noun", "động từ") nhận theo dạng; ô tiếng Anh chứa từ là câu ví dụ, ô còn lại đầu tiên là nghĩa.
  * Giống hệt lõi của ô "Nhập nhiều từ" trong ứng dụng (js/domain/vocab.js parseVocabLines); test so hai bên.
@@ -266,9 +273,10 @@ export function parseVocabLines(text) {
     line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
     if (!line) continue;
     let word = line, meaning = '', ipa = '', pos = '', example = '';
-    if (line.includes('\t')) {
-      const cells = tsvCells(line).map((c) => unmark(c)).filter(Boolean);
-      if (isHeaderRow(cells)) continue; // hàng tiêu đề
+    const cot = pipeCells(line);
+    if (cot || line.includes('\t')) {
+      const cells = (cot || tsvCells(line)).map((c) => unmark(c)).filter(Boolean);
+      if (isHeaderRow(cells) || cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // hàng tiêu đề, hàng "| --- |"
       if (cells.length > 1 && /^\d{1,4}[.)]?$/.test(cells[0])) cells.shift();        // cột STT
       word = cells.shift() || '';
       const rest = [];

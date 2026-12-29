@@ -177,14 +177,27 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  function readFileAsText(file) {
+  /**
+   * Chữ của một tệp: UTF-8, UTF-16 có BOM, còn lại coi là Windows-1258 (Excel tiếng Việt lưu "CSV (Comma delimited)" bằng mã này;
+   * đọc như UTF-8 thì mọi chữ có dấu thành "\uFFFD"). Trả { text (NFC khi phải đổi mã), encoding }.
+   */
+  function decodeText(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (b[0] === 0xFF && b[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(b), encoding: 'utf-16le' };
+    if (b[0] === 0xFE && b[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(b), encoding: 'utf-16be' };
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(b), encoding: 'utf-8' }; } catch { /* không phải UTF-8 */ }
+    return { text: new TextDecoder('windows-1258').decode(b).normalize('NFC'), encoding: 'windows-1258' };
+  }
+  /** Đọc tệp chữ → { text, encoding }. */
+  function readTextFile(file) {
     return new Promise((resolve, reject) => {
       const r = new FileReader();
-      r.onload = () => resolve(r.result);
+      r.onload = () => { try { resolve(decodeText(new Uint8Array(r.result))); } catch (e) { reject(e); } };
       r.onerror = () => reject(r.error);
-      r.readAsText(file);
+      r.readAsArrayBuffer(file);
     });
   }
+  const readFileAsText = (file) => readTextFile(file).then((r) => r.text);
 
   // ---------- Liên kết ----------
   /**
@@ -245,7 +258,7 @@
     toISO, todayISO, parseISO, isISODate, addDays, diffDays, startOfWeek, monthMatrix,
     dow, dowShort, dowLong, fmtDate, fmtDateTime, monthLabel, relativeDay, greeting,
     fmtNum, pct, fmtPct, clamp, fmtBytes, fmtInterval,
-    uid, groupBy, sortBy, shuffle, sum, debounce, fold, download, readFileAsText,
+    uid, groupBy, sortBy, shuffle, sum, debounce, fold, download, decodeText, readTextFile, readFileAsText,
     safeUrl, normalizeLink, mediaPath, MEDIA_EXT,
   };
 })(window.TA);

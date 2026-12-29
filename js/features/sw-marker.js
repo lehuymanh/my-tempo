@@ -1979,10 +1979,19 @@
         saveNow();
       }
 
-      function discardLocalDraft() {
+      async function discardLocalDraft() {
+        if (pendingDraft) {   // chưa vào lịch sử hoàn tác: bỏ là mất hẳn, nên hỏi
+          const n = M.validateDraft(pendingDraft.restored, structure).readyCount;
+          const ok = await TA.ui.confirm({
+            title: 'Bỏ bản đánh dấu dở?',
+            message: `Bản dở của lần trước đã đánh dấu ${n}/11 câu. Bỏ rồi thì không lấy lại được; đề đang mở giữ nguyên.`,
+            confirmLabel: 'Bỏ bản dở', cancelLabel: 'Giữ lại', danger: true,
+          });
+          if (!ok || !alive) return;
+        }
         if (restoreEl) restoreEl.innerHTML = '';
         restoreHtml = '';
-        if (pendingDraft) {   // chưa lấy lại gì: bỏ là xoá bản dở cũ, tệp mới giữ nguyên
+        if (pendingDraft) {   // chưa lấy lại gì: xoá bản dở cũ, tệp mới giữ nguyên
           pendingDraft = null;
           try { localStorage.removeItem(localKey()); } catch { /* bỏ qua */ }
           return;

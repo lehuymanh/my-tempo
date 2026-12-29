@@ -174,7 +174,7 @@
     const isEdit = !!card;
     const p = !card && preset ? preset : {};
     const c = card || { word: p.word || '', meaning: p.meaning || '', ipa: p.ipa || '', pos: p.pos || '', example: p.example || '', collocations: p.collocations || '', note: p.note || '', date: p.date || date || U.todayISO(), sessionId: p.sessionId ?? (sessionId || null) };
-    const showMore = (isEdit || !!p.example || !!p.note || !!p.collocations) && (c.ipa || c.pos || c.example || c.collocations || c.note);
+    const showMore = (isEdit || !!p.example || !!p.note || !!p.collocations || !!p.exampleNote) && (c.ipa || c.pos || c.example || c.collocations || c.note || p.exampleNote);
 
     const body = html`${isEdit ? html`<div data-detail-box>${wordDetail(state, card)}</div>` : ''}<form class="stack" id="vocab-form" novalidate>
       ${isEdit ? html`<h3 class="section-title">Sửa từ</h3>` : ''}
@@ -202,7 +202,7 @@
         <div class="form-grid" style="margin-top:14px">
           ${field('Từ loại', html`<select class="input" name="pos"><option value="">—</option>${T.POS.map((x) => html`<option value="${x.id}"${attr('selected', c.pos === x.id)}>${x.label} ${x.full}</option>`)}</select>`)}
           ${field('Phiên âm', html`<div class="input-row"><input class="input" name="ipa" value="${c.ipa}" placeholder="/ˌriːɪmˈbɜːrs/" lang="en">${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-ipa title="Tìm trên Wiktionary (gửi từ tiếng Anh ra mạng)">Tìm phiên âm</button>` : ''}</div><div data-ipa-check hidden aria-live="polite"></div>`, { hint: TA.wordTools.available() ? 'Phiên âm tự tìm lấy từ Wiktionary, theo từ loại và giọng trong Cài đặt → Phát âm; huy hiệu cho biết đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' : 'Huy hiệu cho biết phiên âm đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' })}
-          ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
+          ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>${p.exampleNote ? html`<span class="field__hint" data-example-note>${p.exampleNote}</span>` : ''}`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
           ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`, { full: true })}
           ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="Mẹo nhớ, từ đồng nghĩa, bẫy thường gặp…">`, { full: true })}
           ${field('Ngày học', html`<input class="input" type="date" name="date" value="${c.date}" required>`)}
@@ -975,10 +975,10 @@
         const loadCsvFile = async (file) => {
           if (!file) return;
           try {
-            const txt = await U.readFileAsText(file);
-            form.csvText.value = txt;
+            const { text, encoding } = await U.readTextFile(file);
+            form.csvText.value = text;
             csvFileName.hidden = false;
-            csvFileName.textContent = `Đã đọc tệp: ${file.name} (${U.fmtBytes(file.size)})`;
+            csvFileName.textContent = `Đã đọc tệp: ${file.name} (${U.fmtBytes(file.size)})${encoding === 'windows-1258' ? '. Tệp không phải UTF-8 nên Nhịp đã tự đổi mã chữ: xem lại dấu tiếng Việt ở bảng dưới trước khi thêm. Nếu sai dấu, mở tệp bằng Excel rồi lưu lại kiểu "CSV UTF-8".' : ''}`;
             reparseCsv();
           } catch (err) {
             TA.ui.toast(`Không đọc được tệp: ${err?.message || 'lỗi tệp'}`, { type: 'error' });

@@ -269,6 +269,20 @@
     return room ? Math.round(room + 12) : 20;
   }
 
+  /**
+   * Đỉnh thanh chấm thẻ khi nó nằm sát đáy và rộng tới chỗ nút nổi (màn hẹp). Mặt trước thẻ chưa có thanh chấm: giữ mức của thẻ trước,
+   * để nút không nhảy lên nhảy xuống theo từng thẻ.
+   */
+  let gradeRoom = 0;
+  function gradeTop(w, h) {
+    const q = (s) => (document.querySelector ? document.querySelector(s) : null);
+    const bar = q('.review-shell .grades');
+    if (!bar) { if (!q('.review-shell [data-action="flip"]')) gradeRoom = 0; return gradeRoom ? h - gradeRoom : NaN; }
+    const r = bar.getBoundingClientRect();
+    gradeRoom = r.height > 0 && r.bottom > h - 76 && r.right > w - 76 ? h - r.top : 0;
+    return gradeRoom ? r.top : NaN;
+  }
+
   /** Khung để đặt nút: kích thước cửa sổ, chỗ chừa cho thanh đầu trang (trên) và tab bar di động, thanh nghe (dưới). */
   function bounds() {
     const header = document.querySelector && document.querySelector('.app-header');
@@ -280,6 +294,7 @@
       const r = n && !n.hidden && n.getBoundingClientRect ? n.getBoundingClientRect() : null;
       return r && r.height > 0 ? r.top : NaN;
     });
+    tops.push(gradeTop(num(window.innerWidth, 1024), h));
     return {
       w: num(window.innerWidth, 1024), h, margin: 12,
       top: Math.round((hr && hr.height > 0 ? Math.min(120, Math.max(0, hr.bottom)) : 60) + 8),
