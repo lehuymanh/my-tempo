@@ -813,7 +813,7 @@
 .recall b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .review-keys { text-align: center; margin-top: var(--sp-3); }
 @media (hover: none) { .review-keys { display: none; } }   /* màn cảm ứng: gợi ý phím tắt không có nghĩa */
-/* Màn thấp (laptop phóng 150%, cửa sổ nhỏ): hàng nút chấm mỏng lại để mặt sau thẻ còn chỗ đọc */
+/* Màn thấp: hàng nút chấm mỏng lại */
 @media (max-height: 560px) {
   .review-shell .flash__back, .review-shell .flash__back-text { gap: var(--sp-2); }
   .review-shell .grade { flex-direction: row; justify-content: center; flex-wrap: wrap; column-gap: var(--sp-2); padding: 6px; }
@@ -2399,7 +2399,7 @@ dialog.mm-lightbox-dialog::backdrop {
 
 /* Nhập CSV/TSV/Anki có xem trước cột & bộ từ theo sách */
 .csv-preview {
-  margin: 0;          /* .table-wrap kéo ra sát mép thẻ; ở đây là một khung có viền, phải thẳng lề với các ô */
+  margin: 0;          /* khung có viền, thẳng lề với các ô */
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -2717,7 +2717,7 @@ dialog.mm-lightbox-dialog::backdrop {
   font-size: var(--fs-xs);
   max-width: 100%;
   min-width: 0;
-  /* từ hoặc nghĩa dài thì xuống dòng trong thẻ, không đẩy trang tràn ngang */
+  /* từ dài thì xuống dòng trong thẻ */
   height: auto;
   min-height: 24px;
   white-space: normal;

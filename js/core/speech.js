@@ -281,7 +281,7 @@
         // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
         const eng = await TA.sw.status();
         if (!eng || eng.state !== 'ready') {
-          // 'missing' của bộ máy (chưa cài Nói & Viết) khác 'missing' của giọng đọc (chưa tải): không cho bấm tải khi chưa có bộ máy
+          // Chưa cài bộ máy Nói & Viết thì chưa tải được giọng đọc
           const info = { state: !eng ? 'stopped' : eng.state === 'missing' ? 'no-engine' : eng.state, message: (eng && eng.message) || '' };
           if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
           return info;
@@ -352,7 +352,7 @@
     if (s) { try { s.cancel(); } catch { /* bỏ qua */ } }
   }
 
-  // Mở nhiều cửa sổ Nhịp: cửa sổ vừa bấm nghe được đọc, cửa sổ khác đang đọc thì im (không có BroadcastChannel thì mỗi cửa sổ tự lo)
+  // Cửa sổ vừa bấm nghe được đọc, cửa sổ khác đang đọc thì im
   let others = null;
   try { others = typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel('nhip-tieng') : null; } catch { /* bỏ qua */ }
   if (others) others.onmessage = () => { if (speaking || pending || (current && !current.ended)) stop(); };

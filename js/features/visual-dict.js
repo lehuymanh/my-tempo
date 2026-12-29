@@ -199,10 +199,7 @@
     document.querySelectorAll('[data-vd-import]').forEach((b) => { b.disabled = !!disabled; });
   };
 
-  /**
-   * Nhập một tệp gói sách đã chọn: nói rõ gói mới hay cũ hơn bản đang có rồi hỏi → gửi kèm thẻ tiến độ → nạp lại danh mục.
-   * Dùng ở trang này và ở nút "+ Thêm → Nhập gói .zip" của trang Đề & sách (TA.bookPack).
-   */
+  /** Nhập gói sách: so với bản đang có, hỏi, gửi, nạp lại danh mục (TA.bookPack). */
   async function importBookFile(file) {
     if (!file || importing) return false;
     let q;

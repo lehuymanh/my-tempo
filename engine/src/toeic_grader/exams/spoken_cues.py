@@ -10,8 +10,8 @@ from typing import Any
 import numpy as np
 
 SAMPLE_RATE = 16000
-PART_S = 300.0  # heard at a time, so that other work can use the speech model in between
-OVERLAP_S = 5.0  # each part repeats this much, so that no phrase is cut
+PART_S = 300.0  # heard at a time, to let other work use the speech model
+OVERLAP_S = 5.0  # keeps a phrase on the join whole
 SAME_CUE_S = 2.0
 
 Hear = Callable[[np.ndarray], list[dict[str, Any]]]
@@ -24,7 +24,7 @@ class Cue:
 
 
 def _kind(said: list[str]) -> str | None:
-    """Kind of the command in the words after "begin"; None when it is not one."""
+    """Kind of the command after "begin", None when it is not one."""
     if not said or "now" not in said[1:4]:
         return None
     if said[0] == "reading":
@@ -35,7 +35,7 @@ def _kind(said: list[str]) -> str | None:
 
 
 def find_cues(words: list[dict[str, Any]]) -> list[Cue]:
-    """The commands that start a preparation or an answer, from words with times."""
+    """The commands that start a preparation or an answer."""
     said = [re.sub(r"[^a-z]", "", str(w["w"]).lower()) for w in words]
     cues: list[Cue] = []
     for i, word in enumerate(said):
@@ -51,7 +51,7 @@ def find_cues(words: list[dict[str, Any]]) -> list[Cue]:
 def listen_in_parts(
     audio: np.ndarray, hear: Hear, stop: Callable[[], bool] = lambda: False, part_s: float = PART_S
 ) -> list[dict[str, Any]]:
-    """Words of a long soundtrack, heard part by part; parts meet in the middle of the overlap."""
+    """Words of a long soundtrack, heard in overlapping parts."""
     total = len(audio) / SAMPLE_RATE
     out: list[dict[str, Any]] = []
     t0 = 0.0

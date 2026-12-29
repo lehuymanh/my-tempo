@@ -197,7 +197,7 @@
     return true;
   }
 
-  /** Thân con vật đứng tại chân (x, y) có đè lên chữ của trang không? true = không che chữ nào. */
+  /** Con vật đứng tại (x, y) không che chữ nào của trang. */
   function khongCheChu(x, y, c) {
     if (typeof document.elementsFromPoint !== 'function') return true;
     const x1 = x - c * 0.34, x2 = x + c * 0.34, y1 = y - c * 0.72, y2 = y + c * 0.02;   // kể cả cánh, tay dang ra
@@ -980,7 +980,7 @@
   function khoaThi() {
     try {
       if (TA.router && typeof TA.router.isExamLocked === 'function' && TA.router.isExamLocked()) return true;
-      // Cửa sổ hẹp: đang ôn thẻ, làm bài thì các nút chấm nằm sát đáy, không còn chỗ trống cho con vật đậu
+      // Cửa sổ hẹp đang ôn hoặc làm bài: không còn chỗ đậu
       if (rongKhung() < LV.HEP && document.body.classList.contains('is-focus')) return true;
       return !!document.querySelector('[data-shadow-rec][aria-pressed="true"]');   // đang ghi âm ở Chép chính tả
     } catch { return false; }

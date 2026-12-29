@@ -1,11 +1,11 @@
-"""Dùng chung cho script kiểm thử qua trình duyệt (tools/*-e2e.py, tools/ui-smoke.py): cờ trình duyệt và môi trường máy chủ thử."""
+"""Cờ trình duyệt và môi trường máy chủ thử cho các script e2e."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-# Thiếu cờ này, mỗi lần mở Edge ẩn là một lần đăng nhập Windows sai; đủ 10 lần trong 10 phút thì tài khoản bị khoá.
+# Thiếu cờ này, mỗi lần mở Edge ẩn là một lần đăng nhập Windows sai.
 CO_TRINH_DUYET = ["--disable-features=AutofillAiWalletPrivatePasses"]
 
 

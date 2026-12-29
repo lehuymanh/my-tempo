@@ -233,24 +233,21 @@
   const luotCuoi = (state, id) => { for (let i = state.reviewLog.length - 1; i >= 0; i--) if (state.reviewLog[i].c === id) return i; return -1; };
   const khoaLuot = (r) => (r ? [r.t, r.g, r.i, r.p, r.r, r.k].join('|') : '');
 
-  /** Lượt chấm gần nhất của thẻ (theo loại) là "Quên": đang học lại, công thức trong ngày cho 100% nhưng nói vậy là sai với người học. */
+  /** Lượt chấm gần nhất của thẻ là "Quên": đang học lại. */
   function justForgot(state, cardId, kind = 'main') {
     const log = state.reviewLog || [];
     for (let i = log.length - 1; i >= 0; i--) if (log[i].c === cardId && (log[i].k || 'main') === kind) return log[i].g === 1;
     return false;
   }
 
-  /** Ảnh chụp trước khi chấm một thẻ, để undo() trả lại (chấm nhầm Quên thành Nhớ thì lịch lệch hàng tuần). */
+  /** Ảnh chụp trước khi chấm một thẻ, dùng cho undo(). */
   function mark(state, cardId, { today = U.todayISO() } = {}) {
     const item = state.vocab.find((c) => c.id === cardId);
     if (!item) return null;
     return { id: cardId, today, srs: banSao(item.srs), cards: banSao(item.cards), daily: banSao(state.daily[today]), last: khoaLuot(state.reviewLog[luotCuoi(state, cardId)]) };
   }
 
-  /**
-   * Bỏ lượt chấm vừa rồi: thẻ, số liệu ngày, nhật ký về như lúc mark(). Chỉ làm khi đó còn là lượt cuối của cả nhật ký và thẻ chưa bị chấm
-   * thêm (cửa sổ khác); không thì trả false, không đổi gì.
-   */
+  /** Bỏ lượt chấm vừa rồi, trả sổ về lúc mark(). false: đã có lượt chấm khác sau đó, không đổi gì. */
   function undo(state, m) {
     const item = m && state.vocab.find((c) => c.id === m.id);
     const at = item ? luotCuoi(state, m.id) : -1;

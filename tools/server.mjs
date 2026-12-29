@@ -766,7 +766,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     return fail(res, 404, 'không có đường dẫn này');
   }
 
-  // ---------- Gói đề, gói sách: so với bản đang có trước khi gửi, và tiến độ lúc đang cài ----------
+  // ---------- Gói đề, gói sách: so phiên bản, tiến độ ----------
   let packJob = null;   // { kind, phase: 'send' | 'unpack' | 'build', done, total } trong lúc máy chủ nhận và cài gói
   const packStep = (kind) => (phase, done, total) => { packJob = { kind, phase, done, total }; };
   async function apiPacksCheck(req, res) {

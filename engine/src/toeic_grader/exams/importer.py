@@ -847,8 +847,7 @@ class ImportJobs:
         on_marked: Callable[[Path], object] | None = None,
         listen: Callable[[Any, Callable[[], bool]], list[dict[str, Any]]] | None = None,
     ) -> None:
-        """`on_marked(video)` runs after automatic marks were saved (starts the auto split);
-        `listen(audio, stop)` gives the words of a soundtrack."""
+        """`on_marked(video)` runs after marks were saved; `listen(audio, stop)` gives words."""
         self.exams_dir = exams_dir
         self.max_minutes = max_minutes
         self.enabled = enabled

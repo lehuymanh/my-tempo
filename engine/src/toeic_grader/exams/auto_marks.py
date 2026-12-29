@@ -46,7 +46,7 @@ FREQ_CLUSTER_HZ = 50.0
 MIN_CLUSTER_EVENTS = 4
 MAX_CLUSTER_EVENTS = 90  # a sound heard more often than this is music, not the exam beep
 MAX_GROUPS = 6  # sounds tried as the exam beep
-# Chimes and telephone-like beeps are chords: a few steady partials instead of one pure tone.
+# Chimes and two-tone beeps: a few steady partials instead of one pure tone
 CHORD_PEAKS = 3
 MIN_CHORD_SHARE = 0.75  # energy share of the strongest partials
 MIN_CHORD_EVENTS = 8
@@ -100,7 +100,7 @@ MIN_END_BEEPS = 6  # the bonus counts only for videos that really beep at the en
 # mismatch; with this many mismatches the marks are returned but not called ready.
 LONG_MISMATCH_S = 20.0
 CUE_BEEP_S = (-0.5, 2.5)  # a beep this far after a spoken command marks the same moment
-CUE_PREP_S = 9.0  # Q5-10: a spoken "Begin preparing now" at most this long before the answer
+CUE_PREP_S = 9.0  # Q5-10: longest time from "Begin preparing now" to the answer
 MIN_PLAY_S = 3.0  # a question prompt shorter than this means its beeps were mismatched
 SHORT_WINDOW_RATIO = 0.6  # an answer window this short, while most are full, is doubtful
 FULL_WINDOW_RATIO = 0.8
@@ -256,7 +256,7 @@ def dominant_beeps(events: list[ToneEvent]) -> tuple[float | None, list[ToneEven
 
 
 def beep_groups(events: list[ToneEvent]) -> list[list[ToneEvent]]:
-    """Tones grouped by frequency, the most common first, without music and one-off sounds."""
+    """Tones grouped by frequency, the most common first."""
     left = sorted(events, key=lambda e: e.start)
     groups: list[list[ToneEvent]] = []
     while left and len(groups) < MAX_GROUPS:
@@ -271,7 +271,7 @@ def beep_groups(events: list[ToneEvent]) -> list[list[ToneEvent]]:
 
 
 def detect_chords(x: np.ndarray, sr: int = SAMPLE_RATE) -> list[list[ToneEvent]]:
-    """Groups of one short chord (chime, two-tone beep) repeated at the same level and length."""
+    """Groups of one short chord repeated at the same level and length."""
     n_frames = max(0, 1 + (len(x) - FRAME) // HOP)
     window = np.hanning(FRAME).astype(np.float32)
     freqs = np.fft.rfftfreq(FRAME, 1.0 / sr)
@@ -351,10 +351,7 @@ def _sliding_db(blocks: np.ndarray, width: int) -> np.ndarray:
 
 
 def find_buried(x: np.ndarray, known: list[ToneEvent], sr: int = SAMPLE_RATE) -> list[ToneEvent]:
-    """`known` beeps plus the ones hidden in noise: same frequency, level and length.
-
-    A beep lasts long enough for a very narrow filter; crowd noise in that filter is weak.
-    """
+    """`known` beeps plus the ones hidden in noise, found with a very narrow filter."""
     long = float(np.median([b.duration for b in known])) - FRAME / sr
     width = max(5, round(0.9 * long * sr / HOP))
     if len(x) // HOP <= width:
@@ -468,7 +465,7 @@ def _base_gap_score(prev: _Label, cur: _Label, gap: float) -> float:
 
 @dataclass(frozen=True)
 class _Style:
-    """How a video spends its time: which parts of the official schedule it keeps."""
+    """Which parts of the official schedule a video keeps."""
 
     name: str
     prep: bool  # keeps the 45 s preparations and the 45 s of reading
@@ -489,7 +486,7 @@ SHORT_COUNTDOWN_S = 10.0  # longest countdown of a video that cuts the preparati
 
 
 def _expected_gap(prev: _Label, cur: _Label, style: _Style) -> tuple[float, float]:
-    """(shortest, longest) time from label `prev` to label `cur` in a video of this style."""
+    """(shortest, longest) time from `prev` to `cur` in a video of this style."""
     lo = hi = 0.0
     if prev.kind != "resp":  # the answer beep of prev.q was not found
         lo = hi = (STANDARD[prev.q].prep_s if prev.kind == "prep" else INFO_READING_S) * style.prep
@@ -524,7 +521,7 @@ def _style_penalty(prev: _Label, cur: _Label, gap: float, style: _Style) -> floa
 def fit_schedule(
     beeps: list[ToneEvent], runs: list[float] | None = None
 ) -> dict[_Label, ToneEvent]:
-    """Assign beeps to schedule labels with the video style that explains the timing best."""
+    """Assign beeps to schedule labels with the best fitting video style."""
     return fit_with_doubts(beeps, runs)[0]
 
 
@@ -534,8 +531,8 @@ def fit_with_doubts(
 ) -> tuple[dict[_Label, ToneEvent], list[int], float]:
     """(assignment, questions in doubt, score) of the best style.
 
-    An answer is in doubt when a fit nearly as good puts it elsewhere, when no known style
-    explains the video, or when the beeps are evenly spaced.
+    In doubt: a fit nearly as good puts the answer elsewhere, no style fits, or the beeps are
+    evenly spaced.
     """
     fits = []
     for style, cost in [*((st, st.handicap) for st in STYLES), (None, FREE_HANDICAP)]:
@@ -570,8 +567,7 @@ def _fit(
 ) -> tuple[float, dict[_Label, ToneEvent]]:
     """Best assignment and its score.
 
-    Dynamic programme over (last assigned label, its beep). An optional label is skipped for
-    free, a missing answer costs MISSING_RESPONSE, an unused beep costs SKIP_EVENT.
+    Dynamic programme over (last assigned label, its beep).
     """
     labels = _labels()
     n = len(beeps)
@@ -959,7 +955,7 @@ def _late_prep_beeps(
 
 
 def _with_cues(beeps: list[ToneEvent], cues: list[Cue]) -> list[ToneEvent]:
-    """Beeps marked with what is said at them, plus an event for each command without a beep."""
+    """Beeps with what is said at them, plus an event for each command without a beep."""
     length = float(np.median([b.duration for b in beeps])) if beeps else 0.4
     out = list(beeps)
     for cue in cues:

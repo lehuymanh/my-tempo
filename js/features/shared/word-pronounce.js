@@ -2,7 +2,7 @@
   'use strict';
   const { html } = TA.h;
 
-  /** Float32Array PCM ở nhịp của mic thành WAV 16-bit mono 16 kHz (bộ lọc và bộ ghi chung với phòng Nói). */
+  /** PCM của mic thành WAV 16-bit mono 16 kHz. */
   function encodeWav16k(samples, inputRate) {
     const R = TA.swRecorder;
     return R.encodeWav(R.resampleTo16k(samples, inputRate || R.TARGET_RATE));

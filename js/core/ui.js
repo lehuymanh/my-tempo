@@ -21,7 +21,7 @@
 
   const TOAST_MAX = 3;
   let live = [];   // thông báo đang hiện, cũ trước
-  /** Nhiều thông báo liền nhau xếp chồng che nút bấm: quá 3 thì bỏ cái cũ nhất, ưu tiên giữ lỗi và cái còn nút Hoàn tác. */
+  /** Quá 3 thông báo thì bỏ cái cũ nhất, ưu tiên giữ lỗi và cái có nút Hoàn tác. */
   function trimToasts() {
     while (live.length > TOAST_MAX) (live.slice(0, -1).find((t) => !t.keep) || live[0]).remove();
   }
@@ -239,7 +239,7 @@
             <button type="button" class="btn ${danger ? 'btn--danger-solid' : 'btn--primary'}" value="ok">${confirmLabel}</button>
           </div>
         </dialog>`);
-      // Mở từ một mục trong menu thả: menu đóng lại nên mục đó không nhận lại tiêu điểm được, trả về nút mở menu
+      // Mở từ mục trong menu thả: trả tiêu điểm về nút mở menu
       const from = document.activeElement, menu = from && from.closest ? from.closest('.menu[id]') : null;
       document.body.appendChild(dlg);
       // Hộp hỏi tự đóng khi rời sang trang khác; vẽ lại cùng trang (query/sync) thì giữ nguyên.

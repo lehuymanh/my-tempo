@@ -250,7 +250,7 @@
 .dict-ext__link:active { transform: scale(0.97); }
 @media print { .dict-ext { display: none; } }
 
-/* Lượt tra trực tuyến đang chờ hoặc lỗi: nằm trên phần tra trên máy, có nút Huỷ / Thử lại */
+/* Lượt tra trực tuyến đang chờ hoặc lỗi */
 .dict-net { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
 .dict-net > svg { flex: none; }
 .dict-net > span { flex: 1 1 220px; }

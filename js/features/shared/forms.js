@@ -112,7 +112,7 @@
       e.stopPropagation();
       ask();
     };
-    // Back, liên kết: router hỏi trước khi đổi trang (đổi trang là đóng panel); tải lại, đóng cửa sổ: trình duyệt hỏi
+    // Đổi trang thì router hỏi, đóng cửa sổ thì trình duyệt hỏi
     const onUnload = (e) => { if (el.isConnected && dirty()) e.preventDefault(); };
     const offLayer = TA.router && TA.router.guardLayer ? TA.router.guardLayer(() => (el.isConnected && dirty()
       ? { title: 'Bỏ nội dung đang nhập?', message, confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true } : null)) : () => {};
@@ -389,7 +389,7 @@
           };
           try {
             if (!wantOnline) { show(await W.dict(word, form.pos.value)); return; }
-            // Tra trực tuyến có thể rất lâu khi mạng yếu: hiện ngay phần trên máy, phần trên mạng về sau thì thay
+            // Hiện ngay phần tra trên máy, phần trên mạng về sau thì thay
             const mine = { word, ctl: typeof AbortController === 'function' ? new AbortController() : null };
             net = mine;
             let here = null;
@@ -414,8 +414,7 @@
           }
         };
         const openMore = () => { const det = form.querySelector('[data-more]'); if (det) det.open = true; };
-        // Ô trống thì điền; ô đang có chữ khác thì hỏi trước khi thay
-        // Trả true khi trong ô đang là `value` (vừa điền hoặc đã có sẵn), false khi người học giữ chữ cũ.
+        // Điền ô trống, ô có chữ khác thì hỏi. true khi ô đang là `value`
         const fillField = async (input, value, label) => {
           const cur = input.value.trim();
           if (cur === value) return true;
@@ -720,7 +719,7 @@
         const initVals = openValues(form);
         initVals.date = initVals.date || c.date;
         initVals.sessionId = initVals.sessionId || null;
-        let asking = false;   // đang có hộp hỏi, hoặc đã lưu xong và panel đang đóng: bấm thêm không lưu lần nữa
+        let asking = false;   // chặn bấm Lưu hai lần
         const save = async (again) => {
           if (asking || !TA.ui.validate(form)) return;
           const v = TA.ui.formValues(form);
@@ -832,7 +831,7 @@
         offClose = () => { rawOffClose(); if (offSpell) offSpell(); if (offNewImg) offNewImg(); clearNewImg(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
-          // Nhật ký chỉ giữ các lượt gần đây (TA.srs.LOG_CAP): từ cũ thì số lần gặp ghi ở thẻ mới đủ
+          // Nhật ký chỉ giữ các lượt gần đây, số lần gặp ở thẻ mới đủ
           const n = Math.max(TA.store.get().reviewLog.filter((r) => r.c === card.id).length, TA.srs.encounters(card) - 1);
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: n ? `Tiến độ ôn của từ này (đã ôn ${n} lượt) cũng bị xoá, không lấy lại được.` : 'Từ này chưa ôn lần nào. Xoá rồi thì không lấy lại được.', confirmLabel: 'Xoá từ', danger: true });
           if (!ok) return;

@@ -1,7 +1,4 @@
-/**
- * So một gói (.zip đề hoặc sách) với bản đang cài: chưa có, giống hệt, mới hơn, cũ hơn hay khác. Chỉ đọc.
- * Nơi cài ghi lại { createdAt, importedAt, print, crc } trong tệp mô tả cạnh dữ liệu; bản cài từ Nhịp cũ chưa có thì so bằng cỡ tệp.
- */
+/** So gói .zip (đề, sách) với bản đang cài: mới, giống, cũ hơn hay khác. Chỉ đọc. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { crc32, printOf } from './zip.mjs';
@@ -22,7 +19,7 @@ function sizes(dir, prefix = '') {
   return out;
 }
 
-/** Tệp trong gói so với tệp trên máy; crc (nếu nơi cài có ghi) bắt được cả tệp đổi ruột mà cỡ không đổi. */
+/** So tệp trong gói với tệp trên máy theo cỡ và CRC. */
 function diffFiles(files, disk, crc) {
   let changed = 0, added = 0;
   const names = new Set();
@@ -34,7 +31,7 @@ function diffFiles(files, disk, crc) {
   return { changed, added, removed: [...disk.keys()].filter((n) => !names.has(n)).length };
 }
 
-/** Cũ hay mới theo ngày tạo gói; bản trên máy không ghi ngày thì chỉ chắc được khi gói tạo sau lúc cài. */
+/** Cũ hay mới theo ngày tạo gói. */
 function byDate(pack, have) {
   const a = Date.parse(pack.createdAt || ''), h = Date.parse(have.createdAt || '');
   if (Number.isFinite(a) && Number.isFinite(h)) return a > h ? 'newer' : a < h ? 'older' : 'different';
@@ -78,7 +75,7 @@ function checkBooks(root, manifest, entries) {
   const stages = cat && Array.isArray(cat.stages) ? cat.stages : [];
   const here = [...new Set(stages.map(bookOf))];
   const packStages = new Set((Array.isArray(manifest.stages) ? manifest.stages : []).map(Number));
-  // Gói một cuốn giữ cuốn kia; gói cả bộ thay hết, cuốn không có trong gói sẽ mất khỏi Từ điển Hình ảnh
+  // Gói một cuốn giữ cuốn kia; gói cả bộ thay hết
   const keeps = one ? here.filter((x) => x !== one) : [];
   const loses = one ? [] : here.filter((x) => !stages.some((s) => bookOf(s) === x && packStages.has(Number(s.stage))));
   const base = { kind: 'sach', pack, keeps, loses };
@@ -99,16 +96,15 @@ function checkBooks(root, manifest, entries) {
   const d = diffFiles(images, disk, rec.crc);
   const clean = !d.changed && !d.added;
   const cat0 = entries.find(([n]) => n === 'catalog.js');
-  // Bản cài từ Nhịp cũ không ghi CRC: ảnh y hệt mà gói khác thì chỉ có thể khác ở chữ, vị trí từ
+  // Bản cài cũ không ghi CRC: ảnh y hệt thì chỉ khác ở chữ
   const diff = { changed: d.changed, added: d.added, removed: 0, text: rec.crc && cat0 ? rec.crc['catalog.js'] !== cat0[2] : clean };
   const same = rec.print ? rec.print === print : have.createdAt ? have.createdAt === pack.createdAt && Number(rec.words) === pack.words && Number(rec.files) === pack.files : clean && have.words === pack.words;
   return { ...base, state: same ? (clean ? 'same' : 'repair') : byDate(pack, have), have, diff };
 }
 
 /**
- * manifest: tệp mô tả trong gói; entries: [[tên, cỡ, crc]] mọi mục của zip (trình duyệt đọc từ cuối tệp, chưa cần gửi gói).
- * → { kind: 'de' | 'sach', state: 'new' | 'same' | 'repair' | 'newer' | 'older' | 'different', pack, have, diff: { changed, added, removed, text }, … }.
- * 'repair': đúng bản đang có nhưng vài tệp trên máy thiếu hoặc đã đổi, nhập lại để chữa.
+ * manifest: tệp mô tả của gói; entries: [[tên, cỡ, crc]].
+ * state: new, same, repair (tệp trên máy thiếu hoặc đã đổi), newer, older, different.
  */
 export function checkPack(root, { manifest, entries } = {}) {
   if (!isObj(manifest) || !Array.isArray(entries) || entries.length > 20000) throw bad('mô tả gói không hợp lệ');

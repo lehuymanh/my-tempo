@@ -7,7 +7,7 @@
   let cleanups = [];
   let leaveGuard = null;
   let guardKeepDom = false; // ctx.guard(fn, { keepDom: true }): chữ chưa lưu nằm trong DOM, vẽ lại cùng trang cũng làm mất
-  let layerGuard = null;    // panel đang mở có chữ chưa lưu (js/features/shared/forms.js askClose): đổi trang là đóng panel, nên hỏi trước
+  let layerGuard = null;    // hỏi trước khi đổi trang vì panel đang mở có chữ chưa lưu
   let bypassGuard = false;
   const guarded = () => !!(layerGuard || leaveGuard);
   const leaveMsg = (dest) => (layerGuard && layerGuard(dest)) || (leaveGuard && leaveGuard(dest)) || null;
@@ -255,7 +255,7 @@
         else if (!a || a === document.body) el = af;
         if (el) {
           el.focus({ preventScroll: true });
-          // Phần tử khớp chìa khoá nhưng lần vẽ này không nhận tiêu điểm được (thẻ ôn vừa chấm): sang [data-autofocus]
+          // Phần tử đó không nhận tiêu điểm được thì sang [data-autofocus]
           if (inPage && el === same && document.activeElement !== el) (af || root).focus({ preventScroll: true });
           if (el === same && focus.start != null && el.setSelectionRange) {
             try { el.setSelectionRange(focus.start, focus.end); } catch { /* input không hỗ trợ */ }

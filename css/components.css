@@ -803,7 +803,7 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
   pointer-events: none;
 }
 
-/* ---------- Tiến độ nhập gói: nổi ở góc, đổi trang vẫn còn, xong thì ở lại tới khi bấm Đóng ---------- */
+/* ---------- Thẻ tiến độ nhập gói ---------- */
 .pack-job {
   position: fixed;
   right: var(--sp-5);

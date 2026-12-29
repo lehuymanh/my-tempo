@@ -251,7 +251,7 @@ _IRREGULAR = {
 
 
 def word_count(text: str) -> int:
-    """Runs of non-space characters with a letter or digit, so a loose "-" or "..." is no word."""
+    """Runs of non-space characters with a letter or digit."""
     return sum(1 for token in text.split() if any(c.isalnum() for c in token))
 
 

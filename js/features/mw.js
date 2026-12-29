@@ -269,10 +269,7 @@
     return room ? Math.round(room + 12) : 20;
   }
 
-  /**
-   * Đỉnh thanh chấm thẻ khi nó nằm sát đáy và rộng tới chỗ nút nổi (màn hẹp). Mặt trước thẻ chưa có thanh chấm: giữ mức của thẻ trước,
-   * để nút không nhảy lên nhảy xuống theo từng thẻ.
-   */
+  /** Đỉnh thanh chấm thẻ ở màn hẹp; chưa có thanh thì giữ mức của thẻ trước để nút không nhảy. */
   let gradeRoom = 0;
   function gradeTop(w, h) {
     const q = (s) => (document.querySelector ? document.querySelector(s) : null);

@@ -1137,7 +1137,7 @@
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa khôi phục được.', { type: 'error', timeout: 8000 });
         }
       });
-      // Bản cũ của gói đề, gói sách: mỗi lần cập nhật giữ một bản, có khi vài trăm MB
+      // Bản cũ giữ lại sau mỗi lần cập nhật gói
       const oldBox = root.querySelector('[data-old-packs]');
       let oldRows = [];
       const paintOld = (rows) => {

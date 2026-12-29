@@ -4,7 +4,7 @@
 
   const { html } = TA.h;
 
-  // Thiếu dưới mức này (máy khựng thoáng qua lúc phân tích nền) thì không ngắt lượt thi: bộ máy vẫn gắn cờ timer_lag cho màn xem lại
+  // Thiếu tiếng dưới mức này thì không ngắt lượt thi
   const MAX_SHORTFALL_S = 1;
   const MAX_GLITCHES = 5;
   const TARGET_DBFS = -24;
@@ -1541,7 +1541,7 @@
           stopTick();
           micChecking = false;
           if (!alive) return false;
-          // Rút mic, tai nghe hết pin ngay trong lúc kiểm: các mức đo trước đó vẫn đẹp nhưng mic đã chết
+          // Mic bị rút hoặc hết pin trong lúc kiểm
           if (typeof rec.ready === 'function' && await rec.ready() === 'mic_ended') {
             throw new Error('Mic đã bị ngắt trong lúc kiểm tra (bị rút, hết pin hoặc bị tắt). Cắm lại mic rồi bấm Cho phép & kiểm tra mic.');
           }
@@ -1554,7 +1554,7 @@
           micReady = true;
           if (micLabel) micLabel.textContent = micProblem() || 'Mic sẵn sàng';
           renderStartScreen();
-          // Nút vừa bấm bị khoá trong lúc kiểm nên mất tiêu điểm: đưa sang việc kế tiếp
+          // Đưa tiêu điểm sang việc kế tiếp
           const next = stageEl && stageEl.querySelector('[data-sw-sp-begin]');
           if (next && !next.disabled && lostFocus()) next.focus({ preventScroll: true });
           ok = true;

@@ -425,7 +425,7 @@
     V: 'Răng trên chạm nhẹ môi dưới, rung dây thanh; không đọc thành /b/ hay /j/.',
   });
 
-  /** Số từ như word_count của bộ máy: cụm không có khoảng trắng và có ít nhất một chữ hoặc số (dấu "-", "..." đứng riêng không tính). */
+  /** Số từ như word_count của bộ máy: cụm có ít nhất một chữ hoặc số. */
   function countWords(text) {
     return String(text || '').split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
   }

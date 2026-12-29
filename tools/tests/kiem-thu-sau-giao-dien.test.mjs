@@ -1,7 +1,4 @@
-/**
- * Đợt kiểm thử sâu 29/12/2026 (docs/thu-nghiem/2026-12-29-qa/): phần cần trình duyệt thật.
- * Mở thẳng index.html; không có Chromium (NHIP_TEST_CHROMIUM) thì tự bỏ qua. Phần không cần trình duyệt ở kiem-thu-sau.test.mjs.
- */
+/** Đợt kiểm thử 29/12/2026 (docs/thu-nghiem/2026-12-29-qa/), phần cần Chromium (NHIP_TEST_CHROMIUM). */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -616,7 +613,7 @@ test('C-12: tạo thẻ từ lỗi sai chưa có đáp án thì nói rõ thẻ c
   await xong(p);
 });
 
-// ---------- Audit giao diện từng màn với dữ liệu nặng (docs/thu-nghiem/2026-12-29-qa/H-giao-dien.md) ----------
+// ---------- Giao diện từng màn với dữ liệu nặng (H-giao-dien.md) ----------
 const DAI = ['Pneumonoultramicroscopicsilicovolcanoconiosis', 'take something into consideration when making a decision'];
 const tran = (p) => p.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 

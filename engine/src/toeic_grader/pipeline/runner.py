@@ -125,10 +125,7 @@ class Analyzer:
     def narration(
         self, audio: Any, stop: Callable[[], bool] = lambda: False
     ) -> list[dict[str, Any]]:
-        """Words of a whole video; [] when the speech model is not on this computer.
-
-        The last video is remembered: the marking page asks again after an import.
-        """
+        """Words of a whole video (the last one is remembered); [] without the speech model."""
         from toeic_grader.exams.spoken_cues import listen_in_parts
 
         if self.engine is None or not self.engine.model_ready():

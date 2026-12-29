@@ -1,7 +1,4 @@
-/**
- * Đợt kiểm thử sâu 29/12/2026 (docs/thu-nghiem/2026-12-29-qa/): phần chạy được không cần trình duyệt.
- * Phần giao diện ở tools/tests/kiem-thu-sau-giao-dien.test.mjs.
- */
+/** Đợt kiểm thử 29/12/2026 (docs/thu-nghiem/2026-12-29-qa/), phần không cần trình duyệt. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

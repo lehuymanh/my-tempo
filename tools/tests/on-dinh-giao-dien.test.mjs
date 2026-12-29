@@ -413,7 +413,7 @@ test('2. Đọc theo: vẫn ghi âm bình thường khi còn ở trang; bản gh
 });
 
 // ============================================================================
-// 7. Đợt kiểm thử sâu 29/12/2026 (D-luyen-noi.md): rút mic lúc kiểm, tiêu điểm sau khi kiểm, máy khựng nhẹ giữa lượt thi
+// 7. Đợt kiểm thử 29/12/2026 (D-luyen-noi.md): mic, tiêu điểm, máy khựng
 // ============================================================================
 
 test('D-03: mic bị rút trong lúc kiểm tra thì báo mic bị ngắt và không mở nút Bắt đầu', async () => {

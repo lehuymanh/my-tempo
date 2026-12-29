@@ -13,7 +13,7 @@
   const LIMIT = { spell: 20000, net: 90000 };
   async function get(url, ms = LIMIT.net, stop) {
     const late = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
-    // `stop`: người học bấm Huỷ. Trình duyệt chưa có AbortSignal.any thì chỉ còn nút Huỷ, không có hạn chờ
+    // `stop`: người học bấm Huỷ. Thiếu AbortSignal.any thì không có hạn chờ
     const signal = stop && late && typeof AbortSignal.any === 'function' ? AbortSignal.any([stop, late]) : stop || late;
     let r;
     try { r = await fetch(url, { credentials: 'same-origin', signal }); } catch (e) {

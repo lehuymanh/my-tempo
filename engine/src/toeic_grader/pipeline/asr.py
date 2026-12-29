@@ -291,7 +291,7 @@ class AsrEngine:
         )
 
     def quick_words(self, audio: np.ndarray) -> list[dict[str, Any]]:
-        """Words with times, decoded fast (for finding spoken directions, not for grading)."""
+        """Words with times, decoded fast; not for grading."""
         with self._lock:
             if self._model is None:
                 self._model = self._load()

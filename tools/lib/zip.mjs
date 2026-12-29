@@ -73,7 +73,7 @@ export function scanZip(buf) {
   }
 }
 
-/** Dấu của ruột gói: SHA-256 của tên, cỡ, CRC mọi mục trừ tệp mô tả (đóng gói lại hôm khác mà ruột y hệt thì cùng dấu). */
+/** Dấu của ruột gói: SHA-256 của tên, cỡ, CRC mọi mục trừ tệp mô tả. */
 export function printOf(entries, manifestName) {
   const lines = entries.filter(([n]) => n !== manifestName).map((e) => e.join(':')).sort();
   return crypto.createHash('sha256').update(lines.join('\n')).digest('hex');

@@ -7,7 +7,7 @@
 
   const U = TA.util;
 
-  /** Đề tự nộp lúc hết giờ mà chưa trả lời câu nào (máy ngủ, bỏ dở): không phải một buổi học. */
+  /** Đề tự nộp khi hết giờ mà chưa trả lời câu nào: không tính là buổi học. */
   function leftBlank(ex) {
     const a = (ex.attempts || []).at(-1);
     return !!(a && a.exam && a.exam.auto) && !Object.values(a.answers || {}).some((x) => x && x.chosen >= 0);
@@ -119,7 +119,7 @@
   function focus(state, today = U.todayISO()) {
     const tips = [];
     const q = TA.srs.buildQueue(state, { today });
-    // Cùng số với nút Ôn tập và Gợi ý hôm nay (đã tính giới hạn lượt ôn mỗi ngày); còn dồn lại thì nói cả số dồn
+    // Cùng số với nút Ôn tập; còn dồn lại thì nói cả số dồn
     if (q.due.length) tips.push({ icon: 'repeat', tone: 'accent', text: `${q.due.length} thẻ từ vựng cần ôn hôm nay${q.totalDue > q.due.length ? ` (đang dồn ${q.totalDue} thẻ)` : ''}`, href: '#/review', cta: 'Ôn ngay' });
 
     const parts = TA.exercises.partStats(state, { today }).filter((p) => p.total >= 10 && p.pct != null);

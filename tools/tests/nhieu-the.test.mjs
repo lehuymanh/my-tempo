@@ -1,8 +1,4 @@
-/**
- * Mở nhiều cửa sổ Nhịp cùng lúc (docs/thu-nghiem/2026-12-29-qa/G-persona-nhieu-viec.md): trình duyệt chỉ cho 6 kết nối tới một máy chủ,
- * nên các cửa sổ dùng chung một luồng sự kiện; thao tác chưa gửi của cửa sổ đã đóng được cửa sổ còn mở gửi thay.
- * Cần Chromium thật (NHIP_TEST_CHROMIUM), không có thì tự bỏ qua.
- */
+/** Mở nhiều cửa sổ Nhịp cùng lúc (G-persona-nhieu-viec.md). Cần Chromium (NHIP_TEST_CHROMIUM). */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

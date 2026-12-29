@@ -425,7 +425,7 @@
     });
   }
 
-  /** Xoá dữ liệu thì chữ viết dở giữ riêng ở trình duyệt cũng phải đi theo. */
+  /** Xoá cả chữ viết dở giữ riêng ở trình duyệt. */
   function dropLocalDrafts(prefixes) {
     try {
       const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));

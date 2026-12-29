@@ -224,8 +224,7 @@ def trim_prompt_starts(video: Path, items: list[dict[str, Any]]) -> dict[int, fl
 def suggest_for_video(video: Path, listen: Listen | None = None) -> MarkSuggestion:
     """Draft marks from the beeps, then trim each prompt's start by the picture.
 
-    `listen` gives the words of the soundtrack; it is slow, so it is called only when the beeps
-    leave questions missing or in doubt.
+    `listen` (words of the soundtrack, slow) is called only when the beeps are not enough.
     """
     from toeic_grader.exams.auto_marks import suggest_marks
     from toeic_grader.exams.spoken_cues import find_cues

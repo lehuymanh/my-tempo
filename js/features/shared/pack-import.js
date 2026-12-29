@@ -1,7 +1,4 @@
-/**
- * Nhập gói .zip (đề, sách): đọc phần mô tả ngay trong trình duyệt, hỏi máy chủ gói này mới hay cũ hơn bản đang có, rồi gửi kèm thẻ tiến độ
- * nổi (đổi trang vẫn còn). Dùng chung cho trang Đề & sách và Từ điển Hình ảnh: TA.packs.
- */
+/** Nhập gói .zip (đề, sách): so với bản đang có, hỏi, gửi và hiện thẻ tiến độ. Dùng: TA.packs. */
 (function (TA) {
   'use strict';
 
@@ -20,7 +17,7 @@
   // ---------- Đọc zip trong trình duyệt ----------
   const notZip = () => new Error('Tệp này không phải tệp .zip, hoặc tệp bị hỏng, chép chưa hết.');
 
-  /** Các mục trong zip, đọc thư mục ở cuối tệp (không giải nén, không đọc cả tệp): [{ name, size, csize, crc, method, offset }]. */
+  /** Các mục trong zip, đọc từ cuối tệp: [{ name, size, csize, crc, method, offset }]. */
   async function zipEntries(blob) {
     const size = Number(blob && blob.size) || 0;
     if (size < 22) throw notZip();
@@ -60,7 +57,7 @@
     return new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   }
 
-  /** Mô tả gói và kết quả so với bản đang có (null khi máy chủ không so được: vẫn nhập được, chỉ là hỏi chung chung). */
+  /** Mô tả gói và kết quả so với bản đang có (null khi máy chủ không so được). */
   async function check(file) {
     const entries = await zipEntries(file);
     const e = entries.find((x) => x.name === EXAM) || entries.find((x) => x.name === BOOK);
@@ -92,7 +89,7 @@
     return parts.length ? `Khác nhau: ${parts.join(', ')}.` : '';
   }
 
-  /** Lời hỏi theo từng tình huống: { title, message, confirmLabel, cancelLabel, focusCancel, danger }. */
+  /** Lời hỏi theo tình huống: { title, message, confirmLabel, cancelLabel, focusCancel, danger }. */
   function question(info, file) {
     const name = nameOf(info), noun = isBook(info) ? 'sách' : 'đề';
     const lines = (...xs) => html`${xs.filter(Boolean).map((x, i) => html`${i ? html`<br>` : ''}${x}`)}`;
@@ -203,7 +200,7 @@
   const progress = async () => { try { return await (await fetch('/api/packs/progress', { credentials: 'same-origin', cache: 'no-store' })).json(); } catch { return null; } };
 
   const busy = () => !!job;
-  /** Đang gửi dở mà đóng cửa sổ là phải gửi lại từ đầu; gửi xong thì máy chủ tự làm nốt nên không cần hỏi. */
+  /** Đang gửi mà đóng cửa sổ thì hỏi; gửi xong thì máy chủ tự làm nốt. */
   const onLeave = (e) => { if (job && job.sending) e.preventDefault(); };
 
   function post(url, file, ui) {
@@ -244,10 +241,7 @@
     });
   }
 
-  /**
-   * Gửi gói và theo dõi tới lúc xong. finish(kết quả) chạy ở bước 3 (nạp lại dữ liệu), trả { head, body: [câu], link: { href, label } }.
-   * Lỗi được hiện trong thẻ (explain(err) → [câu]) và trả về null.
-   */
+  /** Gửi gói, theo dõi tới lúc xong rồi gọi finish(kết quả) → { head, body, link }. Lỗi: hiện trong thẻ, trả null. */
   async function run({ url, file, title, finish, explain = (e) => [e.message] }) {
     if (job) { TA.ui.toast('Đang nhập một gói khác. Chờ xong rồi nhập tiếp.', { type: 'info' }); return null; }
     job = { sending: true };

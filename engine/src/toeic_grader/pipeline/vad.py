@@ -73,8 +73,7 @@ MIN_VOICED_FRAMES = 3
 
 
 def has_voice(x: np.ndarray, cfg: VadConfig) -> bool:
-    """Is somebody speaking at all? webrtcvad calls steady noise speech, so a few of its speech
-    frames must also have the harmonic spectrum of a vowel."""
+    """Somebody speaks: some speech frames of webrtcvad also have the spectrum of a vowel."""
     frame = SAMPLE_RATE * cfg.frame_ms // 1000
     mask = run_vad(x, cfg).mask
     frames = x[: len(mask) * frame].reshape(len(mask), frame)[mask]

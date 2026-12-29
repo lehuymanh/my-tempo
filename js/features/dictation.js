@@ -348,7 +348,7 @@
     return run.seed;
   }
 
-  // Chữ đang gõ của từng câu giữ trong phiên trình duyệt: rời trang, tải lại rồi quay lại câu đó thì gõ tiếp được
+  // Chữ đang gõ của từng câu, giữ trong phiên trình duyệt
   const typedKey = () => (run && run.queue && run.queue[run.pos] ? `nhip:dict-typed:${run.id}:${run.queue[run.pos].i}` : '');
   const keepTyped = (text) => { try { const k = typedKey(); if (!k) return; if (String(text || '').trim()) sessionStorage.setItem(k, text); else sessionStorage.removeItem(k); } catch { /* bị chặn */ } };
   const typedBefore = () => { try { return sessionStorage.getItem(typedKey()) || ''; } catch { return ''; } };
@@ -499,7 +499,7 @@
       </div></details>`;
   }
 
-  /** Bỏ mốc đã sửa là mất công đánh dấu, không hoàn tác được: hỏi trước, nói rõ bao nhiêu câu. */
+  /** Hỏi trước khi bỏ các mốc đã sửa. */
   function askDropMarks(rec) {
     const n = segList(rec).filter((s) => retimed(rec, s.i)).length;
     return TA.ui.confirm({

@@ -56,7 +56,7 @@
     return out(m || 'Lỗi không rõ.');
   }
 
-  /** Hỏi (nói rõ mới hay cũ hơn bản đang có), gửi gói đề kèm thẻ tiến độ, rồi nạp đề vào sổ. */
+  /** Nhập gói đề: hỏi, gửi, nạp đề vào sổ. */
   async function importExamFile(file) {
     const { ok, info } = await TA.packs.ask(file, {
       title: 'Nhập gói đề vào sổ?',
@@ -69,7 +69,7 @@
       url: '/api/exam-pack/import', file, title: `${update ? 'Đang cập nhật' : 'Đang nhập'} ${info ? info.pack.title : file.name}`,
       finish(done) {
         TA.bus.emit('content:changed', { via: 'exam-pack' });
-        // Nhập lại vào buổi đã có: phần máy có mà gói để trống được giữ; gói khác đáp án thì gói thắng (ứng dụng báo chấm lại)
+        // Nhập lại vào buổi đã có: giữ phần gói để trống, khác đáp án thì theo gói
         const k = done.kept || {};
         const kept = [k.explain ? `${k.explain} lời giải` : '', k.transcript ? `${k.transcript} lời thoại` : '', k.answer ? `${k.answer} đáp án` : ''].filter(Boolean);
         return {

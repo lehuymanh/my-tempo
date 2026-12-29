@@ -264,7 +264,7 @@ async def check_word_pronunciation(
 
     audio_np = np.asarray(samples, dtype=np.float32) / 32768.0
     if not has_voice(audio_np, _config(request).vad):
-        # The phone model names some sound for every frame, even silence: never score that.
+        # The phone model names a sound even for silence: do not score that.
         return {
             "status": "no_speech",
             "word": clean_word,

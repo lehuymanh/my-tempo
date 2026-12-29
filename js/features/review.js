@@ -8,7 +8,7 @@
 
   let run = null;
 
-  // Ngày của lượt ôn đang dở: còn lại sau khi tải lại trang, để màn bắt đầu mời ôn tiếp
+  // Ngày của lượt ôn đang dở, còn lại sau khi tải lại trang
   const OPEN_KEY = 'nhip:luot-on-do';
   const setOpen = (on) => { try { if (on) sessionStorage.setItem(OPEN_KEY, U.todayISO()); else sessionStorage.removeItem(OPEN_KEY); } catch { /* bỏ qua */ } };
   const wasOpen = () => { try { return sessionStorage.getItem(OPEN_KEY) === U.todayISO(); } catch { return false; } };
@@ -42,7 +42,7 @@
       const recent = U.sortBy(pool, (c) => c.srs.last || '', -1).slice(0, 20);
       items = U.shuffle(recent).map((c) => ({ id: c.id, kind: 'main', relearn: true, practice: true }));
     } else if (moreNew) {
-      // Người học tự xin thêm: lấy thẻ mới kế tiếp, vượt giới hạn mỗi ngày của riêng lần này
+      // Học thêm: lấy thẻ mới kế tiếp, vượt giới hạn mỗi ngày
       items = TA.srs.buildQueue(state, { ignoreLimits: true, env: TA.speech.env() }).fresh.slice(0, moreNew)
         .map((c) => ({ id: c.id, kind: TA.srs.kindOf(c), relearn: false }));
     } else {
@@ -93,7 +93,7 @@
     if (run && run.done) announce(`Xong lượt ôn: ${reviewedCount(run)} thẻ`);
   }
 
-  /** Bỏ lượt chấm vừa rồi, về lại mặt sau của thẻ đó để chấm lại (bấm nhầm Quên thành Nhớ thì lịch lệch cả tuần). */
+  /** Bỏ lượt chấm vừa rồi, về lại mặt sau của thẻ đó. */
   function undo(ctx) {
     const last = run && run.past.pop();
     if (!last) return;
@@ -399,7 +399,7 @@
           run.cardStart = Date.now();
         }
       }
-      // Màn "Xong lượt ôn" để qua nửa đêm: hôm nay có lượt mới, không giữ màn của hôm qua
+      // Màn "Xong lượt ôn" để qua nửa đêm thì về lượt của ngày mới
       if (run && run.done) {
         run.doneDay = run.doneDay || U.todayISO();
         if (run.doneDay !== U.todayISO()) run = null;
@@ -421,7 +421,7 @@
       }
       TA.media.hydrate(root);
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
-      // Thẻ "Điền từ vào câu" cần lõi từ điển mới nhận ra dạng bất quy tắc trong câu ví dụ (go → went)
+      // Thẻ "Điền từ vào câu" cần từ điển để nhận dạng bất quy tắc (go → went)
       if (!run && TA.srs.extraKind(ctx.state) === 'cloze' && TA.dict && !TA.dict.isLoaded()) {
         TA.dict.ensureCore().then(() => { if (!run && root.isConnected) ctx.rerender(); }, () => { /* thiếu lõi: chỉ nhận dạng theo quy tắc */ });
       }

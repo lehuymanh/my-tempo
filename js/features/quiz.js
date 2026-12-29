@@ -38,7 +38,7 @@
   // ---------- Lượt làm dở: lưu vào bài (e.quizRun, cùng mẫu examRun của phòng thi) sau mỗi thao tác ----------
   function saveRun(fresh = false) {
     if (!quiz || quiz.phase !== 'q') return;
-    // Cửa sổ khác cũng đang làm bài này: nhận các câu nó đã trả lời mà cửa sổ này chưa làm, không ghi đè mất
+    // Nhận các câu cửa sổ khác đã trả lời mà cửa sổ này chưa làm
     const old = fresh ? null : (TA.exercises.get(TA.store.get(), quiz.exId) || {}).quizRun;
     if (old && !!old.retry === !!quiz.retry) for (const [id, a] of Object.entries(old.answers || {})) if (!(id in quiz.answers) && quiz.order.includes(id)) quiz.answers[id] = a;
     const snapshot = {
@@ -52,7 +52,7 @@
     }, { quiet: true });
   }
 
-  // Hai cửa sổ gửi sát nhau thì bản ghi sau thắng: vừa nhận dữ liệu của cửa sổ khác mà thiếu câu mình đã trả lời thì gửi bù (đã gộp cả hai)
+  // Bản của cửa sổ khác thiếu câu mình đã trả lời thì gửi bù
   if (TA.bus) TA.bus.on('store:change', (p) => {
     if (!p || p.reason !== 'external' || !quiz || quiz.phase !== 'q') return;
     const r = (TA.exercises.get(TA.store.get(), quiz.exId) || {}).quizRun;

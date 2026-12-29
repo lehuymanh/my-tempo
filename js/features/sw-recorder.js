@@ -207,7 +207,7 @@ registerProcessor("gate-recorder", GateRecorder);
   const MIC_LOW_DBFS = -42;
   // Giọng nói thường không bao giờ có mức trung bình trên -8 dBFS; trên mức này tiếng gần như chắc chắn bị cắt đỉnh (mic khuếch đại quá to).
   const MIC_HOT_DBFS = -8;
-  // Giọng nói lên xuống theo âm tiết (thường trên 10 dB); quạt, máy lạnh, phòng yên thì mức gần như không đổi.
+  // Giọng nói lên xuống theo âm tiết, tiếng nền thì gần như đều
   const MIC_STEADY_DB = 5;
   const MIC_STEADY_MIN = 20;   // đủ khung mới kết luận (khoảng 1 giây)
   function micLevelCheck(levels) {
@@ -402,7 +402,7 @@ registerProcessor("gate-recorder", GateRecorder);
     });
   }
 
-  // Hai cửa sổ Nhịp cùng mở micro thì hai bài lẫn tiếng nhau: báo ở cả hai
+  // Hai cửa sổ Nhịp cùng mở micro: báo ở cả hai
   let mics = null;
   try { mics = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('nhip-mic') : null; } catch { /* bỏ qua */ }
   if (mics) {

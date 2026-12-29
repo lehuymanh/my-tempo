@@ -98,8 +98,7 @@
   // clock: { key: 'các câu của phần', left: giây còn lại } để làm tiếp đúng giờ.
   // attempt: { id, qs } là lượt làm trên bộ máy đang giữ các câu này, để "Khôi phục nháp" dùng lại đúng lượt đó.
   // undefined: giữ mã lượt đã lưu; null: bỏ mã lượt (lượt đã xoá).
-  // Hai cửa sổ cùng mở một đề dùng chung một nháp: chỉ ghi câu mà cửa sổ này đã đổi (entry.draftSeen: chữ cửa sổ này biết đang nằm trong
-  // nháp); cửa sổ kia vừa viết đúng câu đó thì cất bản của nó vào `other` để chọn lại được, không đè mất.
+  // Hai cửa sổ chung một nháp: chỉ ghi câu đã đổi, bản khác của cùng câu cất vào `other`.
   function saveLocalDraft(examId, answersMap, clock, attempt) {
     try {
       const prev = loadLocalDraft(examId);
@@ -574,7 +573,7 @@
         }
         a.dirty = false;
         const body = { answer: a.text, active_s: activeSeconds(q) };
-        // Trình duyệt bỏ qua yêu cầu keepalive quá 64 KB mà không báo: bài dài thì gửi thường, nháp trên máy vẫn giữ đủ
+        // Trình duyệt bỏ qua keepalive quá 64 KB: bài dài thì gửi thường
         const light = keepalive && new TextEncoder().encode(JSON.stringify(body)).length < 60000;
         try {
           await TA.sw.api.put(`/writing/sessions/${encodeURIComponent(sessionId)}/answers/${q}`, body, { keepalive: light });
@@ -962,7 +961,7 @@
 
         area.addEventListener('input', (ev) => {
           const now = performance.now();
-          // Bộ gõ tiếng Việt của Windows gửi insertCompositionText cho từng dấu: tính là đang gõ, để Hoàn tác lùi theo từ chứ không theo dấu
+          // Bộ gõ tiếng Việt cũng tính là đang gõ, để Hoàn tác lùi theo từ
           const typing = ev.inputType === 'insertText' || ev.inputType === 'insertCompositionText';
           if (!typing || ev.data === ' ' || now - a.lastTyped > 1000) remember();
           a.lastTyped = typing ? now : 0;

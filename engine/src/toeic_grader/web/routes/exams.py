@@ -427,10 +427,7 @@ def split_job(request: Request, job_id: str) -> dict[str, Any]:
 
 @router.post("/exam/suggest-marks")
 def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
-    """Draft timing marks from the soundtrack's beeps, or its spoken directions (nothing is saved).
-
-    A sync endpoint: it takes seconds (beeps) to minutes (directions), so it runs in a thread.
-    """
+    """Draft timing marks from the soundtrack (nothing is saved). Slow, so it runs in a thread."""
     from toeic_grader.exams.auto_apply import suggest_for_video
 
     entry = _video_entry(request, id)

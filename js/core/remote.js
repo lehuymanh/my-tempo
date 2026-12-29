@@ -110,7 +110,7 @@
           t[k] = v;
           return true;
         },
-        // pop (hoàn tác lượt chấm nhầm): bỏ lượt đó ở máy chủ. splice cắt lượt cũ cũng xoá các ô cuối, nhưng bản ghi ở đó đã dời lên trước
+        // Bỏ lượt ôn cuối ở máy chủ (hoàn tác lượt chấm)
         deleteProperty(t, k) {
           const x = t[k];
           delete t[k];
@@ -746,9 +746,7 @@
     retryTimer = null;
     if (sse) { try { sse.close(); } catch { /* bỏ qua */ } sse = null; }
   };
-  // Trình duyệt chỉ cho 6 kết nối tới một máy chủ và luồng sự kiện giữ một kết nối suốt lúc trang mở: mỗi cửa sổ một luồng thì cửa sổ
-  // thứ 6 làm mọi cửa sổ đứng im. Nên cả trình duyệt chỉ một cửa sổ (giữ khoá EVENTS_LOCK) mở luồng rồi chuyển lại qua BroadcastChannel;
-  // cửa sổ đó đóng thì khoá nhả, cửa sổ đang chờ nhận thay. Không có Web Locks thì mỗi cửa sổ tự mở như cũ.
+  // Trình duyệt chỉ cho 6 kết nối mỗi máy chủ: một cửa sổ (giữ EVENTS_LOCK) mở luồng sự kiện rồi chuyển cho cửa sổ khác
   const EVENTS_LOCK = 'nhip-events', TAB_LOCK = 'nhip-tab:';
   const locks = typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null;
   let chan = null, linkDown = false;
@@ -757,8 +755,7 @@
   function onEvent(ev, d) {
     if (halted && ev !== 'bye') return undefined;
     if (ev === 'content') { TA.bus.emit('content:changed', { via: 'server' }); return undefined; }
-    // Tab khác (hoặc trợ lý AI) vừa ghi; 'hello' là vừa nối lại, máy chủ báo rev hiện tại. Còn thao tác chưa gửi thì catchUp đánh dấu
-    // và nạp lại ngay sau lần gửi kế (bản ghi sau thắng), không bỏ sót thay đổi của nơi khác.
+    // Cửa sổ khác vừa ghi, hoặc vừa nối lại (hello): tải phần còn thiếu
     if (ev === 'change' || ev === 'hello') return started && d.client !== api.client && Number(d.rev) > rev ? catchUp() : undefined;
     // "Thoát Nhịp" ở một cửa sổ nào đó: mọi cửa sổ hiện tiến trình, rồi màn "Nhịp đã tắt"
     if (ev === 'bye') api.halt();
@@ -815,10 +812,7 @@
   }
   function reopen() { clearTimeout(again401); again401 = 0; reauth().then(connect, connect); }
 
-  /**
-   * Cửa sổ giữ luồng gửi thay thao tác còn chờ của cửa sổ đã đóng (hộp thư đi không còn chủ: chủ nào còn mở thì còn giữ khoá TAB_LOCK),
-   * để người học không phải tải lại trang mới thấy phần vừa sửa.
-   */
+  /** Gửi thay thao tác còn chờ của cửa sổ đã đóng (không còn ai giữ TAB_LOCK của nó). */
   let adoptT = 0;
   function adoptSoon() {
     if (!chan || !locks) return;
@@ -844,7 +838,7 @@
       if (m.ev) onEvent(m.ev, m.d || {});
       else if (typeof m.link === 'boolean') onLink(m.link);
       else if (sse && m.left) adoptSoon();
-      else if (sse && m.kick && again401) reopen();   // hẹn giờ của cửa sổ ẩn bị trình duyệt làm chậm: cửa sổ đang xem nhắc nối lại ngay
+      else if (sse && m.kick && again401) reopen();   // cửa sổ đang xem nhắc cửa sổ ẩn nối lại ngay
     };
     locks.request(TAB_LOCK + api.client, () => new Promise(() => {})).catch(() => {});
     locks.request(EVENTS_LOCK, () => { connect(); return new Promise(() => {}); }).catch(connect);

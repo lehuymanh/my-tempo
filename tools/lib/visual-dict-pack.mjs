@@ -190,7 +190,7 @@ function imagesOf(cat) {
   return out;
 }
 
-/** Phần ghi riêng của các cuốn được giữ lại; bản cài từ Nhịp cũ chỉ biết ngày của đúng cuốn (hoặc cả bộ) ghi trong tệp mô tả. */
+/** Phần ghi riêng của các cuốn được giữ lại. */
 function booksOf(dir, ids) {
   let m = null;
   try { m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8')); } catch { return {}; }
@@ -322,7 +322,7 @@ export function sweepStale(root, { now = new Date(), maxAgeMs = 3600 * 1000 } = 
  * Lỗi bất cứ bước nào: dọn thư mục tạm, trả lại tên cũ; không có gì đổi.
  * Ngoại lệ trung thực: đặt mới lỗi VÀ trả lại bản cũ cũng lỗi → ném lỗi code 'VD_RESTORE_FAILED' (backup, stage), giữ cả hai thư mục.
  * free(dir) → byte trống (tuỳ chọn): kiểm theo cỡ GIẢI NÉN thật (không phải cỡ zip), thiếu chỗ thì status 507, trước khi ghi gì.
- * onProgress('unpack', xong, tổng) theo tệp. Tệp mô tả ghi riêng từng cuốn (books) ngày tạo, ngày nhập, dấu, CRC để so mới hay cũ (pack-info.mjs).
+ * onProgress('unpack', xong, tổng). Tệp mô tả ghi riêng từng cuốn để so phiên bản (pack-info.mjs).
  * Đầu mỗi lần dọn thư mục tạm cũ quá sweepAgeMs (máy chủ chỉ cho một lần nhập chạy một lúc; 0 = dọn hết).
  */
 export async function installPackage(buf, { root, now = new Date(), free = null, sweepAgeMs = 3600 * 1000, onProgress = () => {} }) {

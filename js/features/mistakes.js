@@ -456,7 +456,7 @@
         const [exId, mId] = b.dataset.card.split('|');
         let card;
         TA.store.update((s) => { card = TA.exercises.mistakeToCard(s, exId, mId); });
-        // Lỗi chưa ghi đáp án đúng: mặt sau trống nên thẻ chưa vào lịch ôn, đừng báo như đã xong
+        // Lỗi chưa ghi đáp án đúng thì thẻ chưa vào lịch ôn
         if (card && !String(card.meaning || '').trim()) {
           TA.ui.toast('Đã tạo thẻ, nhưng lỗi này chưa có đáp án đúng nên thẻ chưa vào lịch ôn.', { type: 'info', timeout: 9000, action: { label: 'Điền đáp án', run: () => TA.forms.vocab({ card }) } });
           return;

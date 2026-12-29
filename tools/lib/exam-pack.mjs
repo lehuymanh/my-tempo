@@ -312,7 +312,7 @@ export function mergeLocalSession(pack, local) {
   return { kept, answersChanged, localOnly };
 }
 
-/** Dọn thư mục giải nén dở .tmp/de-nhap-* (máy tắt giữa lúc nhập). Chỉ gọi khi chắc chắn không có lần nhập nào đang chạy. */
+/** Dọn thư mục giải nén dở .tmp/de-nhap-*; chỉ gọi khi không có lần nhập nào đang chạy. */
 export function sweepExamStage(root) {
   const tmp = path.join(root, '.tmp');
   let n = 0;
@@ -328,7 +328,7 @@ const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate(
 /**
  * Giải gói vào content/sessions/<id> và tai-lieu/<id>, rồi gọi build() nếu có.
  * Buổi đã có thì đổi tên thành _cu-<ngày giờ>-<id> (thư mục _ không vào bản build).
- * onProgress(bước, xong, tổng): 'unpack' theo tệp, rồi 'build'. Tệp mô tả được cất cạnh session.json để lần sau so mới hay cũ (pack-info.mjs).
+ * onProgress(bước, xong, tổng); tệp mô tả cất cạnh session.json để so phiên bản (pack-info.mjs).
  */
 export async function installExamPack(zipPath, { root, build = null, now = new Date(), onProgress = () => {} }) {
   const entries = listZip(zipPath);

@@ -677,7 +677,7 @@
       };
       const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; syncSaveBtn(); if (dirty) keepDraft(); else dropDraft(); };
 
-      // --- Bản viết dở: giữ trên máy trong lúc chưa bấm Lưu, để tải lại trang, tắt máy hay mất điện không mất chữ
+      // --- Bản viết dở, giữ trên máy khi chưa bấm Lưu
       const DRAFT_KEYS = ['title', 'body', 'tags', 'topic', 'date'];
       const draftKey = `nhip-toeic:note-draft:${curId || `moi-${form.dataset.noteKind === 'journal' ? 'journal' : 'note'}`}`;
       const hash0 = typeof location !== 'undefined' ? location.hash : '';
@@ -721,7 +721,7 @@
         draftBox.innerHTML = '';
         dropDraft();
       });
-      // Đóng cửa sổ ngay sau khi gõ (chưa tới nhịp ghi): ghi nốt. Rời sang trang khác nghĩa là đã chọn "Rời trang" ở hộp hỏi: bỏ bản dở
+      // Đóng cửa sổ: ghi nốt. Rời sang trang khác: người học đã chọn bỏ
       const onHide = () => { if (dirty) writeDraft(); };
       window.addEventListener('pagehide', onHide);
       ctx.cleanup(() => {

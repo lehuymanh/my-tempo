@@ -1,7 +1,4 @@
-/**
- * Cài gói đề, gói sách: báo trước gói mới, giống hệt, mới hơn, cũ hơn hay khác bản đang có (tools/lib/pack-info.mjs, POST /api/packs/check),
- * và tiến độ thật trong lúc máy chủ giải nén (GET /api/packs/progress). Phần giao diện chạy trên Chromium thật, không có thì tự bỏ qua.
- */
+/** Nhập gói đề, sách: báo phiên bản và tiến độ. Phần giao diện cần Chromium (NHIP_TEST_CHROMIUM). */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

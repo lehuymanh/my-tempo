@@ -1,7 +1,4 @@
-/**
- * Script kiểm thử qua trình duyệt không được chạm máy thật: máy chủ thử dùng thư mục người dùng giả, trình duyệt luôn có cờ chống
- * khoá tài khoản Windows, lượt quét nút bỏ qua nút đổi cấu hình máy. (29/12/2026: lượt quét đã bấm "Tự cài" và sửa cấu hình thật.)
- */
+/** Script kiểm thử qua trình duyệt không được chạm cấu hình máy thật. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

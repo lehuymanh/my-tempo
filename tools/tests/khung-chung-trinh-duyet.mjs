@@ -11,7 +11,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const CHROME = [process.env.NHIP_TEST_CHROMIUM, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'].filter(Boolean).find((p) => fs.existsSync(p));
-// Máy riêng: đặt NHIP_TEST_CHROMIUM (tệp chạy) và NHIP_TEST_PLAYWRIGHT (thư mục node_modules có playwright) để chạy được các test này
+// NHIP_TEST_CHROMIUM: tệp chạy; NHIP_TEST_PLAYWRIGHT: thư mục node_modules có playwright
 const PW = [process.env.NHIP_TEST_PLAYWRIGHT, '/opt/node-tools/node_modules/', ROOT + '/node_modules/'].filter(Boolean).map((p) => p.replace(/[\\/]*$/, '/')).find((p) => fs.existsSync(path.join(p, 'playwright')));
 
 /** → { browser, page(size) , close() } hoặc null khi không có trình duyệt. */
