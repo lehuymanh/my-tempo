@@ -57,7 +57,7 @@
   function installSteps(os) {
     const { win, mac } = TA.sw.ENGINE_INSTALL;
     const back = html`xong quay lại bấm <strong>Kiểm tra lại</strong>.`;
-    const winStep = html`Mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code>), nhấp đúp <code>${win.file}</code>`;
+    const winStep = html`Nhấn <kbd>Windows</kbd> + <kbd>R</kbd>, dán <code>%LOCALAPPDATA%\\Programs\\Nhip</code> rồi nhấn Enter để mở thư mục cài Nhịp, nhấp đúp <code>${win.file}</code>`;
     const macStep = html`Mở Terminal, dán lệnh <code>${mac.cmd}</code>`;
     const tools = 'tự cài uv và Python 3.12 nếu máy chưa có';
     if (os === 'win') return html`
@@ -130,7 +130,7 @@
       <section class="card card--pad-sm sw-status sw-status--ready" aria-live="polite">
         <div class="card__head sw-status__ready-head">
           <div class="row-wrap">
-            <span class="chip chip--accent">${TA.icon('check')}Bộ máy Nói &amp; Viết sẵn sàng</span>
+            <span class="chip chip--accent" title="${ENGINE_GLOSS}">${TA.icon('check')}Bộ máy Nói &amp; Viết sẵn sàng</span>
             ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
           </div>
           <div class="row-wrap">
@@ -138,7 +138,7 @@
             <button type="button" class="btn btn--ghost btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
           </div>
         </div>
-        <p class="small muted sw-status__msg">${ENGINE_GLOSS}${st.message ? html` ${st.message}` : ''}</p>
+        ${st.message ? html`<p class="small muted sw-status__msg">${st.message}</p>` : ''}
       </section>`;
 
     if (!tabs.length) {

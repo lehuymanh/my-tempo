@@ -316,6 +316,7 @@
       recording: null, recStartedAt: 0, recMode: 'solo', listening: null, comparing: null,
       playingShadow: null, shadowLoop: false, shadowLoopId: null, shadowBlind: false, shadowView: 'one', shadowPos: 0, playingTts: false,
     };
+    run.typed = typedBefore();
     return true;
   }
 
@@ -347,8 +348,13 @@
     return run.seed;
   }
 
+  // Chữ đang gõ của từng câu, giữ trong phiên trình duyệt
+  const typedKey = () => (run && run.queue && run.queue[run.pos] ? `nhip:dict-typed:${run.id}:${run.queue[run.pos].i}` : '');
+  const keepTyped = (text) => { try { const k = typedKey(); if (!k) return; if (String(text || '').trim()) sessionStorage.setItem(k, text); else sessionStorage.removeItem(k); } catch { /* bị chặn */ } };
+  const typedBefore = () => { try { return sessionStorage.getItem(typedKey()) || ''; } catch { return ''; } };
+
   function resetSeg() {
-    Object.assign(run, { typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
+    Object.assign(run, { typed: typedBefore(), checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
   }
 
   /** Chấm câu hiện tại, lưu tiến độ, xếp học lại; revealed: người học xem đáp án (tính 0 điểm). */
@@ -361,6 +367,7 @@
     const ratio = revealed ? 0 : res.score.ratio;
     const hints = Math.min(9, run.hint + (run.slowUsed ? 1 : 0));
     run.checked = true;
+    keepTyped('');
     run.revealed = revealed;
     run.result = res;
     run.tries[item.i] = (run.tries[item.i] || 0) + 1;
@@ -490,6 +497,16 @@
         <div class="row-wrap">${SHIFTS.map((d) => html`<button type="button" class="btn btn--sm" data-shift-all="${d}" title="Dịch mọi mốc ${d < 0 ? 'sớm hơn' : 'muộn hơn'} ${String(Math.abs(d)).replace('.', ',')} giây">${sgn(d)}</button>`)}
           ${edited ? html`<button type="button" class="btn btn--sm btn--ghost" data-shift-reset>Bỏ mốc đã sửa</button>` : ''}</div>
       </div></details>`;
+  }
+
+  /** Hỏi trước khi bỏ các mốc đã sửa. */
+  function askDropMarks(rec) {
+    const n = segList(rec).filter((s) => retimed(rec, s.i)).length;
+    return TA.ui.confirm({
+      title: `Bỏ mốc bạn đã sửa ở ${n} câu?`,
+      message: 'Các câu này quay về mốc ban đầu của bài. Mốc bạn sửa sẽ mất, muốn có lại phải đánh dấu lại.',
+      confirmLabel: 'Bỏ mốc đã sửa', cancelLabel: 'Giữ lại', danger: true,
+    });
   }
 
   /** Dịch mọi mốc câu `delta` giây (so với mốc đang dùng): ghi vào overrides, câu trùng mốc gốc thì bỏ phần sửa. Trả về số câu không lưu được. */
@@ -1116,7 +1133,8 @@
         rerender();
       });
       ctx.on('toggle', '.dict-offset', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
-      ctx.on('click', '[data-shift-reset]', () => {
+      ctx.on('click', '[data-shift-reset]', async () => {
+        if (!(await askDropMarks(fresh()))) return;
         TA.store.update((s) => { for (const x of segList(rec)) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
         toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');
         rerender();
@@ -1231,7 +1249,7 @@
     const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') showDone(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
 
     if (input) {
-      input.addEventListener('input', () => { run.typed = input.value; });
+      input.addEventListener('input', () => { run.typed = input.value; keepTyped(input.value); });
       if (TA.ui && TA.ui.autosize) TA.ui.autosize(root);
     }
     ctx.on('click', '[data-action="replay"]', replay);
@@ -1260,7 +1278,13 @@
     });
     ctx.on('click', '[data-nudge-reset]', () => {
       const item = run.queue[run.pos];
+      const cur = D.get(TA.store.get(), rec.id);
+      const old = { start: null, end: null, ...((cur && cur.overrides && cur.overrides[item.i]) || {}) };
       TA.store.update((s) => { D.setOverride(s, rec.id, item.i, { start: null, end: null }); }, { quiet: true });
+      toast('Đã về mốc gốc của câu', { action: { label: 'Hoàn tác', run: () => {
+        TA.store.update((s) => { D.setOverride(s, rec.id, item.i, old); }, { quiet: true });
+        if (run && root.isConnected) rerender();
+      } } });
       run.autoplay = !run.checked;
       rerender();
       if (run.checked) { clearAutoplay(); autoplayTimer = setTimeout(() => { autoplayTimer = 0; replay(); }, 30); }
@@ -1827,7 +1851,8 @@
       run = null;
       rerender();
     });
-    ctx.on('click', '[data-action="mark-reset"]', () => {
+    ctx.on('click', '[data-action="mark-reset"]', async () => {
+      if (!(await askDropMarks(D.get(TA.store.get(), rec.id) || rec))) return;
       TA.store.update((s) => { for (const x of segs) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
       toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');
       rerender();

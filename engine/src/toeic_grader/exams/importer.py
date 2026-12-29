@@ -845,14 +845,16 @@ class ImportJobs:
         auto_marks: bool = True,
         ydl_factory: YdlFactory | None = None,
         on_marked: Callable[[Path], object] | None = None,
+        listen: Callable[[Any, Callable[[], bool]], list[dict[str, Any]]] | None = None,
     ) -> None:
-        """`on_marked(video)` runs after automatic marks were saved (starts the auto split)."""
+        """`on_marked(video)` runs after marks were saved; `listen(audio, stop)` gives words."""
         self.exams_dir = exams_dir
         self.max_minutes = max_minutes
         self.enabled = enabled
         self.auto_marks = auto_marks
         self.ydl_factory = ydl_factory
         self.on_marked = on_marked
+        self.listen = listen
         self._jobs: dict[str, JobInfo] = {}
         self._lock = threading.Lock()
         self._queue: queue.Queue[str] = queue.Queue()
@@ -1019,8 +1021,16 @@ class ImportJobs:
             self._update(
                 job, state="marking", message="Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp"
             )
+
+            def listen(audio: Any) -> list[dict[str, Any]]:
+                self._update(
+                    job,
+                    message="Tiếng bíp chưa đủ, đang nghe lời dẫn trong video (mất vài phút)",
+                )
+                return self.listen(audio, job.cancel.is_set) if self.listen is not None else []
+
             try:
-                marks = auto_mark(done.video, title=done.title).as_dict()
+                marks = auto_mark(done.video, title=done.title, listen=listen).as_dict()
             except Exception as exc:  # a failed draft must not lose the imported video
                 log.warning("auto marks failed: %s", type(exc).__name__)
             _drop_if_cancelled(job, done.folder)

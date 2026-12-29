@@ -116,6 +116,7 @@ def create_app(
         auto_marks=config.import_.auto_marks,
         ydl_factory=ydl_factory,
         on_marked=app.state.auto_split.start,
+        listen=lambda audio, stop: app.state.analysis.analyzer.narration(audio, stop),
     )
     app.include_router(router)
     if engine_key is None:

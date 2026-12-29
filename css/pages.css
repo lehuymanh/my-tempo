@@ -779,14 +779,14 @@
 }
 /* Lật xong tiêu điểm nghỉ ở chính thẻ (không phải nút bấm): không vẽ viền quanh cả thẻ, Tab kế tiếp vẫn có viền ở nút */
 .flash:focus, .flash:focus-visible { outline: none; }
-.flash__term { font-family: var(--font-serif); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
-.flash__prompt { font-size: var(--fs-xl); font-weight: 500; line-height: 1.35; max-width: 30ch; }
+.flash__term { font-family: var(--font-serif); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+.flash__prompt { font-size: var(--fs-xl); font-weight: 500; line-height: 1.35; max-width: min(30ch, 100%); overflow-wrap: anywhere; }
 .flash__sub { color: var(--ink-3); font-size: var(--fs-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .flash__hint { color: var(--ink-3); font-size: var(--fs-sm); margin-top: var(--sp-4); }
 .flash__back { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; }
 .flash__back-text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; min-width: 0; }
 .flash__divider { width: 60px; height: 1px; background: var(--line-strong); margin: var(--sp-2) 0; }
-.flash__answer { font-size: var(--fs-xl); font-weight: 600; max-width: 32ch; }
+.flash__answer { font-size: var(--fs-xl); font-weight: 600; max-width: min(32ch, 100%); overflow-wrap: anywhere; }
 .flash__example { font-family: var(--font-serif); font-size: var(--fs-lg); font-style: italic; color: var(--ink-2); max-width: 46ch; line-height: 1.5; }
 .flash__example mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-radius: 3px; padding: 0 3px; }
 /* Gặp trong bài đã làm (TA.contexts): câu thật từ đề, từ được đánh dấu, nguồn ở dòng dưới */
@@ -812,6 +812,14 @@
 .recall { color: var(--ink-2); font-size: var(--fs-xs); }
 .recall b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .review-keys { text-align: center; margin-top: var(--sp-3); }
+@media (hover: none) { .review-keys { display: none; } }   /* màn cảm ứng: gợi ý phím tắt không có nghĩa */
+/* Màn thấp: hàng nút chấm mỏng lại */
+@media (max-height: 560px) {
+  .review-shell .flash__back, .review-shell .flash__back-text { gap: var(--sp-2); }
+  .review-shell .grade { flex-direction: row; justify-content: center; flex-wrap: wrap; column-gap: var(--sp-2); padding: 6px; }
+  .review-shell .grade kbd { margin-top: 0; }
+}
+.review-undo { min-height: 34px; margin-top: var(--sp-2); text-align: center; }   /* giữ chỗ sẵn: nút Hoàn tác hiện ra không đẩy gì */
 .review-notice { margin-bottom: var(--sp-6); }
 /* Ảnh ở mặt sau thẻ và trong chi tiết từ: nhỏ, sau khi đã tự nhớ */
 .card-img { margin: var(--sp-2) 0 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -830,7 +838,7 @@
 .word-detail:focus { outline: none; }
 .word-detail:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .word-detail__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-.word-detail__term { font-family: var(--font-serif); font-size: var(--fs-xl); font-weight: 600; }
+.word-detail__term { font-family: var(--font-serif); font-size: var(--fs-xl); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .word-detail__emoji { font-size: 1.6rem; line-height: 1; }
 .word-detail__stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--ink-2); }
 .word-detail__stats .recall { font-size: var(--fs-sm); }
@@ -2391,6 +2399,8 @@ dialog.mm-lightbox-dialog::backdrop {
 
 /* Nhập CSV/TSV/Anki có xem trước cột & bộ từ theo sách */
 .csv-preview {
+  margin: 0;          /* khung có viền, thẳng lề với các ô */
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface-2);
@@ -2411,6 +2421,8 @@ dialog.mm-lightbox-dialog::backdrop {
   max-width: 180px;
   overflow-wrap: anywhere;
 }
+.csv-preview__table th:first-child,
+.csv-preview__table td:first-child { padding-left: var(--sp-3); }
 .csv-preview__table tr:last-child td { border-bottom: 0; }
 .csv-preview__col { min-width: 112px; }
 .csv-preview__select { width: 100%; min-height: 32px; font-size: var(--fs-xs); }
@@ -2705,6 +2717,11 @@ dialog.mm-lightbox-dialog::backdrop {
   font-size: var(--fs-xs);
   max-width: 100%;
   min-width: 0;
+  /* từ dài thì xuống dòng trong thẻ */
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .sw-target-chip.is-used {
   border-color: var(--accent);
@@ -2712,7 +2729,7 @@ dialog.mm-lightbox-dialog::backdrop {
   color: var(--good);
 }
 .sw-target-chip__icon { display: inline-flex; align-items: center; flex: none; }
-.sw-target-chip__word { font-weight: 600; }
+.sw-target-chip__word { font-weight: 600; min-width: 0; }
 .sw-target-chip__meaning {
   color: var(--ink-3);
   overflow: hidden;

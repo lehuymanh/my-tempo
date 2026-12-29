@@ -20,7 +20,7 @@ const FILES = [
 
 /** Ứng dụng trong vm, chế độ máy chủ (có "Tìm ảnh", tra trực tuyến, gửi tệp); kho giả; TA.ui ghi lại panel, toast, hỏi. */
 function load({ learner = false } = {}) {
-  const window = { addEventListener() {}, TA_CONTENT: null };
+  const window = { addEventListener() {}, removeEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, Blob: class {},
     localStorage: { getItem: () => null, setItem() {} },
@@ -224,7 +224,8 @@ test('v7-0 2.3 Lỗi mạng khi tìm ảnh, tải ảnh, tra trực tuyến: bá
   const dictBox = el.querySelector('[data-dict-box]');
   await dictBox.fire('click', { target: { closest: (sel) => (sel === '[data-dict-online]' ? {} : null) } });
   await settle();
-  vietnameseRetry(last(), 'Không tra trực tuyến được');
+  assert.match(dictBox.innerHTML, /data-dict-net="error"[\s\S]*Không tra trực tuyến được: không kết nối được mạng[\s\S]*data-dict-net-retry[^>]*>Thử lại</);
+  assert.ok(!/Failed to fetch/.test(dictBox.innerHTML), 'không lộ lỗi tiếng Anh');
   assert.equal(dictBox.hidden, false, 'phần tra trên máy vẫn hiện');
 
   // Lời máy chủ đã viết tiếng Việt (quá thời gian chờ) thì giữ làm nguyên nhân, vẫn kèm gợi ý thử lại

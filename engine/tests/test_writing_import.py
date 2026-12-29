@@ -378,3 +378,18 @@ def test_video_one_picture_per_screen(tmp_path):
     assert not report.ok
     with pytest.raises(ExamError, match="vượt giới hạn"):
         video_frames(video, max_minutes=0.1)
+
+
+def test_essay_question_after_a_single_email_is_kept():
+    text = [
+        "1. dog / park",
+        "From: Alice",
+        "Subject: Meeting update",
+        "Sent: Monday 9 AM",
+        "Can we move the meeting to Tuesday?",
+        "Directions: Ask one question and give one reason.",
+        "Do you agree that remote work improves employee happiness and productivity?",
+    ]
+    items = guess_items([{"text": "\n".join(text)}])
+    assert items[5]["email"]["subject"] == "Meeting update"
+    assert items[7]["question"] == text[-1]

@@ -229,6 +229,39 @@
     return item;
   }
 
+  const banSao = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const luotCuoi = (state, id) => { for (let i = state.reviewLog.length - 1; i >= 0; i--) if (state.reviewLog[i].c === id) return i; return -1; };
+  const khoaLuot = (r) => (r ? [r.t, r.g, r.i, r.p, r.r, r.k].join('|') : '');
+
+  /** Lượt chấm gần nhất của thẻ là "Quên": đang học lại. */
+  function justForgot(state, cardId, kind = 'main') {
+    const log = state.reviewLog || [];
+    for (let i = log.length - 1; i >= 0; i--) if (log[i].c === cardId && (log[i].k || 'main') === kind) return log[i].g === 1;
+    return false;
+  }
+
+  /** Ảnh chụp trước khi chấm một thẻ, dùng cho undo(). */
+  function mark(state, cardId, { today = U.todayISO() } = {}) {
+    const item = state.vocab.find((c) => c.id === cardId);
+    if (!item) return null;
+    return { id: cardId, today, srs: banSao(item.srs), cards: banSao(item.cards), daily: banSao(state.daily[today]), last: khoaLuot(state.reviewLog[luotCuoi(state, cardId)]) };
+  }
+
+  /** Bỏ lượt chấm vừa rồi, trả sổ về lúc mark(). false: đã có lượt chấm khác sau đó, không đổi gì. */
+  function undo(state, m) {
+    const item = m && state.vocab.find((c) => c.id === m.id);
+    const at = item ? luotCuoi(state, m.id) : -1;
+    if (at < 0 || at !== state.reviewLog.length - 1) return false;
+    let before = at - 1;
+    while (before >= 0 && state.reviewLog[before].c !== m.id) before -= 1;
+    if (khoaLuot(state.reviewLog[at]) === m.last || khoaLuot(state.reviewLog[before]) !== m.last) return false;
+    state.reviewLog.pop();
+    item.srs = banSao(m.srs);
+    if (m.cards === undefined) delete item.cards; else item.cards = banSao(m.cards);
+    if (m.daily === undefined) delete state.daily[m.today]; else state.daily[m.today] = banSao(m.daily);
+    return true;
+  }
+
   /** Dự báo số thẻ đến hạn trong N ngày tới (thẻ quá hạn dồn vào hôm nay), gồm thẻ thêm đang bật. */
   function forecast(state, days = 14, today = U.todayISO()) {
     const out = Array.from({ length: days }, (_, i) => ({ date: U.addDays(today, i), count: 0 }));
@@ -274,6 +307,6 @@
     GRADES, GRADES2, MATURE_DAYS, ENCOUNTER_TARGET, LOG_CAP, RELEARN_GAP, EXTRA_KINDS, EXTRA_LABELS,
     algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday, reviewsToday,
     gradeButtons, gradeForKey, reinsertAt, kindOf, srsOf, extraKind, extraFor,
-    buildQueue, answer, forecast, retention, encounters, recall,
+    buildQueue, answer, justForgot, mark, undo, forecast, retention, encounters, recall,
   };
 })(window.TA);

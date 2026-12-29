@@ -411,3 +411,56 @@ test('2. Đọc theo: vẫn ghi âm bình thường khi còn ở trang; bản gh
   assert.equal(t.stopped, true, 'rời trang tắt mic');
   assert.equal(mic.audios[0].paused, true, 'rời trang dừng bản ghi đang phát lại');
 });
+
+// ============================================================================
+// 7. Đợt kiểm thử 29/12/2026 (D-luyen-noi.md): mic, tiêu điểm, máy khựng
+// ============================================================================
+
+test('D-03: mic bị rút trong lúc kiểm tra thì báo mic bị ngắt và không mở nút Bắt đầu', async () => {
+  const swRec = fakeSwRecorder({ init: async (r) => { r.ready = async () => 'mic_ended'; } });
+  const m = mountSpeaking({ exam: PACK_EXAM, query: {}, swRec, timeoutShim: (ms) => Math.min(ms, 5) });
+  await until(() => /Bắt đầu/.test(m.stage.innerHTML));
+  m.ctx.handlers['click [data-sw-sp-init-mic]']();
+  assert.ok(await until(() => /Mic đã bị ngắt/.test(m.stage.innerHTML)), 'nói rõ mic bị ngắt');
+  assert.doesNotMatch(m.stage.innerHTML, /Mic đã sẵn sàng/);
+  assert.match(m.stage.innerHTML, /data-sw-sp-begin disabled/);
+  assert.equal(swRec.recs[0].closed, true);
+});
+
+test('D-12: nhãn mic ở thanh trên nói đúng kết quả vừa kiểm, không ghi "Mic sẵn sàng" khi mic chưa nghe được', async () => {
+  const swRec = fakeSwRecorder();
+  swRec.api.micLevelCheck = () => ({ state: 'quiet' });
+  const m = mountSpeaking({ exam: PACK_EXAM, query: {}, swRec, timeoutShim: (ms) => Math.min(ms, 5) });
+  await until(() => /Bắt đầu/.test(m.stage.innerHTML));
+  m.ctx.handlers['click [data-sw-sp-init-mic]']();
+  assert.ok(await until(() => /Mic không nghe thấy tiếng/.test(m.stage.innerHTML)));
+  assert.equal(m.root.querySelector('[data-sw-sp-mic-label]').textContent, 'Mic không nghe thấy tiếng');
+});
+
+test('D-10: kiểm mic xong thì tiêu điểm vào nút Bắt đầu, không rơi về đầu trang', async () => {
+  const swRec = fakeSwRecorder();
+  const m = mountSpeaking({ exam: PACK_EXAM, query: {}, swRec, timeoutShim: (ms) => Math.min(ms, 5) });
+  await until(() => /Bắt đầu/.test(m.stage.innerHTML));
+  let vao = 0;
+  m.stage.querySelector('[data-sw-sp-begin]').focus = () => { vao += 1; };
+  m.ctx.handlers['click [data-sw-sp-init-mic]']();
+  assert.ok(await until(() => /Mic đã sẵn sàng/.test(m.stage.innerHTML)));
+  assert.equal(vao, 1);
+});
+
+for (const [thieu, dung] of [[0.35, false], [1.4, true]]) {
+  test(`D-08: máy khựng làm thiếu ${thieu} giây tiếng thì ${dung ? 'dừng hỏi làm lại' : 'không ngắt lượt thi, câu vẫn được nộp'}`, async () => {
+    const swRec = fakeSwRecorder();
+    swRec.api.isSilent = () => false;
+    swRec.api.Recorder.prototype.recordWindow = async () => ({ samples: new Float32Array(16000), diag: { shortfall_s: thieu } });
+    const nop = [];
+    const post = async (p) => { nop.push(p); return p === '/sessions' ? { session_id: 's1' } : {}; };
+    const m = mountSpeaking({ exam: PACK_EXAM, query: { directions: '0' }, post, swRec, timeoutShim: (ms) => Math.min(ms, 5) });
+    await until(() => /Bắt đầu/.test(m.stage.innerHTML));
+    m.ctx.handlers['click [data-sw-sp-begin]']();
+    const hoi = await until(() => /Làm lại câu này/.test(m.stage.innerHTML), 2500);
+    assert.equal(hoi, dung);
+    if (!dung) assert.ok(await until(() => nop.some((p) => /submit|finish/.test(p))), `đã nộp: ${nop.join(' ')}`);
+    m.ctx.runCleanups();
+  });
+}

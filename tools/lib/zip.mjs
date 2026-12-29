@@ -1,4 +1,5 @@
 /** Đọc/ghi ZIP tối giản (stored/deflate, có trần giải nén và kiểm CRC-32 khi khác 0); không thư viện ngoài. */
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
 const SIG_LOCAL = 0x04034b50;
@@ -70,6 +71,12 @@ export function scanZip(buf) {
   } catch {
     return [];
   }
+}
+
+/** Dấu của ruột gói: SHA-256 của tên, cỡ, CRC mọi mục trừ tệp mô tả. */
+export function printOf(entries, manifestName) {
+  const lines = entries.filter(([n]) => n !== manifestName).map((e) => e.join(':')).sort();
+  return crypto.createHash('sha256').update(lines.join('\n')).digest('hex');
 }
 
 const MB = 1024 * 1024;

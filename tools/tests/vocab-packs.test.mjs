@@ -142,7 +142,7 @@ test('bộ theo sách: từ catalog fixture, đủ trường của thẻ, bỏ �
   const list = TA.vocabPacks.bookList();
   deepEq(list.map((p) => [p.id, p.stage, p.count]), [['sach-s01', 1, 3], ['sach-s02', 2, 2], ['sach-s04', 4, 2]]);
   assert.equal(list[0].title, 'Stage 01 · Chủ đề 1');
-  assert.match(TA.vocabPacks.BOOK_SOURCE_LABEL, /tự dựng trên máy.*tai-lieu\/visual-toeic.*không đi kèm Nhịp/);
+  assert.match(TA.vocabPacks.BOOK_SOURCE_LABEL, /của riêng bạn.*trên máy này.*không đi kèm Nhịp/);
 
   const items = TA.vocabPacks.materialize('sach-s01', { accent: 'us', today: '2026-10-10' });
   assert.equal(items.length, 3);

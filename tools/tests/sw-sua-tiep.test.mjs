@@ -217,9 +217,19 @@ test('Bản dở cũ: tệp đã đổi ở nơi khác (tách đề, đổi tên
   assert.ok(store.has(KEY), 'bản dở vẫn còn trên máy cho tới khi người học chọn');
   assert.ok(kept.from !== undefined, 'bản dở ghi kèm dấu của tệp mà nó dựa vào');
 
+  // Bỏ là mất hẳn (chưa vào lịch sử hoàn tác): phải hỏi; trả lời Huỷ thì bản dở còn nguyên
+  const hoi = [];
+  b.TA.ui.confirm = async (o) => { hoi.push(o); return false; };
+  b.h['click [data-mk-discard-draft]']();
+  await tick(); await tick();
+  assert.equal(hoi.length, 1, 'hỏi trước khi bỏ');
+  assert.ok(hoi[0].danger);
+  assert.ok(store.has(KEY), 'Huỷ thì bản dở còn nguyên');
+  assert.match(b.restore.innerHTML, /data-mk-take-draft/, 'vẫn còn đường lấy lại');
+  b.TA.ui.confirm = async () => true;
   // Bỏ: giữ nguyên tệp mới
   b.h['click [data-mk-discard-draft]']();
-  await tick();
+  await tick(); await tick();
   assert.equal(store.has(KEY), false);
   assert.equal(b.restore.innerHTML, '');
   assert.equal(b.server.puts.length, 0);

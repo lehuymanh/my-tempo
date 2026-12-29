@@ -1312,6 +1312,7 @@ test('Màn chép của bài video: nút Hiện hình, nhích mốc, phụ đề,
   assert.deepEqual([state.dictations[0].overrides[0].start, state.dictations[0].overrides[0].end], [0.5, 3]);
   assert.equal(c.rerenders, 1);
   c.fire('click', '[data-shift-reset]');
+  await new Promise((r) => setTimeout(r, 0));   // hộp hỏi trước khi bỏ mốc
   assert.deepEqual(plainJ(state.dictations[0].overrides), {});
   // Màn một câu
   assert.ok(P.begin(rec, 'all'));

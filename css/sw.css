@@ -1958,6 +1958,7 @@
   margin-top: var(--sp-3);
 }
 
+.sw-issue-list .link-btn { margin-right: 4px; }
 .sw-issue-list {
   margin: 0;
   padding-left: var(--sp-5);

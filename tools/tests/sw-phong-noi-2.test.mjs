@@ -511,13 +511,14 @@ test('giao-dien-10: đổi pha báo kèm số câu; còn 5 giây báo một lầ
 // ---------------------------------------------------------------------------------------------
 // micro-that-1: mức "tiếng nhỏ"
 // ---------------------------------------------------------------------------------------------
-function loadRecorder() {
-  const window = { addEventListener() {} };
+function loadRecorder(extra = {}) {
+  const window = { addEventListener() {}, ...extra };
   const ctx = vm.createContext({
     window, console, Math, JSON, Date, setTimeout, clearTimeout, URL, Blob: class {}, Float32Array, Int16Array, DataView, ArrayBuffer, Uint8Array,
     navigator: { userAgent: 'Windows NT 10.0' }, document: { addEventListener() {}, visibilityState: 'visible' }, performance: { now: () => 0 },
   });
   for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/domain/sw.js', 'js/features/sw-recorder.js']) vm.runInContext(read(f), ctx, { filename: f });
+  loadRecorder.TA = window.TA;
   return window.TA.swRecorder;
 }
 const amp = (db) => 10 ** (db / 20);
@@ -580,4 +581,37 @@ test('css: thanh trên phòng Speaking dính; ghi chú và đồng hồ giữ ch
   assert.doesNotMatch(css, /\.sw-room__note\[hidden\]\s*\{[^}]*display:\s*block/, 'base.css đặt [hidden] là display:none !important, nên quy tắc này vô tác dụng');
   assert.match(css, /\.sw-room:has\(> \.sw-video-stage:not\(\[hidden\]\)\) \.sw-room__stage \{\s*min-height:\s*0/);
   assert.match(css, /\.sw-room--speaking \.sw-clock \{\s*white-space:\s*nowrap/);
+});
+
+test('D-09: chỉ có tiếng ồn đều (không có giọng nói) khi kiểm mic là "noise", không phải "ok"', () => {
+  const rec = loadRecorder();
+  const deu = (db) => Array.from({ length: 50 }, (_, i) => amp(db + (i % 5) * 0.4));
+  assert.equal(rec.micLevelCheck(deu(-23)).state, 'noise', 'quạt, máy lạnh, đám đông');
+  assert.equal(rec.micLevelCheck(deu(-58)).state, 'noise', 'phòng yên, chưa ai nói');
+  // nói liền không nghỉ: âm tiết lên xuống hơn 6 dB
+  assert.equal(rec.micLevelCheck(Array.from({ length: 50 }, (_, i) => amp(-20 - (i % 4) * 4))).state, 'ok');
+});
+
+test('D-13: hai cửa sổ cùng mở micro thì cả hai được báo; cửa sổ không dùng mic thì im', () => {
+  const kenh = [];
+  class Kenh {
+    constructor() { kenh.push(this); }
+    postMessage(data) { for (const k of kenh) if (k !== this && k.onmessage) k.onmessage({ data }); }
+  }
+  const cua = () => {
+    const rec = loadRecorder({ BroadcastChannel: Kenh });
+    const bao = [];
+    loadRecorder.TA.ui = { toast: (m) => bao.push(m) };
+    return { rec, bao };
+  };
+  const a = cua(), b = cua(), c = cua();
+  const r1 = new a.rec.Recorder();
+  r1.announce();
+  assert.deepEqual([a.bao.length, b.bao.length], [0, 0]);
+  new b.rec.Recorder().announce();
+  assert.match(a.bao[0], /cửa sổ Nhịp khác/);
+  assert.deepEqual([a.bao.length, b.bao.length, c.bao.length], [1, 1, 0]);
+  r1.close();
+  new c.rec.Recorder().announce();
+  assert.equal(a.bao.length, 1, 'đã đóng mic thì không báo nữa');
 });

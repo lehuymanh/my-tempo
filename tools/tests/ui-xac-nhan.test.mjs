@@ -25,6 +25,14 @@ test('Xoá không lấy lại được thì hỏi trước: nháp bài Viết, �
   assert.match(tu, /danger: true/);
 });
 
+test('Sửa đề Viết: bỏ câu thừa, khôi phục đề mẫu gốc đều hỏi trước', () => {
+  const src = read('features/sw-writing-edit.js');
+  before(handler(src, "ctx.on('click', '[data-we-drop-extra]'"), 'await TA.ui.confirm(', 'extras = []');
+  const goc = handler(src, "ctx.on('click', '[data-we-restore-sample]'");
+  before(goc, 'await TA.ui.confirm(', "'/writing/draft/restore-sample'");
+  assert.match(goc, /danger: true/);
+});
+
 test('Bỏ bản mình sửa, xoá liên kết: làm ngay nhưng có nút Hoàn tác', () => {
   const exam = read('features/exam.js');
   assert.match(handler(exam, 'const undoExplain ='), /label: 'Hoàn tác'/);

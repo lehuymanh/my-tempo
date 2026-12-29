@@ -7,6 +7,12 @@
 
   const U = TA.util;
 
+  /** Đề tự nộp khi hết giờ mà chưa trả lời câu nào: không tính là buổi học. */
+  function leftBlank(ex) {
+    const a = (ex.attempts || []).at(-1);
+    return !!(a && a.exam && a.exam.auto) && !Object.values(a.answers || {}).some((x) => x && x.chosen >= 0);
+  }
+
   /**
    * Số hoạt động theo ngày: lượt ôn + từ mới thêm + bài tập xong + buổi học đã học + ghi chép + chép chính tả.
    * swDays: các ngày 'YYYY-MM-DD' có làm bài Nói & Viết (TA.sw.activityDays(); kể cả bài luyện lẻ), mỗi ngày +1.
@@ -18,7 +24,7 @@
     if (Array.isArray(swDays)) for (const d of new Set(swDays)) if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) inc(d, 1);
     for (const [d, v] of Object.entries(state.daily || {})) inc(d, v.rv || 0);
     for (const v of state.vocab) inc(v.date);
-    for (const e of state.exercises) if (e.status === 'done') inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
+    for (const e of state.exercises) if (e.status === 'done' && !leftBlank(e)) inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
     for (const s of TA.sessions.studied(state)) inc(s.date, 5); // trừ buổi chỉ để cất gói đề
     for (const d of state.dictations || []) {
       for (const p of Object.values((d && d.progress) || {})) {
@@ -113,7 +119,8 @@
   function focus(state, today = U.todayISO()) {
     const tips = [];
     const q = TA.srs.buildQueue(state, { today });
-    if (q.totalDue) tips.push({ icon: 'repeat', tone: 'accent', text: `${q.totalDue} thẻ từ vựng đến hạn ôn`, href: '#/review', cta: 'Ôn ngay' });
+    // Cùng số với nút Ôn tập; còn dồn lại thì nói cả số dồn
+    if (q.due.length) tips.push({ icon: 'repeat', tone: 'accent', text: `${q.due.length} thẻ từ vựng cần ôn hôm nay${q.totalDue > q.due.length ? ` (đang dồn ${q.totalDue} thẻ)` : ''}`, href: '#/review', cta: 'Ôn ngay' });
 
     const parts = TA.exercises.partStats(state, { today }).filter((p) => p.total >= 10 && p.pct != null);
     if (parts.length) {
@@ -402,7 +409,7 @@
       const score = latest && latest.midpoint != null ? latest.midpoint : null;
       const rangeText = latest && latest.rangeText ? latest.rangeText : '';
       let detail;
-      if (!swAvail) detail = 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
+      if (!swAvail) detail = TA.sw && TA.sw.enabled ? 'Chưa có số liệu: xem ở trang Nói & Viết' : 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
       else if (latest) detail = [rangeText, latest.levels].filter(Boolean).join(' · ') || 'Đã chấm';
       else if (summaryKind && summaryKind.pending > 0) detail = `${summaryKind.pending} bài đang chờ chấm`;
       else if (summaryKind && summaryKind.graded > 0) detail = `Chưa có đề đủ (${summaryKind.graded} bài luyện lẻ đã chấm)`;
@@ -661,7 +668,7 @@
     }
 
     const retRows = (state.reviewLog || []).filter((r) => r && r.p > 0 && !r.r && inWin(isoOfTs(r.t)));
-    const vocabRetentionPct = retRows.length
+    const vocabRetentionPct = retRows.length >= 5   // ít hơn thì tỉ lệ chưa nói lên gì (cùng ngưỡng với TA.srs.retention)
       ? Math.round((retRows.filter((r) => r.g > 1).length / retRows.length) * 1000) / 10
       : null;
 

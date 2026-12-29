@@ -252,10 +252,18 @@ test('6: đề 9 câu nói rõ câu nào thừa; bấm Bỏ câu thừa rồi l�
   assert.ok(await until(() => /Câu thừa/.test(t.el('[data-we-status]').innerHTML)));
   assert.match(t.el('[data-we-status]').innerHTML, /Đề có 9 câu, nhiều hơn 8\. Câu thừa: câu 9/);
   assert.doesNotMatch(t.el('[data-we-status]').innerHTML, /Đủ 8 câu/);
-  t.h('click:[data-we-drop-extra]')();
+  await t.h('click:[data-we-drop-extra]')();
   assert.match(t.el('[data-we-status]').innerHTML, /Đủ 8 câu/);
   await t.h('click:[data-we-save]')();
   assert.equal(t.puts[0].items.length, 8);
+  t.stop();
+});
+
+test('E-09: bộ máy cũng báo thừa câu thì dòng đó chỉ hiện một lần', async () => {
+  const items = [...filledItems(), { q: 9, task: 'opinion_essay', question: 'Extra?' }];
+  const t = await open({ items, errors: ['Đề có 9 câu, nhiều hơn 8. Câu thừa: câu 9'] });
+  assert.ok(await until(() => /Câu thừa/.test(t.el('[data-we-status]').innerHTML)));
+  assert.equal(t.el('[data-we-status]').innerHTML.match(/nhiều hơn 8/g).length, 1);
   t.stop();
 });
 

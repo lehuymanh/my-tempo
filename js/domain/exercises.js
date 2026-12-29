@@ -417,10 +417,20 @@
       .map((e) => ({ ...e, overdue: !!e.dueDate && e.dueDate < today }));
   }
 
+  /** Xoá bài này thì mất gì, một câu có số: "1 lần làm và 3 lỗi sai của bài cũng bị xoá." */
+  function lossText(ex) {
+    const runs = (ex.attempts || []).length, wrong = (ex.mistakes || []).filter((m) => !m.voided).length;
+    const run = ex.examRun || ex.quizRun;
+    const parts = [runs ? `${runs} lần làm` : '', wrong ? `${wrong} lỗi sai` : '', run ? 'lượt đang làm dở' : ''].filter(Boolean);
+    if (!parts.length) return 'Bài này chưa có lần làm hay lỗi sai nào.';
+    const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} và ${parts.at(-1)}` : parts[0];
+    return `${text[0].toUpperCase()}${text.slice(1)} của bài cũng bị xoá.`;
+  }
+
   TA.exercises = {
     add, update, remove, get, doneDay, doneKey, studyMinutes, accuracy, mockTotal, mockTime, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
     mistakeDrillEligible, mistakeDrillQueue, recordMistakeDrill,
     qById, keyIdx, gradeOf, latestRun, staleCount, partStats, calibration, mocks, pending,
-    optLabel, mistakeLabel, applyMistakes, voidMistakes, scoreOf, regrade,
+    optLabel, mistakeLabel, applyMistakes, voidMistakes, scoreOf, regrade, lossText,
   };
 })(window.TA);

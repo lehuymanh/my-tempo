@@ -258,6 +258,7 @@ export function importState(h, state, { client = 'import' } = {}) {
 /**
  * ops: [{ op: 'put', coll: 'sessions'|'vocab'|'exercises'|'dictations'|'notes', id, value } | { op: 'put', coll: 'meta'|'daily', id, value }
  *       | { op: 'del', coll: 'sessions'|'vocab'|'exercises'|'dictations'|'notes', id } | { op: 'append', coll: 'reviewLog', values: [...] }
+ *       | { op: 'del', coll: 'reviewLog', id: 't|c' }
  *       | { op: 'setLog', coll: 'reviewLog', values: [...] }]   (setLog: bỏ lượt ôn của thẻ đã xoá, thêm lượt còn thiếu)
  * Mỗi thao tác ghi một dòng vào bảng `changes` (coll, id, op) để tab khác biết có thay đổi.
  */
@@ -279,6 +280,10 @@ export function applyOps(h, ops, client = null) {
       } else if (o.op === 'put' && o.coll === 'daily') {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.id))) throw bad(`ngày lạ: ${o.id}`);
         st.daily.run(String(o.id), J(o.value ?? {}));
+      } else if (o.op === 'del' && o.coll === 'reviewLog') { // hoàn tác một lượt chấm nhầm: id "thời điểm|thẻ"
+        const m = /^(\d+)\|(.+)$/.exec(String(o.id));
+        if (!m) throw bad(`lượt ôn lạ: ${String(o.id).slice(0, 60)}`);
+        db.prepare('DELETE FROM review_log WHERE t = ? AND card_id = ?').run(Number(m[1]), m[2]);
       } else if (o.op === 'del' && own(TABLE, o.coll)) {
         st.del[TABLE[o.coll]].run(String(o.id));
       } else if (o.op === 'del' && o.coll === 'daily') {

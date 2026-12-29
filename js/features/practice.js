@@ -37,32 +37,7 @@
     return '';
   }
 
-  /** Tên các mục trong zip, đọc thư mục ở cuối tệp (không giải nén, không đọc cả tệp). Lỗi: Error tiếng Việt. */
-  async function zipNames(blob) {
-    const size = Number(blob && blob.size) || 0;
-    const notZip = () => new Error('Tệp này không phải tệp .zip, hoặc tệp bị hỏng, chép chưa hết.');
-    if (size < 22) throw notZip();
-    const tailStart = Math.max(0, size - 65557);
-    const tail = new DataView(await blob.slice(tailStart, size).arrayBuffer());
-    let end = -1;
-    for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { end = i; break; }
-    if (end < 0) throw notZip();
-    const count = tail.getUint16(end + 10, true);
-    const cdSize = tail.getUint32(end + 12, true);
-    const cdOffset = tail.getUint32(end + 16, true);
-    if (cdOffset + cdSize > size) throw notZip();
-    const cd = new DataView(await blob.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
-    const dec = new TextDecoder();
-    const names = [];
-    let p = 0;
-    for (let k = 0; k < count && p + 46 <= cd.byteLength; k++) {
-      if (cd.getUint32(p, true) !== 0x02014b50) throw notZip();
-      const n = cd.getUint16(p + 28, true), extra = cd.getUint16(p + 30, true), note = cd.getUint16(p + 32, true);
-      names.push(dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, Math.min(n, cd.byteLength - p - 46))));
-      p += 46 + n + extra + note;
-    }
-    return names;
-  }
+  const zipNames = (blob) => TA.packs.zipNames(blob);
 
   /**
    * Lỗi nhập gói đề bằng lời thường. `msg` là chữ của máy chủ ("gói đề không dùng được: …"), `code` = 'build' khi đề trong gói không
@@ -73,6 +48,7 @@
     const out = (text) => ({ text, detail: m && m !== text ? m : '' });
     if (code === 'build') return out('Đề trong gói có lỗi nên chưa vào sổ được; đề cũ trên máy vẫn nguyên. Trên máy đã dựng đề, chạy npm run check, sửa lỗi rồi tạo lại gói.');
     if (/không phải tệp zip|zip bị hỏng|sai mã crc|ngắn hơn khai báo|hỏng|không đọc được|dạng lưu thẳng/i.test(m)) return out('Tệp zip bị hỏng hoặc chép chưa hết. Chép lại tệp từ máy gốc rồi thử lại.');
+    if (/bản Nhịp mới hơn/i.test(m)) return out('Gói này làm bằng bản Nhịp mới hơn. Cập nhật Nhịp (Cài đặt → Phiên bản) rồi nhập lại.');
     if (/không phải gói đề|thiếu nhip-goi-de|session\.json/i.test(m)) return out('Tệp này không phải gói đề của Nhịp. Trên máy đã dựng đề, bấm ⋯ trên thẻ đề rồi chọn Xuất gói.');
     if (/tên tệp không được phép|mục lạ|không được buổi dùng|thiếu tệp|không đúng loại|đường dẫn tai-lieu/i.test(m)) return out('Gói có tệp lạ hoặc thiếu tệp đề cần. Đừng tự thêm, bớt tệp trong zip: trên máy đã dựng đề, bấm ⋯ rồi Xuất gói để tạo lại.');
     if (/lớn hơn|quá lớn|quá nhiều tệp|vượt quá/i.test(m)) return out('Gói quá lớn để nhập. Đóng gói từng buổi đề riêng rồi nhập từng gói.');
@@ -80,59 +56,39 @@
     return out(m || 'Lỗi không rõ.');
   }
 
-  function say(t) {
-    const el = typeof document !== 'undefined' ? document.querySelector('[data-exam-import-status]') : null;
-    if (!el) return;
-    el.hidden = !t;
-    el.textContent = t;
-  }
-
-  /** Gửi gói đề tới máy chủ (thân thô, có tiến độ) rồi nạp đề vào sổ. */
+  /** Nhập gói đề: hỏi, gửi, nạp đề vào sổ. */
   async function importExamFile(file) {
-    const ok = await TA.ui.confirm({
+    const { ok, info } = await TA.packs.ask(file, {
       title: 'Nhập gói đề vào sổ?',
-      message: 'Đề trong gói sẽ vào mục Đề thi trên máy này. Nếu máy đã có đề cùng mã, bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục bắt đầu bằng _cu- để bạn tự xoá khi không cần.',
-      confirmLabel: 'Nhập gói này',
+      message: 'Đề trong gói sẽ vào mục Đề thi trên máy này. Nếu máy đã có đề này, bản cũ được cất lại trên máy, không bị xoá.',
+      confirmLabel: 'Nhập đề',
     });
     if (!ok) return false;
-    say(`Đang gửi ${file.name}… 0%`);
-    try {
-      const r = await new Promise((resolve, reject) => {
-        const x = new window.XMLHttpRequest();
-        x.open('POST', '/api/exam-pack/import', true);
-        x.setRequestHeader('X-Nhip', '1');
-        x.setRequestHeader('Content-Type', 'application/zip');
-        if (x.upload) x.upload.onprogress = (e) => say(`Đang gửi ${file.name}… ${e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : 0}%`);
-        x.onload = () => {
-          let j = null;
-          try { j = JSON.parse(x.responseText); } catch { /* không phải JSON */ }
-          if (x.status >= 200 && x.status < 300 && j && j.ok) { resolve(j); return; }
-          const err = new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`);
-          err.code = (j && j.code) || '';
-          reject(err);
+    const update = !!(info && info.have);
+    const r = await TA.packs.run({
+      url: '/api/exam-pack/import', file, title: `${update ? 'Đang cập nhật' : 'Đang nhập'} ${info ? info.pack.title : file.name}`,
+      finish(done) {
+        TA.bus.emit('content:changed', { via: 'exam-pack' });
+        // Nhập lại vào buổi đã có: giữ phần gói để trống, khác đáp án thì theo gói
+        const k = done.kept || {};
+        const kept = [k.explain ? `${k.explain} lời giải` : '', k.transcript ? `${k.transcript} lời thoại` : '', k.answer ? `${k.answer} đáp án` : ''].filter(Boolean);
+        return {
+          head: `Xong: đã ${update ? 'cập nhật' : 'nhập'} ${done.title}`,
+          body: [
+            `${done.exercises} đề, ${done.questions} câu, ${done.files} tệp đã vào mục Đề thi.`,
+            kept.length ? `Giữ ${kept.join(', ')} đã có trên máy mà gói chưa có.` : '',
+            done.answersChanged ? `${done.answersChanged} câu đổi đáp án theo gói.` : '',
+            Array.isArray(done.localOnly) && done.localOnly.length ? `${done.localOnly.length} bài chỉ có trên máy nằm trong bản cũ.` : '',
+          ],
+          link: { href: '#/de-sach?tab=de', label: 'Xem đề' },
         };
-        x.onerror = () => reject(new Error('Mất kết nối với máy chủ Nhịp. Bấm biểu tượng Nhịp TOEIC để mở lại.'));
-        x.send(file);
-      });
-      say('Đang nạp đề vào sổ…');
-      TA.bus.emit('content:changed', { via: 'exam-pack' });
-      say('');
-      // Nhập lại vào buổi đã có: phần máy có mà gói để trống được giữ; gói khác đáp án thì gói thắng (ứng dụng báo chấm lại)
-      const k = r.kept || {};
-      const keptParts = [k.explain ? `${k.explain} lời giải` : '', k.transcript ? `${k.transcript} lời thoại` : '', k.answer ? `${k.answer} đáp án` : ''].filter(Boolean);
-      const extra = [
-        keptParts.length ? `Giữ ${keptParts.join(', ')} đã có trên máy mà gói chưa có.` : '',
-        r.answersChanged ? `${r.answersChanged} câu đổi đáp án theo gói.` : '',
-        Array.isArray(r.localOnly) && r.localOnly.length ? `${r.localOnly.length} bài chỉ có trên máy nằm trong bản cũ.` : '',
-      ].filter(Boolean).join(' ');
-      TA.ui.toast(`Đã nhập ${r.title}: ${r.exercises} bài, ${r.questions} câu.${extra ? ` ${extra}` : ''}${r.backup ? ` Bản cũ giữ ở ${r.backup}.` : ''}`, { type: 'ok', timeout: 12000 });
-      return true;
-    } catch (e) {
-      say('');
-      const f = examPackError(e.message, e.code);
-      TA.ui.toast(`Không nhập được gói đề. ${f.text}${f.detail ? ` (Chi tiết: ${f.detail.split('\n')[0]})` : ''}`, { type: 'error', timeout: 12000 });
-      return false;
-    }
+      },
+      explain(e) {
+        const x = examPackError(e.message, e.code);
+        return [x.text, x.detail ? `Chi tiết: ${x.detail.split('\n')[0]}` : ''];
+      },
+    });
+    return !!r;
   }
 
   /** Mở bằng index.html: nút vẫn hiện, bấm thì giải thích phải mở bằng biểu tượng Nhịp. */
@@ -161,10 +117,10 @@
       }
       if (kind === 'de') await importExamFile(file);
       else if (kind === 'sach') {
-        if (TA.bookPack && TA.bookPack.importFile) await TA.bookPack.importFile(file, { say });
+        if (TA.bookPack && TA.bookPack.importFile) await TA.bookPack.importFile(file);
         else TA.ui.toast('Chưa nạp được phần nhập sách: tải lại trang (F5) rồi thử lại.', { type: 'error' });
       } else {
-        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng nút Xuất gói trên thẻ đề ở máy kia.`, { type: 'error', timeout: 12000 });
+        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng nút Xuất gói trên thẻ đề ở máy kia; gói sách là tệp goi-sach-….zip.`, { type: 'error', timeout: 12000 });
       }
     });
     input.click();
@@ -416,7 +372,6 @@
           <p class="page-lede">Đề thi, bài tập của buổi học và sách của bạn ở một chỗ. Câu sai tự vào Sổ lỗi sai.</p>
         </div>
         <div class="page-actions">
-          <span class="small muted" data-exam-import-status hidden></span>
           ${addMenu()}
         </div>
       </header>
@@ -477,7 +432,7 @@
   async function removeExam(id) {
     const ex = TA.exercises.get(TA.store.get(), id);
     if (!ex) return;
-    const ok = await TA.ui.confirm({ title: `Xoá “${ex.title}”?`, message: 'Các lần thi, điểm và lỗi sai của đề này cũng bị xoá khỏi sổ. Tệp nghe, ảnh của đề trên máy vẫn giữ nguyên.', confirmLabel: 'Xoá', danger: true });
+    const ok = await TA.ui.confirm({ title: `Xoá “${ex.title}”?`, message: `Đề ${(ex.questions || []).length} câu. ${TA.exercises.lossText(ex)} Tệp nghe, ảnh của đề trên máy vẫn giữ nguyên.`, confirmLabel: 'Xoá đề', danger: true });
     if (!ok) return;
     TA.store.update((s) => {
       if (ex.contentKey) TA.content.ignore(s, ex.contentKey);

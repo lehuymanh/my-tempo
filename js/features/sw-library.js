@@ -1263,7 +1263,7 @@
       setVideoBusy(true);
       if (u.sent) {
         if (videoProgress) { videoProgress.hidden = false; videoProgress.removeAttribute('value'); }
-        setVideoStatus('Đang kiểm tra video và tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp…');
+        setVideoStatus('Đang kiểm tra video và tự đánh dấu chỗ bắt đầu từng câu. Nếu tiếng bíp chưa đủ, máy nghe thêm lời dẫn, có thể mất vài phút…');
         return;
       }
       if (videoProgress) { videoProgress.hidden = false; videoProgress.value = u.total > 0 ? u.loaded / u.total : 0; }
@@ -1414,7 +1414,7 @@
         case 'downloading': return job.progress == null ? 'Đang bắt đầu tải video từ YouTube…' : `Đang tải video từ YouTube: ${Math.floor(job.progress * 100)}%${mb}`;
         case 'merging': return 'Đang ghép hình và tiếng…';
         case 'checking': return 'Đang kiểm tra video…';
-        case 'marking': return 'Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp…';
+        case 'marking': return `${job.message || 'Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp'}…`;
         default: return job.message || '';
       }
     }

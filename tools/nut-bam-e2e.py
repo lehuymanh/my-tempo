@@ -20,11 +20,17 @@ from pathlib import Path
 from queue import Empty, Queue
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
 
 # Nút không bấm trong lượt quét chung: (mẫu khớp trên khoá của nút, lý do)
 KHONG_BAM = [
     (r"data-yt-(sub-install|use|use-manual|sub-refetch|track)\b|data-sw-yt|sw-youtube|yt-dlp|youtube", "gọi YouTube hoặc cài trình tải"),
     (r"data-sw-(cc-start|api-run|grade-auto|connect-desktop|open-folder)\b|setup-ai", "chấm bằng Claude hoặc đổi cấu hình máy; có lượt riêng"),
+    (r"data-ai-(apply|start)\b|data-find-start\b", "sửa cấu hình trợ lý AI trên máy hoặc gọi Claude"),
+    (r"data-tts-(download|delete)\b", "tải hoặc xoá mô hình giọng đọc"),
+    (r"data-cloud-(pick|repick|run|backup)\b", "mở hộp chọn thư mục của Windows hoặc chép bản sao lưu ra ngoài"),
+    (r"data-al-(switch|test|act)\b", "đặt lịch báo thức thật trong Windows"),
     (r"shutdown|Tắt Nhịp", "tắt máy chủ"),
 ]
 GIONG_NHAU = 4  # số nút cùng khuôn (thẻ trong danh sách dài) được bấm trên mỗi màn hình
@@ -138,7 +144,7 @@ def cong_trong() -> int:
 
 def mo_trinh_duyet(p):
     exe = os.environ.get("NHIP_E2E_CHROMIUM", "")
-    co = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"]
+    co = [*CO_TRINH_DUYET, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"]
     thu = ([{"executable_path": exe}] if exe and Path(exe).exists() else []) + [{"channel": "msedge"}, {"channel": "chrome"}, {}]
     loi = None
     for kw in thu:
@@ -168,7 +174,7 @@ class May:
         else:
             self.noi.mkdir(parents=True)
         self.cong = cong_trong()
-        env = dict(os.environ)
+        env = moi_truong_rieng(self.noi)
         if self.mat:
             for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"):
                 env[k] = "http://127.0.0.1:9"

@@ -184,7 +184,7 @@
   /** Khung con vật đứng tại chân (x, y) có đè lên phần tử bấm được, ô nhập không (vài điểm trên thân)? true = chỗ trống. */
   function libre(x, y, c) {
     if (typeof document.elementsFromPoint !== 'function') return true;
-    const pts = [[0, -0.12], [-0.2, -0.2], [0.2, -0.2], [0, -0.42], [-0.18, -0.62], [0.18, -0.62], [0, -0.78]];
+    const pts = [[0, -0.12], [-0.2, -0.2], [0.2, -0.2], [-0.34, -0.3], [0.34, -0.3], [0, -0.42], [-0.18, -0.62], [0.18, -0.62], [0, -0.78]];
     for (const [dx, dy] of pts) {
       const px = x + dx * c;
       const py = y + dy * c;
@@ -196,6 +196,33 @@
     }
     return true;
   }
+
+  /** Con vật đứng tại (x, y) không che chữ nào của trang. */
+  function khongCheChu(x, y, c) {
+    if (typeof document.elementsFromPoint !== 'function') return true;
+    const x1 = x - c * 0.34, x2 = x + c * 0.34, y1 = y - c * 0.72, y2 = y + c * 0.02;   // kể cả cánh, tay dang ra
+    const xem = new Set();
+    for (const dy of [0, 0.15, 0.3, 0.45, 0.6, 0.7]) {
+      for (const dx of [-0.32, -0.16, 0, 0.16, 0.32]) {
+        const px = x + dx * c, py = y - dy * c;
+        if (px < 0 || py < 0 || px >= rongKhung() || py >= caoKhung()) continue;
+        for (const el of document.elementsFromPoint(px, py)) {
+          if (el.id === 'app-main') break;
+          if (!el.closest('.linh-vat, .linh-vat__menu')) xem.add(el);
+        }
+      }
+    }
+    const g = document.createRange();
+    for (const el of xem) {
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.data.trim()) continue;
+        g.selectNodeContents(n);
+        for (const q of g.getClientRects()) if (q.width && q.right > x1 && q.left < x2 && q.bottom > y1 && q.top < y2) return false;
+      }
+    }
+    return true;
+  }
+  const choDep = (x, y, c) => libre(x, y, c) && khongCheChu(x, y, c);
 
   /**
    * Chỗ người học thả (hoặc chỗ tự đứng) không được che nút tra từ .mw-fab: vùng bắt chuột của con vật nằm trên nút nên bấm nút
@@ -226,9 +253,11 @@
     if (tranhNutTra() && P.ngoi) ghiViTri({ x: P.x / rongKhung(), y: P.y / caoKhung(), ngoi: true });
     if (P.ngoi || P.viec === 'di') return;
     const c = ui.co;
-    if (libre(P.x, P.y, c)) return;
+    if (choDep(P.x, P.y, c)) return;
     const meps = dsMep();
-    const cho = LV.chonChoTrong(meps, P, (m, x) => libre(x, m.y, c));
+    // Trang kín chữ, không còn chỗ trống hẳn: ít nhất không đứng trên nút
+    const cho = LV.chonChoTrong(meps, P, (m, x) => choDep(x, m.y, c))
+      || (libre(P.x, P.y, c) ? null : LV.chonChoTrong(meps, P, (m, x) => libre(x, m.y, c)));
     if (!cho) return;
     const cungMep = Math.abs(cho.y - P.y) < 3;
     if (che().diLai && !tinh() && cungMep) {
@@ -409,13 +438,13 @@
       const khac = meps.some((m) => Math.abs(m.y - P.y) > 8);
       datAct(ui.choi, 'dao');
       if (!P.ngoi && che().diLai && !document.hidden && khac && Math.random() < 0.42) {
-        const cho = LV.chonCho(meps, P, Math.random, (m, x) => libre(x, m.y, c));
+        const cho = LV.chonCho(meps, P, Math.random, (m, x) => choDep(x, m.y, c));
         if (cho) { batDauNhay(cho, meps); return true; }
       }
       if (!P.ngoi && che().diLai && !document.hidden) {
         const m = mepHienTai();
         const x = LV.diemDi(m, Math.random());
-        if (libre(x, m.y, c)) {
+        if (choDep(x, m.y, c)) {
           P.di = x;
           P.huong = x < P.x ? -1 : 1;
           P.viec = 'di';
@@ -951,6 +980,8 @@
   function khoaThi() {
     try {
       if (TA.router && typeof TA.router.isExamLocked === 'function' && TA.router.isExamLocked()) return true;
+      // Cửa sổ hẹp đang ôn hoặc làm bài: không còn chỗ đậu
+      if (rongKhung() < LV.HEP && document.body.classList.contains('is-focus')) return true;
       return !!document.querySelector('[data-shadow-rec][aria-pressed="true"]');   // đang ghi âm ở Chép chính tả
     } catch { return false; }
   }

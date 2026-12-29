@@ -297,7 +297,7 @@ async function begin(m) {
 test('W4-S2: mic ngắt giữa lúc trả lời → hỏi làm lại; làm lại thì mở lại mic rồi ghi lại câu đó', async () => {
   const swRec = fakeSwRecorder({
     results: [{ samples: chunk(4000, 0.05), diag: { shortfall_s: 0, interrupted: 'mic_ended' } }],
-    readyQueue: ['', 'mic_ended'],
+    readyQueue: ['', '', 'mic_ended'],   // lúc kiểm mic, trước lượt ghi, trước lượt làm lại
   });
   const uploads = [];
   const post = async (p) => {

@@ -174,8 +174,13 @@
       });
       ctx.on('click', '[data-action="delete-session"]', async () => {
         const ok = await TA.ui.confirm({
-          title: 'Xoá buổi học này?',
-          message: 'Ghi chú, tự đánh giá và tài liệu của buổi sẽ bị xoá. Từ vựng và bài tập được giữ lại trong sổ.',
+          title: `Xoá buổi “${TA.sessions.label(ctx.state, s)}”?`,
+          message: (() => {
+            const words = TA.notes.wordCount(Object.values(s.notes || {}).filter((x) => typeof x === 'string').join(' '));
+            const files = (s.attachments || []).length, links = ((s.lesson && s.lesson.resources) || []).length;
+            const parts = [words ? `ghi chú ${words} từ` : '', files ? `${files} tệp đính kèm` : '', links ? `${links} liên kết` : '', 'phần tự đánh giá'].filter(Boolean).join(', ');
+            return `${parts[0].toUpperCase()}${parts.slice(1)} của buổi sẽ bị xoá, không lấy lại được. Từ vựng và bài tập của buổi được giữ lại trong sổ.`;
+          })(),
           confirmLabel: 'Xoá buổi học', danger: true,
         });
         if (!ok) return;

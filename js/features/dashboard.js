@@ -51,8 +51,17 @@
           <div class="today-item__sub">${U.relativeDay(s.date, today)}${s.time ? ` · ${s.time}` : ''}${isToday && !s.goal ? ' · hãy viết mục tiêu trước giờ học' : ''}</div></div>
           <a class="btn btn--sm" href="#/session/${s.id}">Mở</a></li>`);
       }
+      // Bài tập đang làm dở: nhắc trước bài chưa làm
+      const half = state.exercises.filter((e) => e.quizRun && Array.isArray(e.quizRun.order) && e.quizRun.order.length)
+        .sort((a, b) => String(b.quizRun.savedAt || '').localeCompare(String(a.quizRun.savedAt || '')))[0];
+      if (half) {
+        items.push(html`<li class="today-item" data-quiz-shortcut><span class="today-item__icon">${TA.icon('clipboard')}</span>
+          <div class="today-item__text"><div class="today-item__title truncate">Bài đang làm dở: ${half.title}</div>
+          <div class="today-item__sub">đã làm ${Object.keys(half.quizRun.answers || {}).length}/${half.quizRun.order.length} câu</div></div>
+          <a class="btn btn--sm" href="#${TA.exam.routeFor(half)}">Làm tiếp</a></li>`);
+      }
       if (pend.length) {
-        const first = pend[0];
+        const first = pend.find((e) => !e.examRun && !e.quizRun) || pend[0];
         // Đề thi thử vào phòng thi, bài có câu hỏi làm từng câu, bài ghi tay mở danh sách (TA.exam.routeFor)
         const open = TA.exam.routeFor(first);
         items.push(html`<li class="today-item"><span class="today-item__icon">${TA.icon('clipboard')}</span>
@@ -63,7 +72,7 @@
       // Lối tắt vào đề: đề đang thi dở, nếu không thì đề chưa thi lần nào (bỏ qua khi dòng trên đã là đề đó)
       const exams = state.exercises.filter((e) => TA.exam.examFirst(e));
       const examNext = exams.find((e) => e.examRun) || exams.find((e) => !TA.exam.examAttempts(e).length);
-      if (examNext && !(pend[0] && pend[0].id === examNext.id)) {
+      if (examNext && (examNext.examRun || !(pend[0] && pend[0].id === examNext.id))) {
         const run = !!examNext.examRun;
         // Thi thật quá hạn thì mở trang đề là tự nộp ngay: mời xem kết quả, không mời thi tiếp
         const over = run && TA.exam.tick(examNext.examRun).autoSubmit;

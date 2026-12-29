@@ -8,6 +8,11 @@
 
   let run = null;
 
+  // Ngày của lượt ôn đang dở, còn lại sau khi tải lại trang
+  const OPEN_KEY = 'nhip:luot-on-do';
+  const setOpen = (on) => { try { if (on) sessionStorage.setItem(OPEN_KEY, U.todayISO()); else sessionStorage.removeItem(OPEN_KEY); } catch { /* bỏ qua */ } };
+  const wasOpen = () => { try { return sessionStorage.getItem(OPEN_KEY) === U.todayISO(); } catch { return false; } };
+
   const announce = (text) => TA.ui.announce && TA.ui.announce(text);
   const quickLimit = (state) => Math.max(10, (state.settings?.habit?.minMinutes || 5) * 3);
 
@@ -23,7 +28,12 @@
   // không đếm bản chèn lại của thẻ vừa quên
   const reviewedCount = (r) => (r.practice ? new Set(r.items.map((it) => it.id)).size : r.stats.first);
 
-  function start(ctx, { practice = false, limit = 0 } = {}) {
+  /** Chữ và số thẻ mới còn chờ vì giới hạn mỗi ngày ({ wait: 0 } khi không có). */
+  const NEW_MORE = 5;
+  const waitingNew = (q) => Math.max(0, q.totalNew - q.fresh.length);
+  const moreNewBtn = (wait, primary = false) => html`<button type="button" class="btn${primary ? ' btn--primary' : ''}" data-action="more-new">${TA.icon('spark')}Học thêm ${Math.min(NEW_MORE, wait)} thẻ mới</button>`;
+
+  function start(ctx, { practice = false, limit = 0, moreNew = 0 } = {}) {
     const state = ctx.state;
     const filter = filterFor(ctx);
     let items;
@@ -31,6 +41,10 @@
       const pool = state.vocab.filter((c) => !TA.srs.isNew(c) && (!filter || filter(c)));
       const recent = U.sortBy(pool, (c) => c.srs.last || '', -1).slice(0, 20);
       items = U.shuffle(recent).map((c) => ({ id: c.id, kind: 'main', relearn: true, practice: true }));
+    } else if (moreNew) {
+      // Học thêm: lấy thẻ mới kế tiếp, vượt giới hạn mỗi ngày
+      items = TA.srs.buildQueue(state, { ignoreLimits: true, env: TA.speech.env() }).fresh.slice(0, moreNew)
+        .map((c) => ({ id: c.id, kind: TA.srs.kindOf(c), relearn: false }));
     } else {
       const q = TA.srs.buildQueue(state, { filter, ignoreLimits: !!filter, env: TA.speech.env() });
       let list = [...q.due, ...q.fresh];
@@ -42,7 +56,7 @@
       items, idx: 0, flipped: false, flipAnim: false, practice, quick: limit > 0,
       cardStart: Date.now(), seconds: 0,
       stats: { first: 0, remembered: 0, again: 0, relearned: 0, fresh: 0 },
-      done: false, sessionFilter: ctx.query.session || null, played: -1,
+      done: false, sessionFilter: ctx.query.session || null, played: -1, past: [],
     };
     ctx.rerender();
   }
@@ -57,6 +71,7 @@
     run.seconds += seconds;
     if (card) {
       const wasNew = TA.srs.isNew({ srs: TA.srs.srsOf(card, item.kind) });
+      run.past.push({ mark: TA.srs.mark(state, item.id), idx: run.idx, items: run.items.slice(), stats: { ...run.stats }, seconds: run.seconds - seconds });
       TA.store.update((s) => TA.srs.answer(s, item.id, g, { relearn: item.relearn, seconds, kind: item.kind, practice: !!item.practice }), { quiet: true });
       if (!item.relearn) {
         run.stats.first += 1;
@@ -77,6 +92,25 @@
     ctx.rerender();
     if (run && run.done) announce(`Xong lượt ôn: ${reviewedCount(run)} thẻ`);
   }
+
+  /** Bỏ lượt chấm vừa rồi, về lại mặt sau của thẻ đó. */
+  function undo(ctx) {
+    const last = run && run.past.pop();
+    if (!last) return;
+    let ok = false;
+    TA.store.update((s) => { ok = TA.srs.undo(s, last.mark); }, { quiet: true });
+    if (!ok) {
+      run.past = [];
+      TA.ui.toast('Không hoàn tác được: sổ vừa có lượt ôn khác (có thể từ một cửa sổ Nhịp khác).', { type: 'info' });
+      ctx.rerender();
+      return;
+    }
+    Object.assign(run, { idx: last.idx, items: last.items, stats: last.stats, seconds: last.seconds, done: false, flipped: true, flipAnim: false, frontTop: null, flippedAt: Date.now(), cardStart: Date.now() });
+    ctx.rerender();
+    announce('Đã hoàn tác. Chấm lại thẻ này.');
+  }
+  const undoBtn = () => (run && run.past.length
+    ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="undo">${TA.icon('undo')}Hoàn tác lượt vừa chấm <kbd>Z</kbd></button>` : '');
 
   // ---------- Thông báo một lần: chuyển sang FSRS ----------
   function fsrsNotice(state) {
@@ -115,6 +149,8 @@
     const cap = quickLimit(state);
     const canQuick = !ses && total > cap;
     const preferQuick = canQuick && ctx.query.quick === '1';
+    const again = !ses && total > 0 && wasOpen();
+    const startLabel = again ? 'Ôn tiếp' : 'Bắt đầu ôn';
 
     return html`
       <header class="page-head">
@@ -134,18 +170,19 @@
             <div><div class="stat__label">Cần ôn bây giờ</div><div class="big-number">${total}</div></div>
             <div class="row-wrap small">
               <span class="chip">${TA.icon('repeat')}${q.due.length} đến hạn${q.totalDue > q.due.length ? ` (giới hạn ${state.settings.dailyReviewLimit}/ngày)` : ''}</span>
-              <span class="chip chip--info">${TA.icon('spark')}${q.fresh.length} thẻ mới</span>
+              <span class="chip chip--info">${TA.icon('spark')}${q.fresh.length} thẻ mới${!ses && waitingNew(q) ? ` (còn ${waitingNew(q)} thẻ chờ, mỗi ngày ${state.settings.dailyNewLimit} thẻ)` : ''}</span>
               ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
               <span class="chip chip--outline">${TA.icon('clock')}khoảng ${minutes} phút</span>
             </div>
+            ${again ? html`<p class="small muted">Lượt ôn trước dừng giữa chừng. Các thẻ đã chấm đã lưu, còn ${total} thẻ.</p>` : ''}
             ${setupLine(state)}
             ${canQuick
               ? html`<div class="row-wrap">${preferQuick
                   ? html`<button type="button" class="btn btn--primary btn--lg" data-action="quick" data-autofocus>${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ) <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="start">${TA.icon('play')}Ôn hết (${total} thẻ)</button>`
-                  : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
+                  : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}${startLabel} <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="quick">${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ)</button>`}</div>`
-              : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>`}
+              : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}${startLabel} <kbd style="margin-left:6px">Enter</kbd></button>`}
           ` : !ses && !(state.vocab || []).length ? html`
             <div class="empty__icon">${TA.icon('book')}</div>
             <div><div class="section-title">Chưa có từ nào để ôn</div>
@@ -160,6 +197,7 @@
             <div><div class="section-title">${ses ? 'Các từ của buổi này chưa đến hạn' : 'Hôm nay đã ôn xong'}</div>
             <p class="small subtle" style="margin-top:6px">Thẻ tiếp theo sẽ đến hạn theo lịch bên cạnh. Ôn thêm lúc này không làm thay đổi lịch.</p></div>
             <div class="row-wrap">
+              ${q.totalNew > 0 && !ses ? moreNewBtn(q.totalNew) : ''}
               <button type="button" class="btn" data-action="practice">${TA.icon('repeat')}Luyện thêm 20 thẻ gần đây</button>
               ${q.totalDue > 0 && !ses ? html`<span class="small muted">Đã đạt giới hạn ${state.settings.dailyReviewLimit} lượt ôn/ngày (${q.totalDue} thẻ đến hạn chờ ôn từ ngày mai).</span>` : ''}
               ${q.totalNew > 0 && !ses ? html`<span class="small muted">Đã đạt giới hạn ${state.settings.dailyNewLimit} thẻ mới/ngày (${q.totalNew} thẻ đang chờ).</span>` : ''}
@@ -293,6 +331,7 @@
                 <b>${g.label}</b><small>${g.id === 1 ? 'gặp lại trong lượt này' : U.fmtInterval(pv[g.id])}</small><kbd>${g.key}</kbd>
               </button>`)}</div>
             <p class="small muted" style="text-align:center;margin-top:10px">Chấm trung thực. Chọn “Quên” khi không nhớ ra trước lúc lật, kể cả khi nhìn đáp án thấy quen.</p>`}
+      <div class="review-undo">${undoBtn()}</div>
       ${TA.ui.canSpeak() ? html`<p class="xs muted review-keys"><kbd>R</kbd> nghe · <kbd>Shift</kbd> <kbd>R</kbd> nghe chậm</p>` : ''}
     </div>`;
   }
@@ -305,6 +344,7 @@
     const left = leftQ.due.length + leftQ.fresh.length;
     // Còn thẻ trong giới hạn hôm nay (dừng sớm, nhịp nhanh): mời ôn tiếp; lượt theo buổi học thì không
     const more = !run.practice && !run.sessionFilter && left > 0;
+    const wait = !run.practice && !run.sessionFilter && !more ? leftQ.totalNew : 0;
     // Ngày mai: thẻ quá hạn còn lại cộng thẻ đến hạn ngày mai, trong giới hạn lượt ôn mỗi ngày
     const fc = TA.srs.forecast(state, 2);
     const byTomorrow = (fc[0]?.count || 0) + (fc[1]?.count || 0);
@@ -323,12 +363,14 @@
         <p class="small subtle" style="max-width:48ch">${more
           ? (run.quick ? `Bạn đã hoàn thành nhịp ngắn hôm nay. Còn ${left} thẻ đến hạn — ôn tiếp hay dừng ở đây đều tốt.`
             : `Còn ${left} thẻ cần ôn hôm nay — ôn tiếp hay để mai đều được.`)
-          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : tomorrow}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
+          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `${tomorrow}${wait ? ` Còn ${wait} thẻ mới đang chờ, mỗi ngày Nhịp cho học ${state.settings.dailyNewLimit} thẻ mới.` : ''}`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         <div class="row-wrap" style="justify-content:center">
           ${more ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
+          ${wait ? moreNewBtn(wait) : ''}
           <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hôm nay</a>
           <a class="btn" href="#/vocab" data-action="finish">Từ vựng</a>
         </div>
+        ${undoBtn()}
       </section>
     </div>`;
   }
@@ -357,6 +399,12 @@
           run.cardStart = Date.now();
         }
       }
+      // Màn "Xong lượt ôn" để qua nửa đêm thì về lượt của ngày mới
+      if (run && run.done) {
+        run.doneDay = run.doneDay || U.todayISO();
+        if (run.doneDay !== U.todayISO()) run = null;
+      }
+      if (run) setOpen(!run.done && run.stats.first > 0 && !run.sessionFilter && !run.practice);
       if (!run) return startScreen(ctx);
       if (run.done) return doneScreen(ctx);
       return cardScreen(ctx);
@@ -373,6 +421,10 @@
       }
       TA.media.hydrate(root);
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
+      // Thẻ "Điền từ vào câu" cần từ điển để nhận dạng bất quy tắc (go → went)
+      if (!run && TA.srs.extraKind(ctx.state) === 'cloze' && TA.dict && !TA.dict.isLoaded()) {
+        TA.dict.ensureCore().then(() => { if (!run && root.isConnected) ctx.rerender(); }, () => { /* thiếu lõi: chỉ nhận dạng theo quy tắc */ });
+      }
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       if (run && run.flipAnim) run.flipAnim = false;
@@ -395,6 +447,8 @@
       ctx.on('click', '[data-action="quick"]', () => start(ctx, { limit: quickLimit(ctx.state) }));
       ctx.on('click', '[data-action="continue"]', () => { run = null; TA.router.navigate('/review'); });
       ctx.on('click', '[data-action="practice"]', () => start(ctx, { practice: true }));
+      ctx.on('click', '[data-action="more-new"]', () => { run = null; start(ctx, { moreNew: NEW_MORE }); });
+      ctx.on('click', '[data-action="undo"]', () => undo(ctx));
       ctx.on('click', '[data-dismiss-notice]', (e, b) => dismissNotice(b.dataset.dismissNotice));
       // Lật thẻ rồi đọc đáp án cho trình đọc màn hình (nút “Hiện đáp án” đã bị thay nên tiêu điểm mất)
       // Chỉ gắn .flash--flip khi người học bấm chuột/chạm đơn (fromPointer); phím tắt lặp giữ tĩnh.
@@ -427,13 +481,17 @@
       ctx.on('click', '[data-action="exit"]', () => {
         if (run && run.stats.first) run.done = true;
         else run = null;
+        setOpen(false);
         ctx.rerender();
       });
 
       const onKey = (e) => {
         if (!e.target || typeof e.target.closest !== 'function') return;
-        if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.closest('input, textarea, select, [contenteditable]') || e.altKey) return;
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
+        // Z hoặc Ctrl Z: hoàn tác lượt vừa chấm (cả ở màn "Xong lượt ôn")
+        if ((e.key === 'z' || e.key === 'Z') && !e.shiftKey && !e.repeat && run && run.past.length) { e.preventDefault(); undo(ctx); return; }
+        if (e.ctrlKey || e.metaKey) return;
         // Giữ phím: chỉ lần nhấn đầu có tác dụng (nút Enter lặp sẽ lật rồi chấm cả chồng thẻ)
         if (run && !run.done && e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
         // Liên kết và nút đang có tiêu điểm giữ hành vi Enter/Space gốc

@@ -59,7 +59,13 @@ def signal_quality(
         "capture_glitches": count_capture_glitches(raw),
     }
     flags: list[str] = []
-    if vad.speech_s < cfg.min_speech_s:
+    clear = (
+        speech_level is not None
+        and speech_level >= cfg.too_quiet_dbfs
+        and snr is not None
+        and snr >= cfg.noisy_snr_db
+    )
+    if vad.speech_s < (cfg.min_clear_speech_s if clear else cfg.min_speech_s):
         flags.append("no_speech")
     if speech_level is not None and speech_level < cfg.too_quiet_dbfs:
         flags.append("too_quiet")

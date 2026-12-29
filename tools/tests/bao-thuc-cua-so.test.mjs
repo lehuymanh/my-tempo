@@ -735,10 +735,11 @@ test('tiến trình đầu tách tiến trình con --con (ẩn, tách hẳn, cwd
   assert.deepEqual(parseArgs(['--thu', '--data', 'D:/x']), { thu: true, con: false, data: 'D:/x' });
   assert.deepEqual(parseArgs([]), { thu: false, con: false, data: '' });
   const calls = [];
-  const code = forkChild(['--thu', '--data', 'D:/x'], { spawnFn: (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { once() {}, unref() { calls.at(-1).unref = true; } }; } });
+  const noi = path.resolve('x'); // đường dẫn đầy đủ trên mọi hệ điều hành
+  const code = forkChild(['--thu', '--data', noi], { spawnFn: (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { once() {}, unref() { calls.at(-1).unref = true; } }; } });
   assert.equal(code, 0);
   assert.equal(calls[0].cmd, process.execPath);
-  assert.deepEqual(calls[0].args.slice(1), ['--con', '--thu', '--data', 'D:/x']);
+  assert.deepEqual(calls[0].args.slice(1), ['--con', '--thu', '--data', noi]);
   assert.equal(calls[0].opts.detached, true);
   assert.equal(calls[0].opts.windowsHide, true);
   assert.equal(calls[0].opts.stdio, 'ignore');

@@ -137,11 +137,12 @@ function loadPractice(document) {
   const window = { addEventListener() {}, document };
   const ctx = vm.createContext({
     window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, TextDecoder,
+    fetch: (...a) => window.fetch(...a),
     localStorage: { getItem: () => null, setItem() {} },
   });
   for (const f of [
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/registry.js',
-    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/domain/exam.js', 'js/features/shared/views.js', 'js/features/practice.js',
+    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/domain/exam.js', 'js/features/shared/views.js', 'js/features/shared/pack-import.js', 'js/features/practice.js',
   ]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return { TA: window.TA, window };
 }
@@ -165,7 +166,7 @@ test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì
   const inputs = [];
   const doc = {
     body: null,
-    querySelector: (sel) => (sel === '[data-exam-import-status]' ? { hidden: true, textContent: '' } : null),
+    querySelector: () => null,
     createElement(tag) {
       const el = {
         tag, clicked: false, files: null, _l: {},
@@ -219,8 +220,10 @@ test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì
     const toasts = [];
     const events = [];
     let allow = false;
+    const asked = [];
+    window.fetch = (url, o = {}) => fetch(`${base}${url}`, { ...o, headers: { ...(o.headers || {}), Cookie: cookie, Origin: base } });
     TA.ui = {
-      confirm: async (o) => { assert.equal(o.title, 'Nhập gói đề vào sổ?'); return allow; },
+      confirm: async (o) => { asked.push(o); return allow; },
       toast: (m) => toasts.push(String(m)),
     };
     TA.bus = { emit: (name, payload) => events.push({ name, payload }) };
@@ -246,6 +249,8 @@ test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì
     cancelInput.files = [file];
     await cancelInput._l.change[0]();
     assert.equal(posts.length, 0, 'huỷ hộp xác nhận thì không gửi');
+    assert.equal(asked[0].title, 'Nhập đề “Đề mẫu gói”?');
+    assert.match(String(asked[0].message), /Máy này chưa có đề này/);
 
     allow = true;
     on.click();
@@ -259,8 +264,7 @@ test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì
     assert.equal(posts[0].headers.Cookie, undefined);
     assert.equal(posts[0].name, 'goi.zip');
     assert.equal(events[0].name, 'content:changed');
-    assert.match(toasts[0], /Đề mẫu gói/);
-    assert.match(toasts[0], /1 bài/);
+    assert.deepEqual(toasts, [], 'kết quả hiện ở thẻ tiến độ, không phải thông báo tự tắt');
     assert.ok(fs.existsSync(path.join(p.root, 'content', 'sessions', src.id, 'session.json')));
     assert.ok(fs.existsSync(path.join(p.root, 'tai-lieu', src.id, 'q01.wav')));
     assert.ok(fs.existsSync(path.join(p.root, 'data', 'content.js')));

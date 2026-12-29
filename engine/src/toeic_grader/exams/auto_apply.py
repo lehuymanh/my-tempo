@@ -12,6 +12,7 @@ Nothing is overwritten: when the video already has a timing file, the draft is o
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,7 +28,15 @@ from toeic_grader.exams.timing import (
 from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import numpy as np
+
     from toeic_grader.exams.auto_marks import MarkSuggestion
+
+    Listen = Callable[[np.ndarray], list[dict[str, Any]]]
+
+log = logging.getLogger(__name__)
 
 # How the result is reported to the import screen and to MCP.
 STATUSES = ("saved", "draft", "no_beeps", "kept", "invalid", "error")
@@ -215,12 +224,26 @@ def trim_prompt_starts(video: Path, items: list[dict[str, Any]]) -> dict[int, fl
     return cut
 
 
-def suggest_for_video(video: Path) -> MarkSuggestion:
-    """Draft marks from the beeps, then trim each prompt's start by the picture."""
+def suggest_for_video(video: Path, listen: Listen | None = None) -> MarkSuggestion:
+    """Draft marks from the beeps, then trim each prompt's start by the picture.
+
+    `listen` (words of the soundtrack, slow) is called only when the beeps are not enough.
+    """
     from toeic_grader.exams.auto_marks import suggest_marks
+    from toeic_grader.exams.spoken_cues import find_cues
     from toeic_grader.exams.video_tools import extract_audio
 
-    suggestion = suggest_marks(extract_audio(video, 0.0, float("inf")))
+    audio = extract_audio(video, 0.0, float("inf"))
+    suggestion = suggest_marks(audio)
+    if listen is not None and (suggestion.missing or suggestion.unsure):
+        try:
+            cues = find_cues(listen(audio))
+        except Exception as exc:  # keep what the beeps gave
+            log.warning("could not listen to the narration: %s", type(exc).__name__)
+            cues = []
+        if cues:
+            again = suggest_marks(audio, cues=cues)
+            suggestion = min(suggestion, again, key=lambda s: (len(s.missing), len(s.unsure)))
     for q, seconds in trim_prompt_starts(video, suggestion.items).items():
         suggestion.notes.setdefault(q, []).append(
             f"bỏ {seconds:.1f} s đầu: video còn đang ở cuối câu trước (hết giờ, trả lời mẫu)"
@@ -228,11 +251,13 @@ def suggest_for_video(video: Path) -> MarkSuggestion:
     return suggestion
 
 
-def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> AutoMarkResult:
+def auto_mark(
+    video: Path, *, title: str | None = None, save: bool = True, listen: Listen | None = None
+) -> AutoMarkResult:
     """Draft marks for `video`; save them when all 11 questions were found and they check out
     and the video has no timing file yet."""
     try:
-        suggestion = suggest_for_video(video)
+        suggestion = suggest_for_video(video, listen)
     except ExamError as exc:
         return AutoMarkResult(status="error", message=str(exc), missing=list(QUESTIONS))
     items = suggestion.items

@@ -347,7 +347,11 @@
         for (const [q, m] of gaps) {
           rows.push(html`<li><button type="button" class="link-btn" data-we-jump="${q}">Câu ${q}</button>: ${m.join(', ')}</li>`);
         }
-        if (!rows.length) for (const err of serverErrors) rows.push(html`<li>${plainServerError(err)}</li>`);
+        if (!rows.length) {
+          for (const err of serverErrors.map(plainServerError)) {
+            if (!(extras.length && /^Đề có \d+ câu, nhiều hơn/.test(err))) rows.push(html`<li>${err}</li>`); // đã nêu ở notes
+          }
+        }
         box.innerHTML = String(html`
           <p class="small sw-warn-text">Đề chưa hoàn chỉnh:</p>
           ${notes.map((n) => html`<p class="small">${n}</p>`)}
@@ -786,8 +790,15 @@
         if (t && typeof t.focus === 'function') t.focus();
       });
 
-      ctx.on('click', '[data-we-drop-extra]', () => {
+      ctx.on('click', '[data-we-drop-extra]', async () => {
         if (!extras.length) return;
+        const n = extras.length;
+        const ok = await TA.ui.confirm({
+          title: `Bỏ ${n} câu thừa?`,
+          message: 'Đề Writing có đúng 8 câu. Chữ và ảnh của câu thừa sẽ mất khi bạn bấm Lưu đề; rời trang mà không lưu thì đề giữ như cũ.',
+          confirmLabel: 'Bỏ câu thừa', cancelLabel: 'Giữ lại', danger: true,
+        });
+        if (!ok || !alive) return;
         extras = [];
         touch();
         renderStatus();
@@ -808,6 +819,12 @@
       });
 
       ctx.on('click', '[data-we-restore-sample]', async (e, btn) => {
+        const ok = await TA.ui.confirm({
+          title: 'Khôi phục đề mẫu gốc?',
+          message: 'Mọi chỗ bạn đã sửa trong đề mẫu này sẽ được thay bằng bản gốc, không lấy lại được. Bài bạn đã làm vẫn giữ nguyên.',
+          confirmLabel: 'Khôi phục bản gốc', cancelLabel: 'Giữ bản đã sửa', danger: true,
+        });
+        if (!ok || !alive) return;
         if (btn) btn.disabled = true;
         try {
           await TA.sw.api.post('/writing/draft/restore-sample', {}, { query: { id: examId } });

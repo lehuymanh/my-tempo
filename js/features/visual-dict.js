@@ -192,7 +192,6 @@
   }
 
   const serverMode = () => !!(TA.storage && TA.storage.mode === 'server');
-  const mbText = (n) => `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
   let importing = false;
 
   const setImportButtonsDisabled = (disabled) => {
@@ -200,75 +199,40 @@
     document.querySelectorAll('[data-vd-import]').forEach((b) => { b.disabled = !!disabled; });
   };
 
-  /** Gửi gói .zip tới máy chủ (thân thô, có tiến độ); trả JSON của máy chủ hoặc ném Error tiếng Việt. */
-  function uploadPackageOnce(file, onProgress) {
-    return new Promise((resolve, reject) => {
-      const x = new window.XMLHttpRequest();
-      x.open('POST', '/api/visual-dict/import', true);
-      x.setRequestHeader('X-Nhip', '1');
-      x.setRequestHeader('Content-Type', 'application/zip');
-      if (x.upload) x.upload.onprogress = (e) => onProgress(e.loaded, file.size);
-      x.onload = () => {
-        let j = null;
-        try { j = JSON.parse(x.responseText); } catch { /* không phải JSON */ }
-        if (x.status >= 200 && x.status < 300 && j && j.ok) resolve(j);
-        else {
-          const err = new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`);
-          err.status = x.status;
-          reject(err);
-        }
-      };
-      x.onerror = () => reject(new Error('Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại).'));
-      x.send(file);
-    });
-  }
-
-  async function uploadPackage(file, onProgress) {
-    try {
-      return await uploadPackageOnce(file, onProgress);
-    } catch (err) {
-      if (err && err.status === 401 && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
-        return uploadPackageOnce(file, onProgress);
-      }
-      throw err;
-    }
-  }
-
-  /**
-   * Nhập một tệp gói sách đã chọn: (hỏi trước nếu đã có dữ liệu) → tải lên → nạp lại danh mục. `say(t)` ghi dòng tiến độ
-   * (mặc định vào [data-vd-import-status]). Dùng ở trang này và ở nút "+ Thêm → Nhập gói .zip" của trang Đề & sách (TA.bookPack).
-   */
-  async function importBookFile(file, { replacing = !!TA.visualDict.isLoaded(), say } = {}) {
+  /** Nhập gói sách: so với bản đang có, hỏi, gửi, nạp lại danh mục (TA.bookPack). */
+  async function importBookFile(file) {
     if (!file || importing) return false;
-    const status = () => document.querySelector('[data-vd-import-status]');
-    const tell = typeof say === 'function' ? say : (t) => { const el = status(); if (el) el.textContent = t; };
-    if (replacing) {
-      const ok = await TA.ui.confirm({
-        title: 'Nhập gói vào dữ liệu sách hiện có?',
-        message: 'Sách có trong gói được thay bằng bản trong gói. Gói chỉ có một sách (vd. chỉ Oxford) thì sách kia đang có được giữ nguyên. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
-        confirmLabel: 'Nhập gói này',
+    let q;
+    try {
+      q = await TA.packs.ask(file, {
+        title: 'Nhập gói sách?',
+        message: 'Sách trong gói sẽ vào Từ điển Hình ảnh. Dữ liệu sách đang có (nếu có) được cất lại trên máy, không bị xoá.',
+        confirmLabel: 'Nhập sách',
       });
-      if (!ok) return false;
+    } catch (e) {
+      TA.ui.toast(`Không nhập được ${file.name}. ${e.message}`, { type: 'error', timeout: 9000 });
+      return false;
     }
+    if (!q.ok) return false;
+    const name = q.info ? TA.packs.nameOf(q.info) : file.name;
+    const update = !!(q.info && q.info.have);
     importing = true;
     setImportButtonsDisabled(true);
-    tell(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
     try {
-      const r = await uploadPackage(file, (done, total) => tell(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
-      tell('Đang nạp lại danh mục…');
-      const cat = await TA.visualDict.reload();
-      tell('');
-      if (!cat) {
-        TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
-        return false;
-      }
-      const kept = Array.isArray(r.kept) && r.kept.length ? ` Giữ nguyên sách đang có: ${r.kept.map((b) => (b === 'oxford' ? 'Oxford' : '4800')).join(', ')}.` : '';
-      TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${kept}${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
-      return true;
-    } catch (e) {
-      tell('');
-      TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
-      return false;
+      const out = await TA.packs.run({
+        url: '/api/visual-dict/import', file, title: `${update ? 'Đang cập nhật' : 'Đang nhập'} ${name}`,
+        async finish(r) {
+          const cat = await TA.visualDict.reload();
+          if (!cat) return { head: 'Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', body: [] };
+          const kept = Array.isArray(r.kept) && r.kept.length ? `Giữ nguyên sách đang có: ${r.kept.map((b) => (b === 'oxford' ? 'Oxford' : '4800')).join(', ')}.` : '';
+          return {
+            head: `Xong: đã ${update ? 'cập nhật' : 'nhập'} ${name}`,
+            body: [`Đã nhập ${r.words} từ, ${r.files} ảnh.`, kept],
+            link: { href: '#/visual-dict', label: 'Mở Từ điển Hình ảnh' },
+          };
+        },
+      });
+      return !!out;
     } finally {
       importing = false;
       setImportButtonsDisabled(false);
@@ -276,7 +240,7 @@
   }
 
   /** Chọn tệp gói → importBookFile. */
-  async function importPackage(replacing) {
+  function importPackage() {
     if (importing) return;
     const input = document.createElement('input');
     input.type = 'file';
@@ -284,7 +248,7 @@
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
       if (!file || importing) return;
-      await importBookFile(file, { replacing });
+      await importBookFile(file);
     });
     input.click();
   }
@@ -295,7 +259,7 @@
     if (!serverMode()) {
       return html`<p class="small muted" data-vd-import-note>Nhập gói sách cần mở Nhịp bằng biểu tượng <b>Nhịp TOEIC</b> (không dùng được khi mở trực tiếp <code>index.html</code>).</p>`;
     }
-    return html`<button type="button" class="btn ${replacing ? '' : 'btn--primary'}" data-vd-import="${replacing ? '1' : ''}"${importing ? raw(' disabled') : ''}>${TA.icon('upload')}Nhập gói sách…</button>`;
+    return html`<button type="button" class="btn ${replacing ? '' : 'btn--primary'}" data-vd-import${importing ? raw(' disabled') : ''}>${TA.icon('upload')}Nhập gói sách…</button>`;
   }
 
   function unavailableView() {
@@ -453,7 +417,8 @@
   function ledeOf(books) {
     const has = (id) => books.some((b) => b.id === id);
     const parts = [];
-    if (!books.length || has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
+    if (!books.length) return html`Học từ theo tranh trong sách tranh của bạn, rồi thêm thẳng vào lịch ôn.`;
+    if (has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
     if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> (nghĩa Việt viết ngay dưới nhãn tiếng Anh)`);
     return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · thêm thẳng vào lịch ôn.`;
   }
@@ -643,9 +608,7 @@
             <span class="chip chip--outline vd-sum">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
             ${serverMode() ? importControls(true) : ''}
           </div>` : ''}
-        </header>
-
-        <p class="small muted" role="status" data-vd-import-status></p>`;
+        </header>`;
 
       if (!loaded) {
         if (unavail) return html`${header}${unavailableView()}`;
@@ -858,13 +821,13 @@
         confirmLabel: 'Rời trang',
       } : false));
 
-      ctx.on('click', '[data-vd-import]', (e, el) => importPackage(el.getAttribute('data-vd-import') === '1'));
+      ctx.on('click', '[data-vd-import]', () => importPackage());
 
       ctx.on('click', '[data-vd-retry]', (e, b) => {
         if (b.disabled) return;
         b.disabled = true;
         TA.visualDict.ensure({ force: true }).then((cat) => {
-          if (!cat) TA.ui.toast('Chưa thấy tệp tai-lieu/visual-toeic/catalog.js trên máy', { type: 'info' });
+          if (!cat) TA.ui.toast('Vẫn chưa thấy sách nào trên máy này. Bấm Nhập gói sách để thêm.', { type: 'info' });
           ctx.rerender();
         }).finally(() => { b.disabled = false; });
       });

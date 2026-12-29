@@ -281,7 +281,8 @@
         // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
         const eng = await TA.sw.status();
         if (!eng || eng.state !== 'ready') {
-          const info = { state: eng ? eng.state : 'stopped', message: (eng && eng.message) || '' };
+          // Chưa cài bộ máy Nói & Viết thì chưa tải được giọng đọc
+          const info = { state: !eng ? 'stopped' : eng.state === 'missing' ? 'no-engine' : eng.state, message: (eng && eng.message) || '' };
           if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
           return info;
         }
@@ -340,14 +341,22 @@
   let utter = null;     // utterance đang đọc: giữ tham chiếu để Chrome không GC mất
   let seq = 0;          // lần phát mới nhất: lần cũ còn đang chờ thì bỏ
   let pending = null;   // AbortController của lượt tải Kokoro mà lần phát hiện tại đang chờ
+  let speaking = false; // giọng máy (Web Speech) đang đọc hoặc còn xếp hàng
 
   function stop() {
     seq += 1;
     if (pending) { try { pending.abort(); } catch { /* bỏ qua */ } pending = null; }
     if (current) { try { current.pause(); } catch { /* bỏ qua */ } current = null; }
+    speaking = false;
     const s = synth();
     if (s) { try { s.cancel(); } catch { /* bỏ qua */ } }
   }
+
+  // Cửa sổ vừa bấm nghe được đọc, cửa sổ khác đang đọc thì im
+  let others = null;
+  try { others = typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel('nhip-tieng') : null; } catch { /* bỏ qua */ }
+  if (others) others.onmessage = () => { if (speaking || pending || (current && !current.ended)) stop(); };
+  const hushOthers = () => { if (others) { try { others.postMessage('doc'); } catch { /* bỏ qua */ } } };
 
   /** Phát tệp hoặc Blob URL; true khi bắt đầu phát, false khi lỗi. */
   function playFile(path, speed) {
@@ -560,9 +569,11 @@
       if (voice) u.voice = voice;
       u.rate = rateFor(voice, speed);
       u.onstart = () => finish(true);
-      u.onerror = (e) => finish(!!e && (e.error === 'interrupted' || e.error === 'canceled'));
+      u.onend = () => { if (utter === u) speaking = false; };
+      u.onerror = (e) => { if (utter === u) speaking = false; finish(!!e && (e.error === 'interrupted' || e.error === 'canceled')); };
       try {
         if (s.paused) s.resume();
+        speaking = true;
         s.speak(u);
       } catch {
         finish(false);
@@ -585,6 +596,7 @@
     const item = input && typeof input === 'object' ? input : null;
     const text = String(item ? item.word : input ?? '').trim();
     if (!text) return { ok: false, source: null, reason: 'empty' };
+    hushOthers();
     const kind = opts.kind || 'word';
     const word = kind === 'word' && isSingleWord(text);
     const speed = Number(opts.speed) > 0 ? Number(opts.speed) : (Number(c.speed) || 1);

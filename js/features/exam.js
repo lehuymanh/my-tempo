@@ -1253,6 +1253,13 @@
     mount(root, ctx) {
       const exId = ctx.params.id;
       const get = () => TA.exercises.get(TA.store.get(), exId);
+      // Số liệu cho hộp hỏi: đã trả lời bao nhiêu câu, còn trống bao nhiêu
+      const doneCount = () => Object.keys(((get() || {}).examRun || {}).answers || {}).length;
+      const leftText = () => {
+        const ex = get() || {}, run = ex.examRun;
+        const left = run ? X.items(ex, run.parts || null).length - doneCount() : 0;
+        return left > 0 ? `Còn ${left} câu chưa trả lời, sẽ được tính là sai.` : 'Bạn đã trả lời hết các câu.';
+      };
       const ex0 = get();
       if (!ex0 || !X.applicable(ex0)) return;
       if (ui.exId !== exId) { savePosition(ui.exId); player.destroy(); ui = fresh(exId); }
@@ -1270,7 +1277,7 @@
         if (ex && ex.examRun && ex.examRun.section === 'listening' && player.active(exId)) save(X.setAudioAt(ex.examRun, player.position()));
       };
 
-      function doFinish({ auto = false } = {}) {
+      function doFinish({ auto = false, away = false } = {}) {
         const ex = get();
         if (!ex || !ex.examRun) return;
         saveAudio();
@@ -1284,7 +1291,7 @@
         const est = res.estimate;
         announce(est ? `Đã nộp bài. Điểm ước tính ${est.total}: Listening ${est.listening}, Reading ${est.reading}`
           : res.attempt.total ? `Đã nộp bài: ${res.attempt.correct}/${res.attempt.total} câu đúng` : 'Đã nộp bài');
-        if (auto) TA.ui.toast('Hết giờ: bài đã được nộp tự động', { type: 'info', timeout: 6000 });
+        if (auto) TA.ui.toast(away ? 'Hết giờ trong lúc bạn rời trang hoặc máy ngủ: bài đã được nộp tự động' : 'Hết giờ: bài đã được nộp tự động', { type: 'info', timeout: 8000 });
       }
 
       // ----- Kết quả, xem lại -----
@@ -1538,11 +1545,11 @@
         window.scrollTo(0, 0);
       });
       ctx.on('click', '[data-action="submit-now"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Nộp bài ngay?', message: 'Câu chưa trả lời được tính là sai.', confirmLabel: 'Nộp bài' });
+        const ok = await TA.ui.confirm({ title: 'Nộp bài ngay?', message: leftText(), confirmLabel: 'Nộp bài' });
         if (ok) doFinish();
       });
       ctx.on('click', '[data-action="abandon"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Bỏ lần thi này?', message: 'Các câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.', confirmLabel: 'Bỏ lần thi này', cancelLabel: 'Tiếp tục làm bài', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Bỏ lần thi này?', message: `${doneCount()} câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.`, confirmLabel: 'Bỏ lần thi này', cancelLabel: 'Tiếp tục làm bài', danger: true });
         if (!ok) return;
         player.destroy();
         TA.store.update((s) => { const e = TA.exercises.get(s, exId); if (e) delete e.examRun; });
@@ -1564,7 +1571,7 @@
         // Hết giờ khi vắng mặt (Thi thật): nộp ngay (sau lần vẽ này)
         const r = X.resume(ex0, Date.now());
         if (r && r.autoSubmit) {
-          const autoTimer = setTimeout(() => { if (get() && get().examRun) doFinish({ auto: true }); }, 0);
+          const autoTimer = setTimeout(() => { if (get() && get().examRun) doFinish({ auto: true, away: true }); }, 0);
           ctx.cleanup(() => clearTimeout(autoTimer));
         }
         return;

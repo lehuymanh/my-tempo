@@ -2,6 +2,40 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
+
+### Cần biết khi cập nhật
+- **Chấm nhầm khi ôn thẻ thì hoàn tác được:** nút Hoàn tác hoặc phím `Z`.
+- **Nhập gói đề, gói sách:** Nhịp nói rõ gói mới, giống hệt, mới hơn hay cũ hơn bản đang có, có thẻ tiến độ ba bước, và xoá được bản cũ trong Cài đặt → Dữ liệu.
+- **Xoá gì cũng hỏi trước**, nêu tên và số lượng sẽ mất; nút sẵn là Huỷ.
+
+### Chia đoạn video thi Speaking
+- Nhận thêm bíp hai tần số, tiếng chuông, bíp chìm trong tiếng ồn; nhạc nền không còn bị coi là bíp.
+- Mất một hai bíp, video bỏ phần chuẩn bị hoặc rút ngắn thì các câu khác vẫn đúng chỗ.
+- Video thiếu bíp: máy nghe lời dẫn "Begin preparing now", "Begin speaking now" để tìm chỗ bắt đầu (dùng mô hình nghe chữ đã tải, mất vài phút).
+- Không chắc thì nói câu nào cần xem lại và không tự lưu.
+
+### Học từ mới và ôn tập
+- CSV của Excel (Windows-1258, UTF-16) đọc đúng tiếng Việt; tệp ảnh hoặc Excel đổi đuôi bị từ chối kèm cách sửa; nhận dấu ngăn `|`.
+- Tra trực tuyến hiện ngay phần trên máy, có Huỷ và Thử lại khi mạng yếu.
+- Nói rõ còn bao nhiêu thẻ mới chờ, cho học thêm ngay; tải lại trang giữa lượt thì có "Ôn tiếp"; để qua nửa đêm tự sang lượt mới.
+- "Dùng nghĩa & VD", "Lưu & thêm từ khác", gõ Telex rồi Enter, số thẻ đến hạn giữa các màn: sửa cho đúng.
+
+### Luyện nói và luyện viết
+- Câu trả lời ngắn mà rõ ("Yes, I do.") được chép lời; bản ghi im lặng không còn bị chấm bừa.
+- Kiểm tra mic phân biệt giọng nói với tiếng nền, báo khi mic bị rút; hai cửa sổ cùng mở mic thì báo.
+- Hai cửa sổ cùng viết một đề không đè mất chữ của nhau; "Mr.", "a.m." không bị tính là hết câu; nhận đúng dạng từ bất quy tắc và từ ghép; câu 6, 7 để email cạnh ô viết.
+
+### Mở nhiều cửa sổ, mạng yếu
+- Mở từ sáu cửa sổ trở lên không còn treo; cửa sổ còn mở gửi thay phần chưa lưu của cửa sổ đã đóng.
+- Hai cửa sổ cùng làm một bài thì gộp đáp án; ghi chép, câu chép chính tả đang gõ được giữ khi tải lại trang.
+
+### Giao diện
+- Từ dài không làm trang tràn ngang; linh vật và nút nổi không che chữ, nút chấm; nhiều nhất ba thông báo cùng lúc.
+- Chi tiết: `docs/thu-nghiem/2026-12-29-qa/`.
+
 ## [2.13.0] — 2026-12-28
 
 Bản này nâng cấp toàn bộ 8 linh vật theo tạo hình mới mềm mại, đáng yêu hơn (thay gấu trúc Măng bằng chú gấu nâu bự Mật), dựng lại 32 khung báo thức Windows, vá lỗi toàn kho mã từ đợt audit 644 tệp, và tinh gọn chú thích mã nguồn.

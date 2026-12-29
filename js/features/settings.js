@@ -19,6 +19,12 @@
     ['forms', 'Dạng từ (họ từ): cho Part 5'],
   ];
   const TEST_WORD = 'schedule'; // đọc khác nhau rõ giữa giọng Mỹ và giọng Anh
+  /** "3 buổi học, 120 từ, 8 bài tập, 5 ghi chép": số bản ghi sắp mất, cho hộp hỏi. */
+  function countText(s) {
+    const n = (k, unit) => { const c = (s[k] || []).length; return c ? `${c} ${unit}` : ''; };
+    return [n('sessions', 'buổi học'), n('vocab', 'từ'), n('exercises', 'bài tập'), n('dictations', 'bài chép chính tả'), n('notes', 'ghi chép')].filter(Boolean).join(', ') || '0 bản ghi';
+  }
+
   const TEST_SENTENCE = 'Please review the updated itinerary before our quarterly meeting.';
   let neuralState = { loaded: false, loading: false, variant: 'fp16', info: null, error: '' };
 
@@ -26,6 +32,7 @@
     if (!info) return 'Đang kiểm tra…';
     if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
     if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
+    if (info.state === 'no-engine') return 'Cần cài Nói & Viết trước: giọng đọc này chạy bằng bộ máy Nói & Viết. Xem cách cài ở trang Nói & Viết.';
     if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB)';
     if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
     if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
@@ -84,7 +91,7 @@
             <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao (~158 MB, khuyên dùng)</option>
             <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh (~91 MB)</option>
           </select>
-          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${st === 'stopped' || st === 'disabled' ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
+          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${['stopped', 'disabled', 'no-engine'].includes(st) ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
         </div>
       ` : ''}
     </div>`;
@@ -504,7 +511,7 @@
         </section>
 
         <section class="settings-section">
-          <div><h2>Mục tiêu tuần</h2><p class="muted">Hiển thị trên trang chủ dưới dạng thanh tiến độ.</p></div>
+          <div><h2 id="muc-tieu-tuan">Mục tiêu tuần</h2><p class="muted">Hiển thị trên trang chủ dưới dạng thanh tiến độ.</p></div>
           <form class="form-grid" data-form="weekly" novalidate>
             ${field('Lượt ôn thẻ / tuần', html`<input class="input" type="number" name="reviews" min="0" value="${st.weeklyGoals.reviews}">`)}
             ${field('Từ mới / tuần', html`<input class="input" type="number" name="newWords" min="0" value="${st.weeklyGoals.newWords}">`)}
@@ -616,6 +623,7 @@
             <div class="cloud-backup-box card card--flat card--pad-sm stack" data-cloud-backup>
               ${cloudBackupBody()}
             </div>
+            ${TA.storage.mode === 'server' ? html`<div data-old-packs></div>` : ''}
             ${TA.exit && TA.exit.available() ? html`<div class="row-wrap"><button type="button" class="btn" data-exit-open>${TA.icon('power')}Thoát Nhịp</button><span class="small muted">Sao lưu rồi mới tắt Nhịp.</span></div>` : ''}
             <hr style="margin:6px 0">
             <div class="row-wrap">
@@ -1129,17 +1137,34 @@
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa khôi phục được.', { type: 'error', timeout: 8000 });
         }
       });
+      // Bản cũ giữ lại sau mỗi lần cập nhật gói
+      const oldBox = root.querySelector('[data-old-packs]');
+      let oldRows = [];
+      const paintOld = (rows) => {
+        oldRows = rows || [];
+        if (!oldBox) return;
+        const sum = oldRows.reduce((n, x) => n + x.bytes, 0);
+        oldBox.innerHTML = String(oldRows.length ? html`<details class="card card--flat card--pad-sm"><summary><strong>Bản cũ của gói đề, gói sách</strong>: ${oldRows.length} bản, ${U.fmtBytes(sum)}</summary>
+          <p class="small muted" style="margin:8px 0">Nhịp cất lại bản cũ mỗi khi bạn cập nhật gói. Bản đang dùng không nằm ở đây.</p>
+          <ul class="stack-sm" style="list-style:none;margin:0;padding:0">${oldRows.map((x, i) => html`<li class="row-wrap"><span class="small" style="flex:1">${x.title}, cất ngày ${U.fmtDate(U.toISO(new Date(x.at)), 'numeric')}, ${U.fmtBytes(x.bytes)}</span><button type="button" class="btn btn--sm btn--danger" data-old-pack="${i}" aria-label="Xoá bản cũ ${x.title}">Xoá</button></li>`)}</ul></details>` : '');
+      };
+      if (oldBox && TA.packs) TA.packs.oldList().then((rows) => { if (oldBox.isConnected) paintOld(rows); }, () => {});
+      ctx.on('click', '[data-old-pack]', async (e, b) => {
+        const rows = await TA.packs.removeOld(oldRows[Number(b.dataset.oldPack)]);
+        if (rows) { paintOld(rows); const d = oldBox.querySelector('details'); if (d) { d.open = true; d.querySelector('button, summary').focus(); } }
+      });
       ctx.on('click', '[data-action="load-sample"]', async () => {
         const hasData = ctx.state.sessions.length || ctx.state.vocab.length || ctx.state.exercises.length;
         if (hasData) {
-          const ok = await TA.ui.confirm({ title: 'Tải dữ liệu mẫu?', message: 'Buổi học, từ vựng và bài tập hiện tại sẽ bị thay thế. Hồ sơ và cài đặt của bạn được giữ. Hãy xuất sao lưu trước nếu cần.', confirmLabel: 'Tải mẫu', danger: true });
+          const ok = await TA.ui.confirm({ title: 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?', message: `${countText(ctx.state)} hiện có sẽ bị thay bằng dữ liệu mẫu. Hồ sơ và cài đặt của bạn được giữ. Hãy xuất sao lưu trước nếu cần.`, confirmLabel: 'Thay bằng dữ liệu mẫu', danger: true });
           if (!ok) return;
         }
         TA.seed.load();
         TA.ui.toast('Đã tải dữ liệu mẫu');
       });
       ctx.on('click', '[data-action="remove-sample"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Xoá dữ liệu mẫu?', message: 'Chỉ xoá các buổi học, từ vựng, bài tập mẫu và các cài đặt mẫu bạn chưa sửa (điểm đầu vào, ngày thi, lịch lớp). Dữ liệu bạn tự nhập được giữ nguyên.', confirmLabel: 'Xoá mẫu' });
+        const st = TA.store.get(), mau = (l) => (l || []).filter((x) => x.sample);
+        const ok = await TA.ui.confirm({ title: 'Xoá dữ liệu mẫu?', message: `Xoá ${countText({ sessions: mau(st.sessions), vocab: mau(st.vocab), exercises: mau(st.exercises) })} mẫu, cùng các cài đặt mẫu bạn chưa sửa (điểm đầu vào, ngày thi, lịch lớp). Dữ liệu bạn tự nhập được giữ nguyên.`, confirmLabel: 'Xoá dữ liệu mẫu', danger: true });
         if (!ok) return;
         TA.store.update((s) => TA.seed.removeSample(s));
         TA.ui.toast('Đã xoá dữ liệu mẫu');
@@ -1154,7 +1179,7 @@
         const server = TA.storage.mode === 'server';
         const ok = await TA.ui.confirm(server ? {
           title: 'Xoá dữ liệu học trên máy này?',
-          message: 'Buổi học, ghi chú, từ vựng, tiến độ ôn, bài tập, tệp đính kèm và ảnh từ vựng trong thư mục du-lieu/ sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.',
+          message: `${countText(TA.store.get())}, cùng tiến độ ôn, tệp đính kèm và ảnh từ vựng trên máy này sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.`,
           choices: [
             { name: 'sw', label: 'Xoá cả bài Nói & Viết', hint: 'Bản ghi âm, bài viết, điểm và đề bạn tự thêm (du-lieu/noi-viet/). Cấu hình và model giữ nguyên; đề mẫu được cài lại.' },
             { name: 'books', label: 'Xoá cả sách Từ điển Hình ảnh đã nhập', hint: 'Ảnh trang sách và danh sách từ của các gói sách (tai-lieu/visual-toeic), kể cả các bản sách cũ Nhịp giữ lại sau mỗi lần nhập. Muốn dùng lại thì nhập lại tệp gói sách.' },
@@ -1164,7 +1189,7 @@
           confirmLabel: 'Xoá', danger: true,
         } : {
           title: 'Xoá toàn bộ dữ liệu?',
-          message: 'Mọi buổi học, ghi chú, từ vựng, tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.',
+          message: `${countText(TA.store.get())}, cùng tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.`,
           confirmLabel: 'Xoá tất cả', danger: true,
         });
         if (!ok) return;

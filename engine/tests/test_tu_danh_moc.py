@@ -331,7 +331,7 @@ def test_auto_mark_does_not_say_ready_when_not_sure(tmp_path, monkeypatch):
     video = tmp_path / "v.mp4"
     video.write_bytes(b"x")
     bad = auto_marks.suggest_marks(_wide_gap_video(53.0))
-    monkeypatch.setattr(auto_apply, "suggest_for_video", lambda _v: bad)
+    monkeypatch.setattr(auto_apply, "suggest_for_video", lambda *_a: bad)
     result = auto_apply.auto_mark(video, title="Đề thử")
     assert result.status == "draft"
     assert result.found == 11 and result.missing == []
@@ -348,7 +348,7 @@ def test_auto_mark_still_saves_a_sure_video(tmp_path, monkeypatch):
     video = tmp_path / "v.mp4"
     video.write_bytes(b"x")
     good = auto_marks.suggest_marks(_build_audio(*_schedule())[0])
-    monkeypatch.setattr(auto_apply, "suggest_for_video", lambda _v: good)
+    monkeypatch.setattr(auto_apply, "suggest_for_video", lambda *_a: good)
     result = auto_apply.auto_mark(video, title="Đề thử")
     assert result.status == "saved", result.as_dict()
     assert result.unsure == []

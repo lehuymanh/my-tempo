@@ -17,6 +17,8 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
 
 STATIC_ROUTES = [
     "#/", "#/calendar", "#/de-sach", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
@@ -61,7 +63,7 @@ def launch_browser(p):
     last = None
     for kw in attempts:
         try:
-            return p.chromium.launch(**kw), kw.get("channel") or ("tuy-chon" if "executable_path" in kw else "chromium")
+            return p.chromium.launch(args=CO_TRINH_DUYET, **kw), kw.get("channel") or ("tuy-chon" if "executable_path" in kw else "chromium")
         except Exception as exc:  # thử lựa chọn tiếp theo
             last = exc
     raise RuntimeError(f"không khởi động được trình duyệt: {last}")
@@ -949,6 +951,7 @@ def main() -> int:
         proc = subprocess.Popen(
             ["node", "tools/server.mjs", "--data", str(tmp_data), "--port", str(port)],
             cwd=str(ROOT),
+            env=moi_truong_rieng(tmp_data),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

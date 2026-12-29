@@ -155,8 +155,14 @@ _TOKEN = re.compile(r"[a-z0-9]+(?:['’-][a-z0-9]+)*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])[\"'”’)]*\s+")
 # Common irregular forms, so "sit" also finds "sat" (a sentence may change the word's form).
 _IRREGULAR = {
+    "bad": "worse worst",
     "be": "am is are was were been being",
+    "begin": "began begun",
+    "bite": "bit bitten",
+    "blow": "blew blown",
+    "break": "broke broken",
     "bring": "brought",
+    "build": "built",
     "buy": "bought",
     "carry": "carried carries",
     "catch": "caught",
@@ -170,63 +176,119 @@ _IRREGULAR = {
     "eat": "ate eaten",
     "fall": "fell fallen",
     "feel": "felt",
+    "fight": "fought",
     "find": "found",
     "fly": "flew flown flies",
     "foot": "feet",
+    "forget": "forgot forgotten",
+    "freeze": "froze frozen",
     "get": "got gotten",
     "give": "gave given",
     "go": "went gone goes",
+    "good": "better best",
     "grow": "grew grown",
+    "half": "halves",
+    "hang": "hung",
     "have": "has had",
+    "hear": "heard",
+    "hide": "hid hidden",
     "hold": "held",
     "keep": "kept",
     "knife": "knives",
     "know": "knew known",
+    "lay": "laid",
+    "lead": "led",
     "leaf": "leaves",
     "leave": "left",
-    "lie": "lay lain lying",
+    "lend": "lent",
+    "lie": "lay lain",
+    "life": "lives",
+    "light": "lit",
+    "loaf": "loaves",
+    "lose": "lost",
     "make": "made",
     "man": "men",
+    "mean": "meant",
     "meet": "met",
+    "mouse": "mice",
     "pay": "paid",
     "person": "people",
     "ride": "rode ridden",
+    "ring": "rang rung",
+    "rise": "rose risen",
     "run": "ran",
     "say": "said",
     "see": "saw seen",
     "sell": "sold",
     "send": "sent",
+    "shake": "shook shaken",
     "shelf": "shelves",
+    "show": "shown",
+    "sing": "sang sung",
     "sit": "sat",
     "sleep": "slept",
     "speak": "spoke spoken",
     "spend": "spent",
     "stand": "stood",
+    "steal": "stole stolen",
+    "stick": "stuck",
+    "sweep": "swept",
     "swim": "swam swum",
     "take": "took taken",
     "teach": "taught",
     "tell": "told",
     "think": "thought",
     "throw": "threw thrown",
+    "tooth": "teeth",
+    "understand": "understood",
+    "wake": "woke woken",
     "wear": "wore worn",
+    "wife": "wives",
+    "win": "won",
     "woman": "women",
     "write": "wrote written",
 }
 
 
 def word_count(text: str) -> int:
-    """Words as the test's counter shows them: runs of non-space characters."""
-    return len(text.split())
+    """Runs of non-space characters with a letter or digit."""
+    return sum(1 for token in text.split() if any(c.isalnum() for c in token))
+
+
+# A full stop that does not end the sentence: titles, "e.g.", initials such as "U.S." or "J."
+_INNER_STOP = re.compile(r"(?:^|[\s(\"“])(?:mrs?|ms|dr|prof|e\.g|i\.e|vs)\.$", re.IGNORECASE)
+_INITIAL = re.compile(r"(?:^|[\s.(])[A-HJ-Z]\.$")
+# These may end one: only when the next sentence starts with a capital ("at 9 a.m. We ...").
+_MAYBE_STOP = re.compile(
+    r"(?:\b(?:a\.m|p\.m|etc|inc|ltd|co|jr|sr|st|approx)\.|\.\.\.|…)$", re.IGNORECASE
+)
+
+
+def _ends_sentence(before: str, after: str) -> bool:
+    if _INNER_STOP.search(before) or _INITIAL.search(before):
+        return False
+    if re.search(r"(?:^|\s)no\.$", before, re.IGNORECASE) and after[:1].isdigit():
+        return False  # "No. 5"
+    return not (_MAYBE_STOP.search(before) and after[:1].islower())
 
 
 def sentence_count(text: str) -> int:
-    return len([part for part in _SENTENCE_END.split(text.strip()) if part.strip()])
+    text = text.strip()
+    if not text:
+        return 0
+    return 1 + sum(
+        1
+        for m in _SENTENCE_END.finditer(text)
+        if text[m.end() :] and _ends_sentence(text[: m.start()], text[m.end() :])
+    )
 
 
 def _forms(word: str) -> set[str]:
     """The given word and its regular (and common irregular) inflections."""
     w = word.lower()
     forms = {w, w + "s", w + "es", w + "ed", w + "d", w + "ing", w + "er", w + "est", w + "ly"}
+    if w.endswith("ie"):
+        forms.add(w[:-2] + "ying")  # die -> dying
     if w.endswith("e"):
         forms |= {w[:-1] + "ing", w[:-1] + "er", w[:-1] + "est"}
     if w.endswith("y") and len(w) > 2 and w[-2] not in "aeiou":
@@ -239,8 +301,17 @@ def _forms(word: str) -> set[str]:
 
 def find_given(text: str, given: str) -> str | None:
     """Where the answer uses the given word or phrase (any form, any case), or None."""
-    tokens = _TOKEN.findall(text.lower().replace("’", "'"))
-    words = given.lower().split()
+    text = text.lower().replace("’", "'")
+    found = _find_run(_TOKEN.findall(text), given.lower().split())
+    if found is None and len(re.split(r"[\s-]+", given.strip())) > 1:
+        # "next to" and "next-to", "check-in" and "check in" are the same given phrase
+        found = _find_run(
+            _TOKEN.findall(text.replace("-", " ")), given.lower().replace("-", " ").split()
+        )
+    return found
+
+
+def _find_run(tokens: list[str], words: list[str]) -> str | None:
     wanted = [_forms(w) for w in words]
     for i in range(len(tokens) - len(words) + 1):
         if all(

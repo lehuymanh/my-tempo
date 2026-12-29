@@ -19,6 +19,13 @@
   // Tạo sẵn vùng toast khi nạp trang: vùng live có từ trước thì toast đầu tiên mới được đọc
   if (document.body) host();
 
+  const TOAST_MAX = 3;
+  let live = [];   // thông báo đang hiện, cũ trước
+  /** Quá 3 thông báo thì bỏ cái cũ nhất, ưu tiên giữ lỗi và cái có nút Hoàn tác. */
+  function trimToasts() {
+    while (live.length > TOAST_MAX) (live.slice(0, -1).find((t) => !t.keep) || live[0]).remove();
+  }
+
   function toast(message, opts = {}) {
     const type = opts.type || 'ok';
     const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
@@ -27,6 +34,8 @@
     const closable = type === 'error' || duration > 4000;
     const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button" data-toast-action>${opts.action.label}</button>` : ''}${closable ? html`<button type="button" class="toast__close" aria-label="Đóng thông báo">${TA.icon('x')}</button>` : ''}</div>`);
     host().appendChild(el);
+    const entry = { keep: type === 'error' || !!opts.action, remove: () => remove() };
+    live.push(entry);
     let removed = false;
     let remaining = duration;
     let startedAt = 0;
@@ -38,6 +47,7 @@
     const remove = () => {
       if (removed) return;
       removed = true;
+      live = live.filter((t) => t !== entry);
       clearHide();
       el.classList.add('is-leaving');
       el.classList.add('is-closing');
@@ -78,6 +88,7 @@
       el.querySelector('[data-toast-action]').addEventListener('click', () => { opts.action.run(); remove(); });
     }
     if (closable) el.querySelector('.toast__close').addEventListener('click', remove);
+    trimToasts();
     schedule();
     return remove;
   }
@@ -228,6 +239,8 @@
             <button type="button" class="btn ${danger ? 'btn--danger-solid' : 'btn--primary'}" value="ok">${confirmLabel}</button>
           </div>
         </dialog>`);
+      // Mở từ mục trong menu thả: trả tiêu điểm về nút mở menu
+      const from = document.activeElement, menu = from && from.closest ? from.closest('.menu[id]') : null;
       document.body.appendChild(dlg);
       // Hộp hỏi tự đóng khi rời sang trang khác; vẽ lại cùng trang (query/sync) thì giữ nguyên.
       const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
@@ -237,6 +250,8 @@
         done = true;
         if (off) off();
         dismiss(dlg);
+        const back = menu && !v ? document.querySelector(`[aria-controls="${menu.id}"]`) : null;
+        if (back) back.focus({ preventScroll: true });
         resolve(v);
       };
       if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });

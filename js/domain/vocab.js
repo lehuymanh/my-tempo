@@ -301,24 +301,29 @@
     return out;
   }
 
+  /** Ô của dòng "từ | nghĩa | …"; null khi dấu | chỉ nằm trong phần nghĩa. */
+  function pipeCells(line) {
+    if (!line.includes('|') || line.includes('\t')) return null;
+    const cells = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
+    return cells.length > 1 && cells[0] && !/\s[-–—:=]\s|:\s/.test(cells[0]) ? cells : null;
+  }
+
   /**
-   * Lõi đọc danh sách từ (không phụ thuộc tệp). Mỗi dòng: "word (pos) /ipa/ - nghĩa" (phiên âm và loại từ theo
-   * thứ tự nào cũng được), hoặc các ô cách nhau bằng tab (dán từ bảng tính, ô Excel có ngoặc kép). Bỏ số thứ tự và dấu
-   * đầu dòng ("1.", "(1)", "1/", "-", "•", "·", "a)"), dấu Markdown (**, ==, <u>), hàng tiêu đề và cột STT. Trong các ô,
-   * phiên âm và loại từ (kể cả "noun", "động từ") nhận theo dạng; ô tiếng Anh chứa từ là câu ví dụ, ô còn lại đầu tiên là nghĩa.
-   * Giống hệt parseVocabLines trong tools/lib/content.mjs (lệnh vocab của CLI); test so hai bên.
+   * Đọc danh sách từ, mỗi dòng: "word (pos) /ipa/ - nghĩa", hoặc các ô cách nhau bằng tab hay dấu |.
+   * Giống hệt parseVocabLines ở tools/lib/content.mjs (test so hai bên).
    */
   function parseVocabLines(text) {
     const rows = [];
     for (const rawLine of vocabRecords(text)) {
       let line = rawLine.trim();
       if (!line || line.startsWith('#')) continue;
-      line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
+      line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?(?:u|b|i|em|strong)>/gi, '').trim();
       if (!line) continue;
       let word = line, meaning = '', ipa = '', pos = '', example = '';
-      if (line.includes('\t')) {
-        const cells = tsvCells(line).map((c) => unmark(c)).filter(Boolean);
-        if (isHeaderRow(cells)) continue; // hàng tiêu đề
+      const cot = pipeCells(line);
+      if (cot || line.includes('\t')) {
+        const cells = (cot || tsvCells(line)).map((c) => unmark(c)).filter(Boolean);
+        if (isHeaderRow(cells) || cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // hàng tiêu đề, hàng "| --- |"
         if (cells.length > 1 && /^\d{1,4}[.)]?$/.test(cells[0])) cells.shift();        // cột STT
         word = cells.shift() || '';
         const rest = [];
@@ -367,7 +372,7 @@
    * Trường thiếu là chuỗi rỗng.
    */
   function parseBulk(text) {
-    return parseVocabLines(text).map((r) => ({ ipa: '', pos: '', example: '', ...r }));
+    return parseVocabLines(text).map((r) => ({ ipa: '', pos: '', example: '', ...r, word: r.word.slice(0, 120) }));   // cùng giới hạn với importRows
   }
 
   // ---------- Nhập CSV / TSV / Anki có xem trước cột ----------
@@ -386,7 +391,7 @@
 
   const HTML_HINT_RE = /<(?:br|b|i|u|strong|em|div|span|p|font|sub|sup)\b[^>]*>|&(?:nbsp|amp|quot|lt|gt|#39|#x27|apos);/i;
   function cleanHtmlCell(val) {
-    let s = String(val ?? '');
+    let s = String(val ?? '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
     s = s.replace(/<\s*br\s*\/?>/gi, ' ')
       .replace(/<\/?\s*(?:div|p|li|tr|td|th|h[1-6])\b[^>]*>/gi, ' ')
       .replace(/<\/?[a-zA-Z][^>]*>/g, '');
@@ -471,6 +476,7 @@
       row.push(field);
       if (row.some((c) => c.trim() !== '')) rows.push(row);
     }
+    rows.unclosed = inQ;   // hết tệp mà còn trong ngoặc kép: các dòng sau đã bị gộp vào một ô
     return rows;
   }
 
@@ -563,7 +569,7 @@
     const hasHeader = groups.size >= 2 || (first.length === 1 && DELIM_HEADERS.get(headerKey(first[0])) === 'word');
     const headers = hasHeader ? [...first] : [];
     const mapping = guessColumnMapping(rows, hasHeader, colsFromMeta);
-    return { delimiter: delim, hasHeader, ankiHtml, headers, rows, mapping };
+    return { delimiter: delim, hasHeader, ankiHtml, headers, rows, mapping, unclosedQuote: rawRows.unclosed === true };
   }
 
   /** Chuyển các dòng bảng đã tách thành mảng đối tượng từ vựng theo `mapping`. */

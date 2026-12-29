@@ -49,7 +49,10 @@
         resolve(c);
         if (TA.bus) TA.bus.emit('dict:core', c);
       };
-      s.onerror = () => fail(`không tải được ${src}: dựng lại bằng lệnh node tools/dict-build.mjs`);
+      s.onerror = () => {
+        console.warn(`[dict] không tải được ${src}; thiếu tệp thì dựng lại: node tools/dict-build.mjs`);
+        fail('Nhịp chưa đọc được từ điển trên máy. Kiểm tra Nhịp còn đang chạy (mở lại bằng biểu tượng Nhịp TOEIC), rồi thử lại.');
+      };
       s.async = true;
       s.src = src;
       s.setAttribute('data-dict-core', '1');

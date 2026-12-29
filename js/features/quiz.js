@@ -31,13 +31,16 @@
     const order = retry ? wrongIds(ex) : ex.questions.map((q) => q.id);
     if (retry && !order.length) { TA.ui.toast('Không có câu sai để làm lại', { type: 'info' }); return false; }
     quiz = { exId: ex.id, order, idx: 0, answers: {}, checked: false, startedAt: Date.now(), predicted, retry, phase: 'q' };
-    saveRun();
+    saveRun(true);
     return true;
   }
 
   // ---------- Lượt làm dở: lưu vào bài (e.quizRun, cùng mẫu examRun của phòng thi) sau mỗi thao tác ----------
-  function saveRun() {
+  function saveRun(fresh = false) {
     if (!quiz || quiz.phase !== 'q') return;
+    // Nhận các câu cửa sổ khác đã trả lời mà cửa sổ này chưa làm
+    const old = fresh ? null : (TA.exercises.get(TA.store.get(), quiz.exId) || {}).quizRun;
+    if (old && !!old.retry === !!quiz.retry) for (const [id, a] of Object.entries(old.answers || {})) if (!(id in quiz.answers) && quiz.order.includes(id)) quiz.answers[id] = a;
     const snapshot = {
       v: 1, order: quiz.order, idx: quiz.idx, answers: quiz.answers, checked: !!quiz.checked,
       pending: quiz.pending || null, startedAt: quiz.startedAt, predicted: quiz.predicted ?? null,
@@ -48,6 +51,13 @@
       if (e) e.quizRun = snapshot;
     }, { quiet: true });
   }
+
+  // Bản của cửa sổ khác thiếu câu mình đã trả lời thì gửi bù
+  if (TA.bus) TA.bus.on('store:change', (p) => {
+    if (!p || p.reason !== 'external' || !quiz || quiz.phase !== 'q') return;
+    const r = (TA.exercises.get(TA.store.get(), quiz.exId) || {}).quizRun;
+    if (r && !!r.retry === !!quiz.retry && Object.keys(quiz.answers).some((id) => !(id in (r.answers || {})))) saveRun();
+  });
 
   function clearRun(exId) {
     TA.store.update((s) => {
@@ -384,7 +394,7 @@
         return;
       }
       ctx.on('click', '[data-action="discard-run"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Bỏ lượt làm dở?', message: 'Các câu đã trả lời trong lượt dở sẽ bị xoá, không khôi phục được.', confirmLabel: 'Bỏ lượt dở', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Bỏ lượt làm dở?', message: `${Object.keys((ex.quizRun && ex.quizRun.answers) || {}).length} câu đã trả lời trong lượt dở sẽ bị xoá, không khôi phục được.`, confirmLabel: 'Bỏ lượt dở', danger: true });
         if (!ok) return;
         clearRun(ex.id);
         ctx.rerender();

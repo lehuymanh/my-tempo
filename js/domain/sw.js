@@ -425,9 +425,9 @@
     V: 'Răng trên chạm nhẹ môi dưới, rung dây thanh; không đọc thành /b/ hay /j/.',
   });
 
+  /** Số từ như word_count của bộ máy: cụm có ít nhất một chữ hoặc số. */
   function countWords(text) {
-    const s = String(text || '').trim();
-    return s ? s.split(/\s+/).length : 0;
+    return String(text || '').split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
   }
 
   /** Chia phần bấm giờ Writing theo câu đã chọn; câu 1–5 giữ nhịp 96 giây/tranh (8 phút cho 5 tranh). */

@@ -68,6 +68,24 @@ def run_vad(x: np.ndarray, cfg: VadConfig, offset_s: float = 0.0) -> VadResult:
     return VadResult(frame_s, mask, segments)
 
 
+VOICED_FLATNESS = 0.15  # spectral flatness 100-4000 Hz: voices measured <= 0.01, noise 0.37-0.57
+MIN_VOICED_FRAMES = 3
+
+
+def has_voice(x: np.ndarray, cfg: VadConfig) -> bool:
+    """Somebody speaks: some speech frames of webrtcvad also have the spectrum of a vowel."""
+    frame = SAMPLE_RATE * cfg.frame_ms // 1000
+    mask = run_vad(x, cfg).mask
+    frames = x[: len(mask) * frame].reshape(len(mask), frame)[mask]
+    if len(frames) < MIN_VOICED_FRAMES:
+        return False
+    power = np.abs(np.fft.rfft(frames * np.hanning(frame), axis=1)) ** 2 + 1e-12
+    freqs = np.fft.rfftfreq(frame, 1 / SAMPLE_RATE)
+    band = power[:, (freqs >= 100) & (freqs <= 4000)]
+    flatness = np.exp(np.log(band).mean(axis=1)) / band.mean(axis=1)
+    return int(np.sum(flatness < VOICED_FLATNESS)) >= MIN_VOICED_FRAMES
+
+
 def timing_evidence(vad: VadResult, resp_s: float, offset_s: float) -> dict[str, object]:
     """Latency after the beep, used share of the window, and the list of silences."""
     if not vad.segments:

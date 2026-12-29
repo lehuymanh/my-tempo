@@ -56,7 +56,7 @@
       hide();
       if (!picked.word || !TA.forms || !TA.forms.vocab) return;
       TA.forms.vocab({
-        preset: { word: picked.word, example: picked.sentence },
+        preset: { word: picked.word, example: picked.sentence, exampleNote: picked.blank ? 'Câu này còn chỗ trống (___) nên Nhịp không lấy làm ví dụ. Bạn có thể tự gõ câu hoàn chỉnh vào đây.' : '' },
         sessionId: picked.sessionId || undefined,
       });
     });
@@ -134,6 +134,14 @@
     return out;
   }
 
+  /** Đoạn đang bôi đen là câu đề còn chỗ trống (nên không có câu ví dụ). */
+  function blankContext(range) {
+    const n = range && range.startContainer;
+    const el = n && (n.nodeType === 1 ? n : n.parentElement);
+    const blk = el && el.closest ? el.closest(CTX_SEL) : null;
+    return !!blk && /_{2,}|-{4,}/.test(cleanBlockText(blk));
+  }
+
   function update() {
     if (typeof document === 'undefined' || !document.body) { hide(); return; }
     if (isLocked()) { hide(); return; }
@@ -155,7 +163,8 @@
     const cur = TA.router && TA.router.current;
     const st = TA.store && TA.store.get ? TA.store.get() : null;
     const sessionId = resolveSessionId(cur, st);
-    current = { word, sentence: contextText(range, word), sessionId };
+    const sentence = contextText(range, word);
+    current = { word, sentence, sessionId, blank: !sentence && blankContext(range) };
     btn.style.left = `${at.x}px`;
     btn.style.top = `${at.y}px`;
     btn.setAttribute('aria-label', `Tạo thẻ từ vựng cho “${word}”`);

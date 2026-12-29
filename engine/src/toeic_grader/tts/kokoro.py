@@ -69,7 +69,7 @@ class VoiceArtifact:
 VARIANTS: dict[str, ModelArtifact] = {
     "int8": ModelArtifact(
         variant="int8",
-        label="Nhẹ & nhanh (INT8, ~88 MB)",
+        label="Nhẹ & nhanh (INT8, ~91 MB)",
         filename="model_quantized.onnx",
         repo_path="onnx/model_quantized.onnx",
         size=92361116,
@@ -77,7 +77,7 @@ VARIANTS: dict[str, ModelArtifact] = {
     ),
     "fp16": ModelArtifact(
         variant="fp16",
-        label="Chất lượng cao (FP16, ~156 MB)",
+        label="Chất lượng cao (FP16, ~158 MB)",
         filename="model_fp16.onnx",
         repo_path="onnx/model_fp16.onnx",
         size=163234740,

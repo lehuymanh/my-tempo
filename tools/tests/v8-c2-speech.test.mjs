@@ -652,7 +652,7 @@ test('Tập phát âm offline: word-pronounce.js tồn tại, nạp trong index.
   const phone = (ipa, status, score, tip = null) => ({ phone: ipa, ipa, status, heard: null, heard_ipa: null, score, tip });
   const ok = h.TA.wordPronounce.renderResult({ status: 'ok', word: 'curb', expected_ipa: 'kɜːrb', phonemes: [phone('k', 'ok', 0.97), phone('b', 'error', 0.2, 'Cần phát âm rõ âm /b/ hơn.')] });
   assert.equal((ok.match(/wp-chip--ok/g) || []).length, 1, 'âm đúng (điểm 0,97) phải là đạt');
-  assert.equal((ok.match(/wp-chip--warn/g) || []).length, 1);
+  assert.equal((ok.match(/wp-chip--error/g) || []).length, 1, 'âm sai (status error) có kiểu riêng');
   assert.match(ok, /kɜːrb/);
   assert.match(ok, /Cần phát âm rõ âm/);
   const missing = h.TA.wordPronounce.renderResult({ status: 'phoneme_model_missing', word: 'curb', expected_ipa: 'kɜːrb', phonemes: [phone('k', 'ok', null)], message: 'Chưa tải mô hình nhận diện âm vị.' });
@@ -665,4 +665,26 @@ test('Tập phát âm offline: word-pronounce.js tồn tại, nạp trong index.
   vm.runInContext(read('js/features/shared/word-pronounce.js'), hFile.ctx, { filename: 'js/features/shared/word-pronounce.js' });
   const htmlFile = String(hFile.TA.wordPronounce.render ? hFile.TA.wordPronounce.render('curb') : '');
   assert.match(htmlFile, /Nhịp TOEIC|file:\/\/|Nhip\.cmd/i, 'ở file:// phải báo rõ cần mở bằng Nhịp TOEIC');
+});
+
+test('D-05, D-06, D-07: gửi đúng giọng người học chọn; đổi về 16 kHz bằng bộ lọc chung kể cả mic 8 kHz; âm sai và âm cần chú ý khác nhau', async () => {
+  const h = loadSpeechEnv({ mode: 'server' });
+  Object.assign(h.ctx, { FormData, Blob, Float32Array });
+  const gui = [];
+  h.TA.sw.api.post = async (p, body) => { gui.push(body); return { status: 'ok', phonemes: [] }; };
+  vm.runInContext(read('js/features/sw-recorder.js'), h.ctx, { filename: 'js/features/sw-recorder.js' });
+  vm.runInContext(read('js/features/shared/word-pronounce.js'), h.ctx, { filename: 'js/features/shared/word-pronounce.js' });
+  const W = h.TA.wordPronounce;
+  for (const [chon, mong] of [['uk', 'uk'], ['us', 'us'], ['au', 'uk'], ['ca', 'us'], ['rotate', 'us']]) {
+    h.TA.speech.cfg = () => ({ accent: chon });
+    await W.check('schedule', new h.ctx.Blob(['x']));
+    assert.equal(gui.at(-1).get('accent'), mong, chon);
+  }
+  assert.equal(W.encodeWav16k(new h.ctx.Float32Array(8000), 8000).size, 44 + 32000, '1 giây ở 8 kHz vẫn là 1 giây ở 16 kHz');
+  assert.equal(W.encodeWav16k(new h.ctx.Float32Array(48000), 48000).size, 44 + 32000);
+  const am = (ipa, status) => ({ phone: ipa, ipa, status, tip: null });
+  const ra = W.renderResult({ status: 'ok', phonemes: [am('a', 'ok'), am('b', 'warn'), am('c', 'error')] });
+  assert.match(ra, /wp-chip--warn"[^>]*title="Cần chú ý"[^>]*>b</);
+  assert.match(ra, /wp-chip--error"[^>]*title="Chưa đúng"[^>]*>c</);
+  assert.match(ra, /sr-only/, 'trình đọc màn hình cũng biết âm nào sai');
 });
