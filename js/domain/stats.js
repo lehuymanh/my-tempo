@@ -113,7 +113,8 @@
   function focus(state, today = U.todayISO()) {
     const tips = [];
     const q = TA.srs.buildQueue(state, { today });
-    if (q.totalDue) tips.push({ icon: 'repeat', tone: 'accent', text: `${q.totalDue} thẻ từ vựng đến hạn ôn`, href: '#/review', cta: 'Ôn ngay' });
+    // Cùng số với nút Ôn tập và Gợi ý hôm nay (đã tính giới hạn lượt ôn mỗi ngày); còn dồn lại thì nói cả số dồn
+    if (q.due.length) tips.push({ icon: 'repeat', tone: 'accent', text: `${q.due.length} thẻ từ vựng cần ôn hôm nay${q.totalDue > q.due.length ? ` (đang dồn ${q.totalDue} thẻ)` : ''}`, href: '#/review', cta: 'Ôn ngay' });
 
     const parts = TA.exercises.partStats(state, { today }).filter((p) => p.total >= 10 && p.pct != null);
     if (parts.length) {
@@ -661,7 +662,7 @@
     }
 
     const retRows = (state.reviewLog || []).filter((r) => r && r.p > 0 && !r.r && inWin(isoOfTs(r.t)));
-    const vocabRetentionPct = retRows.length
+    const vocabRetentionPct = retRows.length >= 5   // ít hơn thì tỉ lệ chưa nói lên gì (cùng ngưỡng với TA.srs.retention)
       ? Math.round((retRows.filter((r) => r.g > 1).length / retRows.length) * 1000) / 10
       : null;
 

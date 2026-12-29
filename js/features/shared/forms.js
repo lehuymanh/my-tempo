@@ -134,6 +134,7 @@
       return kind === 'cloze' ? 'câu ví dụ chưa chứa từ này' : kind === 'forms' ? 'từ chưa có họ từ' : 'chưa dùng được cho từ này';
     }
     const ex = TA.srs.srsOf(item, kind);
+    if (!(ex && ex.last) && item.srs && item.srs.last >= today) return 'mở từ ngày mai (hôm nay đã ôn thẻ chính)';
     if (ex && ex.last) {
       const r = TA.srs.recall(state, item, kind, today);
       return `${TA.views.nextReviewText({ srs: ex }, today)}${r == null ? '' : ` · nhớ ${Math.round(r * 100)}%`}`;
@@ -207,7 +208,7 @@
       </div>` : ''}
       ${TA.wordTools.available() ? html`<p class="xs muted word-img-status" data-img-status aria-live="polite"></p>
       <div class="word-img-picker" data-img-picker hidden></div>` : ''}
-      <details${attr('open', showMore)}>
+      <details data-more${attr('open', showMore)}>
         <summary class="link-btn" style="cursor:pointer">Thêm chi tiết: từ loại, phiên âm, câu ví dụ…</summary>
         <div class="form-grid" style="margin-top:14px">
           ${field('Từ loại', html`<select class="input" name="pos"><option value="">—</option>${T.POS.map((x) => html`<option value="${x.id}"${attr('selected', c.pos === x.id)}>${x.label} ${x.full}</option>`)}</select>`)}
@@ -412,15 +413,17 @@
             if (btn) { btn.disabled = false; btn.textContent = 'Tra từ điển'; }
           }
         };
-        const openMore = () => { const det = form.querySelector('details'); if (det) det.open = true; };
+        const openMore = () => { const det = form.querySelector('[data-more]'); if (det) det.open = true; };
         // Ô trống thì điền; ô đang có chữ khác thì hỏi trước khi thay
+        // Trả true khi trong ô đang là `value` (vừa điền hoặc đã có sẵn), false khi người học giữ chữ cũ.
         const fillField = async (input, value, label) => {
           const cur = input.value.trim();
-          if (cur === value) return;
-          if (cur && !(await TA.ui.confirm({ title: `Thay ${label}?`, message: `Đang có: “${cur}”. Thay bằng: “${value}”.`, confirmLabel: 'Thay' }))) return;
+          if (cur === value) return true;
+          if (cur && !(await TA.ui.confirm({ title: `Thay ${label}?`, message: `Đang có: “${cur}”. Thay bằng: “${value}”.`, confirmLabel: 'Thay' }))) return false;
           input.value = value;
           openMore();
           TA.ui.toast(`Đã điền ${label}`);
+          return true;
         };
         // Thêm vào cuối ô (cụm từ đi kèm, ghi chú); đã có thì thôi
         const appendField = (input, value, sep, label) => {
@@ -491,11 +494,12 @@
             if (s) {
               await useSense({ pos: s.pos, vi: s.vi, source: 'nhip-toeic' });
               const ex0 = s.examples && s.examples[0];
+              let took = false;   // câu ví dụ này có vào ô không: bản dịch chỉ đi kèm câu của nó
               if (ex0 && ex0.en) {
-                if (!form.example.value.trim()) { form.example.value = ex0.en; openMore(); }
-                else await fillField(form.example, ex0.en, 'câu ví dụ TOEIC');
+                if (!form.example.value.trim()) { form.example.value = ex0.en; openMore(); took = true; }
+                else took = await fillField(form.example, ex0.en, 'câu ví dụ TOEIC');
               }
-              if (ex0 && ex0.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex0.vi}`;
+              if (took && ex0.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex0.vi}`;
               const ph = looked.learner.phrases && looked.learner.phrases[0];
               if (ph && ph.en && !form.collocations.value.trim()) form.collocations.value = ph.en;
             }
@@ -507,8 +511,8 @@
             const s = (looked.learner.senses || [])[si];
             const ex = s && s.examples && s.examples[ei];
             if (ex && ex.en) {
-              await fillField(form.example, ex.en, 'câu ví dụ TOEIC');
-              if (ex.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex.vi}`;
+              const took = await fillField(form.example, ex.en, 'câu ví dụ TOEIC');
+              if (took && ex.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex.vi}`;
             }
             return;
           }
@@ -716,7 +720,7 @@
         const initVals = openValues(form);
         initVals.date = initVals.date || c.date;
         initVals.sessionId = initVals.sessionId || null;
-        let asking = false;
+        let asking = false;   // đang có hộp hỏi, hoặc đã lưu xong và panel đang đóng: bấm thêm không lưu lần nữa
         const save = async (again) => {
           if (asking || !TA.ui.validate(form)) return;
           const v = TA.ui.formValues(form);
@@ -793,7 +797,7 @@
           TA.ui.toast(isEdit ? 'Đã lưu từ vựng' : `Đã thêm “${v.word}”`);
           onSaved && onSaved(saved);
           if (again) {
-            form.word.value = ''; form.meaning.value = ''; form.example.value = ''; form.ipa.value = ''; form.collocations.value = ''; form.note.value = '';
+            form.word.value = ''; form.meaning.value = ''; form.example.value = ''; form.ipa.value = ''; form.collocations.value = ''; form.note.value = ''; form.pos.value = '';
             dupHint.hidden = true;
             autoIpa = '';
             ipaNote.hidden = true;
@@ -808,7 +812,7 @@
             el.querySelector('[data-spell]').hidden = true;
             resetDirty();
             form.word.focus();
-          } else api.close();
+          } else { asking = true; api.close(); }
         };
         el.querySelector('[data-save]').addEventListener('click', () => save(false));
         el.querySelector('[data-save-next]')?.addEventListener('click', () => save(true));
@@ -865,17 +869,17 @@
 
     const body = html`<form class="stack" novalidate>
       <div class="tabs" role="tablist" aria-label="Cách nhập nhiều từ">
-        <button type="button" class="tab" role="tab" aria-selected="${activeTab === 'paste'}" data-bulk-tab="paste">${TA.icon('list')}Dán danh sách</button>
-        <button type="button" class="tab" role="tab" aria-selected="${activeTab === 'csv'}" data-bulk-tab="csv">${TA.icon('file')}CSV / TSV / Anki</button>
+        <button type="button" class="tab" role="tab" id="bulk-tab-paste" aria-controls="bulk-panel-paste" aria-selected="${activeTab === 'paste'}" data-bulk-tab="paste">${TA.icon('list')}Dán danh sách</button>
+        <button type="button" class="tab" role="tab" id="bulk-tab-csv" aria-controls="bulk-panel-csv" aria-selected="${activeTab === 'csv'}" data-bulk-tab="csv">${TA.icon('file')}CSV / TSV / Anki</button>
       </div>
 
-      <div class="stack" data-tab-panel="paste"${activeTab === 'paste' ? '' : raw(' hidden')}>
+      <div class="stack" role="tabpanel" id="bulk-panel-paste" aria-labelledby="bulk-tab-paste" data-tab-panel="paste"${activeTab === 'paste' ? '' : raw(' hidden')}>
         ${TA.views.callout(html`Mỗi dòng một từ. Ví dụ: <code>reimburse - hoàn trả chi phí</code>, <code>1. agenda (n) /əˈdʒendə/ : chương trình nghị sự</code>, hoặc dán từ bảng tính (cột cách nhau bằng Tab). Số thứ tự, dấu đầu dòng và dòng bắt đầu bằng # được bỏ qua. Khi dán từ bảng tính: hàng tiêu đề và cột STT được bỏ qua; cột đầu là từ; phiên âm (có hoặc không có /…/) và loại từ (n, noun, danh từ…) được nhận ra tự động; cột tiếng Anh chứa từ là câu ví dụ, cột còn lại là nghĩa.`, { icon: 'info', tone: 'quiet' })}
         ${field('Danh sách từ', html`<textarea class="input" name="bulk" rows="10" lang="en" data-autofocus placeholder="postpone - hoãn lại&#10;mandatory (adj) - bắt buộc&#10;venue /ˈvenjuː/ : địa điểm tổ chức"${activeTab === 'paste' ? raw(' required') : ''}></textarea>`, { required: true })}
         <p class="small muted" data-preview>Chưa có dòng nào.</p>
       </div>
 
-      <div class="stack" data-tab-panel="csv"${activeTab === 'csv' ? '' : raw(' hidden')}>
+      <div class="stack" role="tabpanel" id="bulk-panel-csv" aria-labelledby="bulk-tab-csv" data-tab-panel="csv"${activeTab === 'csv' ? '' : raw(' hidden')}>
         <label class="dropzone dropzone--sm" data-csv-drop>
           ${TA.icon('upload')}
           <span><b>Chọn tệp .csv, .tsv hoặc .txt (Anki)</b>: bấm để chọn hoặc kéo thả vào đây</span>
@@ -893,6 +897,7 @@
           <label class="check"><input type="radio" name="dupMode" value="fill"> Chỉ bổ sung ô còn trống (giữ nguyên lịch ôn)</label>
         </div>
         <p class="small muted" data-csv-summary>Chưa có dữ liệu bảng.</p>
+        <p class="small sw-warn-text" data-csv-warn role="status" hidden>Có dấu ngoặc kép (") mở ra mà không đóng, nên các dòng sau nó bị gộp vào một ô. Sửa dòng đó trong tệp hoặc trong ô bên trên rồi xem lại bảng.</p>
       </div>
 
       <div class="form-grid">
@@ -923,6 +928,7 @@
         const headerCb = el.querySelector('[data-csv-header]');
         const csvPreview = el.querySelector('[data-csv-preview]');
         const csvSummary = el.querySelector('[data-csv-summary]');
+        const csvWarn = el.querySelector('[data-csv-warn]');
 
         const updatePaste = () => {
           const rows = TA.vocab.parseBulk(form.bulk.value);
@@ -983,9 +989,10 @@
             else newCount += 1;
             have.add(r);   // từ trùng trong cùng lô cũng là trùng
           }
-          const delimName = parsed.delimiter === '\t' ? 'Tab' : parsed.delimiter === ';' ? 'Chấm phẩy (;)' : 'Phẩy (,)';
+          const delimName = { '\t': 'Tab', ';': 'Chấm phẩy (;)', '|': 'Gạch đứng (|)', ' ': 'Dấu cách' }[parsed.delimiter] || 'Phẩy (,)';
           const modeNote = dupModeOf() === 'fill' ? 'bổ sung ô trống' : 'bỏ qua';
           const totalRows = hasHdr ? Math.max(0, parsed.rows.length - 1) : parsed.rows.length;
+          csvWarn.hidden = !parsed.unclosedQuote;
           csvSummary.textContent = mapped.length
             ? `Phân cách: ${delimName}${parsed.ankiHtml ? ' · Đã lọc HTML Anki' : ''} · Xem trước ${sampleRows.length}/${totalRows} dòng · ${mapped.length} từ hợp lệ (${newCount} từ mới${dupCount ? `, ${dupCount} từ trùng: ${modeNote}` : ''})${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa` : ''}.`
             : `Phân cách: ${delimName} · Chưa có cột “Từ” hợp lệ (hãy chọn ánh xạ cột “Từ”).`;
@@ -1046,6 +1053,13 @@
         };
         el.querySelectorAll('[data-bulk-tab]').forEach((b) => {
           b.addEventListener('click', () => switchTab(b.dataset.bulkTab));
+          b.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const other = el.querySelector(`[data-bulk-tab="${b.dataset.bulkTab === 'csv' ? 'paste' : 'csv'}"]`);
+            switchTab(other.dataset.bulkTab);
+            other.focus();
+          });
         });
 
         el.querySelector('[data-save]').addEventListener('click', () => {

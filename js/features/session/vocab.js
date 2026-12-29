@@ -70,8 +70,9 @@
         }
         requestAnimationFrame(() => document.getElementById('quick-word')?.focus());
       });
-      form.meaning.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); form.requestSubmit(); } });
-      form.word.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); form.meaning.focus(); } });
+      form.meaning.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); } });
+      // Enter khi đang gõ dở bằng bộ gõ (Telex: isComposing, keyCode 229) chỉ chốt chữ
+      form.word.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.meaning.focus(); } });
       root.querySelector('[data-action="detail"]').addEventListener('click', () => TA.forms.vocab({ date: s.date, sessionId: s.id }));
       root.querySelector('[data-action="bulk"]').addEventListener('click', () => TA.forms.bulkVocab({ date: s.date, sessionId: s.id }));
       ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" theo Cài đặt

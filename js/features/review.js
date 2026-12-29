@@ -391,6 +391,11 @@
           run.cardStart = Date.now();
         }
       }
+      // Màn "Xong lượt ôn" để qua nửa đêm: hôm nay có lượt mới, không giữ màn của hôm qua
+      if (run && run.done) {
+        run.doneDay = run.doneDay || U.todayISO();
+        if (run.doneDay !== U.todayISO()) run = null;
+      }
       if (!run) return startScreen(ctx);
       if (run.done) return doneScreen(ctx);
       return cardScreen(ctx);
@@ -407,6 +412,10 @@
       }
       TA.media.hydrate(root);
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
+      // Thẻ "Điền từ vào câu" cần lõi từ điển mới nhận ra dạng bất quy tắc trong câu ví dụ (go → went)
+      if (!run && TA.srs.extraKind(ctx.state) === 'cloze' && TA.dict && !TA.dict.isLoaded()) {
+        TA.dict.ensureCore().then(() => { if (!run && root.isConnected) ctx.rerender(); }, () => { /* thiếu lõi: chỉ nhận dạng theo quy tắc */ });
+      }
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       if (run && run.flipAnim) run.flipAnim = false;

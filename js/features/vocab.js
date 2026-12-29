@@ -36,10 +36,10 @@
         // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hôm nay đếm ít hơn: ghi rõ
         newNoMeaning: all.filter((c) => TA.srs.isNew(c) && !String(c.meaning || '').trim()).length,
         mature: all.filter(TA.srs.isMature).length,
-        due: all.filter((c) => TA.srs.isDue(c, today)).length,
+        due: all.filter((c) => !c.suspended && TA.srs.isDue(c, today)).length,
       };
       let list = TA.vocab.search(all, q);
-      if (f === 'due') list = list.filter((c) => TA.srs.isDue(c, today));
+      if (f === 'due') list = list.filter((c) => !c.suspended && TA.srs.isDue(c, today));
       else if (f) list = list.filter((c) => TA.srs.status(c).id === f);
       const limit = Math.max(PAGE, Number(ctx.query.n) || PAGE);
       const sorted = U.sortBy(list, (v) => `${v.date}|${v.createdAt}`, -1);

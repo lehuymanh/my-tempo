@@ -181,10 +181,20 @@
    * Chữ của một tệp: UTF-8, UTF-16 có BOM, còn lại coi là Windows-1258 (Excel tiếng Việt lưu "CSV (Comma delimited)" bằng mã này;
    * đọc như UTF-8 thì mọi chữ có dấu thành "\uFFFD"). Trả { text (NFC khi phải đổi mã), encoding }.
    */
+  const CONTROL = /[\u0000-\u0008\u000E-\u001A\u001C-\u001F]/;
   function decodeText(bytes) {
     const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     if (b[0] === 0xFF && b[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(b), encoding: 'utf-16le' };
     if (b[0] === 0xFE && b[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(b), encoding: 'utf-16be' };
+    // UTF-16 thiếu BOM: byte 0 chỉ nằm một phía (chẵn hoặc lẻ) và rất nhiều. Còn lại, có byte điều khiển thì không phải tệp chữ.
+    const head = b.subarray(0, 4096), zero = [0, 0];
+    head.forEach((x, i) => { if (x === 0) zero[i % 2] += 1; });
+    for (const [enc, many, few] of [['utf-16le', zero[1], zero[0]], ['utf-16be', zero[0], zero[1]]]) {
+      if (!many || many < head.length * 0.2 || few > head.length * 0.02) continue;
+      const text = new TextDecoder(enc).decode(b);
+      if (!CONTROL.test(text)) return { text, encoding: enc };
+    }
+    if (head.some((x) => x < 9 || (x > 13 && x < 32 && x !== 27))) throw new Error('đây không phải tệp chữ (có thể là ảnh, hoặc tệp Excel .xlsx đổi đuôi). Trong Excel, chọn Lưu thành rồi lưu kiểu "CSV UTF-8"');
     try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(b), encoding: 'utf-8' }; } catch { /* không phải UTF-8 */ }
     return { text: new TextDecoder('windows-1258').decode(b).normalize('NFC'), encoding: 'windows-1258' };
   }

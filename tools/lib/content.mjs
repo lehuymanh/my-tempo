@@ -270,7 +270,7 @@ export function parseVocabLines(text) {
   for (const rawLine of vocabRecords(text)) {
     let line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
+    line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?(?:u|b|i|em|strong)>/gi, '').trim();
     if (!line) continue;
     let word = line, meaning = '', ipa = '', pos = '', example = '';
     const cot = pipeCells(line);

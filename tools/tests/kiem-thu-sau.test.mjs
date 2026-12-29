@@ -171,3 +171,49 @@ test('E-11: dấu câu đứng riêng không tính là một từ', () => {
   assert.equal(countWords("I don't have 3 e-mails."), 5);
   assert.equal(countWords('  '), 0);
 });
+
+// ---------- C-hoc-tu-moi.md ----------
+test('C-01: tệp ảnh, tệp Excel đổi đuôi .csv bị từ chối; UTF-16 không có BOM vẫn đọc đúng', () => {
+  const { decodeText } = load(['js/core/namespace.js', 'js/core/utils.js']).util;
+  const png = Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0]);
+  const xlsx = Uint8Array.from([0x50, 0x4B, 3, 4, 0x14, 0, 6, 0, 8, 0, 0, 0, 0x21, 0, 0x62, 0xEE]);
+  for (const b of [png, xlsx]) assert.throws(() => decodeText(b), /không phải tệp chữ/);
+  for (const [enc, swap] of [['utf-16le', false], ['utf-16be', true]]) {
+    const b = Buffer.from('word;meaning\r\nvenue;địa điểm', 'utf16le');
+    if (swap) b.swap16();
+    assert.deepEqual(plain(decodeText(new Uint8Array(b))), { text: 'word;meaning\r\nvenue;địa điểm', encoding: enc });
+  }
+});
+
+test('C-13: HTML dán vào hay trong CSV: bỏ thẻ định dạng, bỏ cả phần chữ của script và style', () => {
+  const { vocab } = load(HOC);
+  const r = vocab.parseDelimited('#html:true\n#separator:comma\nWord,Meaning,Example\nbold,đậm,"This is <b>bold</b> here.<script>window.x=1</script><style>p{color:red}</style>"');
+  assert.equal(r.rows.at(-1)[2], 'This is bold here.');
+  const want = [{ word: 'pastehtml', meaning: 'nghĩa' }];
+  const src = '<b>pastehtml</b> - <i>nghĩa</i>';
+  assert.deepEqual(plain(vocab.parseBulk(src).map(({ word, meaning }) => ({ word, meaning }))), want);
+  assert.deepEqual(plain(parseVocabLines(src)), want);
+});
+
+test('C-14, C-16: từ dán quá dài bị cắt như CSV; ngoặc kép mở mà không đóng thì báo', () => {
+  const { vocab } = load(HOC);
+  assert.equal(vocab.parseBulk(`${'a'.repeat(200)} - nghĩa`)[0].word.length, 120);
+  assert.equal(vocab.parseDelimited('Word,Meaning\ntau,"nghĩa thiếu ngoặc\nupsilon,nghĩa sau').unclosedQuote, true);
+  assert.equal(vocab.parseDelimited('Word,Meaning\ntau,"nghĩa đủ"\nupsilon,nghĩa sau').unclosedQuote, false);
+});
+
+test('C-10: tỉ lệ nhớ trong tổng kết tuần cần đủ 5 lượt như trang Tiến độ; gợi ý Hôm nay nói đúng số thẻ sẽ ôn', () => {
+  const TA = load([...HOC, 'js/domain/sessions.js', 'js/domain/exercises.js', 'js/domain/stats.js']);
+  const today = TA.util.todayISO();
+  const st = { settings: { srsAlgorithm: 'fsrs', dailyNewLimit: 5, dailyReviewLimit: 3, extraCard: 'none', habit: { minMinutes: 5 } }, sessions: [], exercises: [], notes: [], reviewLog: [], daily: {}, dictations: [] };
+  st.vocab = Array.from({ length: 8 }, (_, i) => card(`v${i}`, { srs: { due: '2020-01-01', interval: 3, ease: 2.5, reps: 2, lapses: 0, last: '2019-12-01', seen: 2, introduced: '2019-12-01', stability: 5, difficulty: 5 } }));
+  const tip = TA.stats.focus(st, today).find((t) => t.href === '#/review').text;
+  assert.match(tip, /^3 thẻ/, tip);
+  assert.match(tip, /8/, 'nói cả số tồn đọng');
+  const now = Date.now();
+  const log = (n) => Array.from({ length: n }, (_, i) => ({ t: now - i * 1000, c: `v${i}`, g: i ? 3 : 1, i: 3, p: 3 }));
+  st.reviewLog = log(3);
+  assert.equal(TA.stats.weeklyDigest(st, { today }).vocabRetentionPct, null);
+  st.reviewLog = log(5);
+  assert.equal(TA.stats.weeklyDigest(st, { today }).vocabRetentionPct, 80);
+});

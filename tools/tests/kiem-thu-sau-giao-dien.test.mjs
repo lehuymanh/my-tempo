@@ -498,3 +498,98 @@ test('A-09, D-11, E-12: linh vật đậu ở chỗ trống, không che chữ tr
   assert.deepEqual(loi, []);
   await ctx.close();
 });
+
+// ---------- C-hoc-tu-moi.md ----------
+const KET_QUA = { word: 'accommodate', core: null, merged: { senses: [{ pos: 'v', en: 'be agreeable or acceptable to', source: 'oewn' }], sources: ['oewn'] }, online: false, sessionEx: [], learner: { word: 'accommodate', phrases: [{ en: 'accommodate a request', vi: 'đáp ứng yêu cầu' }], senses: [{ pos: 'v', vi: 'đáp ứng', examples: [{ en: 'We can accommodate your request.', vi: 'Chúng tôi có thể đáp ứng yêu cầu.' }] }] } };
+async function moThemTu(p) {
+  await p.evaluate((k) => { TA.wordTools.dict = async () => k; TA.forms.vocab(); }, KET_QUA);
+  await p.fill('[name=word]', 'accommodate');
+  await p.click('[data-dict-lookup]');
+  await p.waitForSelector('.dict-ref-more');   // khung thu gọn khác nằm trên khung "Thêm chi tiết"
+}
+
+test('C-02: "Dùng nghĩa & VD" mở đúng khung chi tiết để thấy câu ví dụ vừa điền', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await moThemTu(p);
+  await p.click('[data-dict-learner-use]');
+  await p.waitForFunction(() => document.querySelector('[name=example]').value);
+  for (const n of ['example', 'collocations', 'note']) assert.equal(await p.isVisible(`[name=${n}]`), true, n);
+  await xong(p);
+});
+
+test('C-03: từ chối thay câu ví dụ thì ghi chú không nhận bản dịch của câu đã từ chối', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await moThemTu(p);
+  await p.evaluate(() => { document.querySelector('[name=example]').value = 'MY OWN EXAMPLE'; });
+  for (const nut of ['[data-dict-learner-use]', '[data-dict-learner-ex]']) {
+    await p.click(nut);
+    await p.click('dialog[open] button[value=cancel]');
+    await p.waitForSelector('dialog[open]', { state: 'detached' });
+    await p.waitForTimeout(50);
+    assert.equal(await p.inputValue('[name=example]'), 'MY OWN EXAMPLE', nut);
+    assert.equal(await p.inputValue('[name=note]'), '', nut);
+  }
+  await p.click('[data-dict-learner-ex]');
+  await p.click('dialog[open] button[value=ok]');
+  await p.waitForFunction(() => /accommodate your request/.test(document.querySelector('[name=example]').value));
+  assert.match(await p.inputValue('[name=note]'), /^Dịch VD: Chúng tôi/);
+  await xong(p);
+});
+
+test('C-04: màn "Xong lượt ôn" để qua nửa đêm thì trang tự về lượt ôn của ngày mới', async (t) => {
+  if (khongMay(t)) return;
+  const ctx = await b.browser.newContext({ viewport: MAY_BAN });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(6000);
+  await p.clock.install({ time: new Date('2026-12-29T23:58:00') });
+  await p.goto(pathToFileURL(path.join(ROOT, 'index.html')).href);
+  await p.waitForSelector('#app-main .page');
+  await p.evaluate(() => TA.store.update((s) => {
+    s.vocab = []; s.settings.dailyNewLimit = 1; s.settings.extraCard = 'none'; s.settings.notices = [];
+    TA.vocab.add(s, { word: 'one', meaning: 'một', date: '2026-12-20' });
+    TA.vocab.add(s, { word: 'two', meaning: 'hai', date: '2026-12-20' });
+  }));
+  await vaoOn(p);
+  await lat(p);
+  await p.keyboard.press('2');
+  await p.waitForSelector('[data-action="finish"]');
+  await p.clock.fastForward('05:00');
+  await p.waitForSelector('[data-action="start"]');
+  assert.match(await p.textContent('#app-main'), /1\s*thẻ mới|Thẻ mới/);
+  await ctx.close();
+});
+
+test('C-05, C-07: "Lưu & thêm từ khác" xoá cả từ loại; bấm lưu hai lần liền tay không hỏi trùng với chính từ vừa lưu', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => TA.forms.vocab());
+  await p.fill('[name=word]', 'first'); await p.fill('[name=meaning]', 'thứ nhất');
+  await p.evaluate(() => { document.querySelector('[name=pos]').value = 'n'; });
+  await p.click('[data-save-next]');
+  await p.waitForFunction(() => document.querySelector('[name=word]').value === '');
+  assert.equal(await p.inputValue('[name=pos]'), '');
+  await p.fill('[name=word]', 'second'); await p.fill('[name=meaning]', 'thứ hai');
+  await p.evaluate(() => { const x = document.querySelector('[data-save]'); x.click(); x.click(); });
+  await p.waitForTimeout(400);
+  assert.equal(await p.$('dialog[open]'), null);
+  assert.equal(await p.evaluate(() => TA.store.get().vocab.filter((v) => v.word === 'second').length), 1);
+  await xong(p);
+});
+
+test('C-12: tạo thẻ từ lỗi sai chưa có đáp án thì nói rõ thẻ chưa vào lịch ôn và mở được chỗ điền', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => {
+    TA.store.update((s) => { TA.exercises.add(s, { title: 'Bài A', scope: '5', status: 'done', mistakes: [{ id: 'm1', q: 'The report ___ late.', answer: '', why: '' }] }); });
+    location.hash = '#/mistakes';
+  });
+  await p.click('[data-card]');
+  const chu = await p.textContent('.toast');
+  assert.match(chu, /chưa có đáp án/);
+  assert.match(chu, /chưa vào lịch ôn/);
+  await p.click('.toast [data-toast-action]');
+  await p.waitForSelector('.panel [name=meaning]');
+  await xong(p);
+});

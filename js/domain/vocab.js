@@ -320,7 +320,7 @@
     for (const rawLine of vocabRecords(text)) {
       let line = rawLine.trim();
       if (!line || line.startsWith('#')) continue;
-      line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
+      line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?(?:u|b|i|em|strong)>/gi, '').trim();
       if (!line) continue;
       let word = line, meaning = '', ipa = '', pos = '', example = '';
       const cot = pipeCells(line);
@@ -375,7 +375,7 @@
    * Trường thiếu là chuỗi rỗng.
    */
   function parseBulk(text) {
-    return parseVocabLines(text).map((r) => ({ ipa: '', pos: '', example: '', ...r }));
+    return parseVocabLines(text).map((r) => ({ ipa: '', pos: '', example: '', ...r, word: r.word.slice(0, 120) }));   // cùng giới hạn với importRows
   }
 
   // ---------- Nhập CSV / TSV / Anki có xem trước cột ----------
@@ -394,7 +394,7 @@
 
   const HTML_HINT_RE = /<(?:br|b|i|u|strong|em|div|span|p|font|sub|sup)\b[^>]*>|&(?:nbsp|amp|quot|lt|gt|#39|#x27|apos);/i;
   function cleanHtmlCell(val) {
-    let s = String(val ?? '');
+    let s = String(val ?? '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
     s = s.replace(/<\s*br\s*\/?>/gi, ' ')
       .replace(/<\/?\s*(?:div|p|li|tr|td|th|h[1-6])\b[^>]*>/gi, ' ')
       .replace(/<\/?[a-zA-Z][^>]*>/g, '');
@@ -479,6 +479,7 @@
       row.push(field);
       if (row.some((c) => c.trim() !== '')) rows.push(row);
     }
+    rows.unclosed = inQ;   // hết tệp mà còn trong ngoặc kép: các dòng sau đã bị gộp vào một ô
     return rows;
   }
 
@@ -571,7 +572,7 @@
     const hasHeader = groups.size >= 2 || (first.length === 1 && DELIM_HEADERS.get(headerKey(first[0])) === 'word');
     const headers = hasHeader ? [...first] : [];
     const mapping = guessColumnMapping(rows, hasHeader, colsFromMeta);
-    return { delimiter: delim, hasHeader, ankiHtml, headers, rows, mapping };
+    return { delimiter: delim, hasHeader, ankiHtml, headers, rows, mapping, unclosedQuote: rawRows.unclosed === true };
   }
 
   /** Chuyển các dòng bảng đã tách thành mảng đối tượng từ vựng theo `mapping`. */

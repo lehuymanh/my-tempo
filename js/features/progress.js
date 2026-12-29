@@ -109,7 +109,7 @@
           ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
         <div class="stat">
-          <span class="stat__label">Lượt ôn thẻ</span>
+          <span class="stat__label" title="Gồm cả thẻ học lại trong lượt và lượt Luyện thêm.">Lượt ôn thẻ</span>
           <span class="stat__value num">${U.fmtNum(d.vocabReviews ?? 0)}</span>
           <span class="stat__delta">${retDelta}</span>
         </div>

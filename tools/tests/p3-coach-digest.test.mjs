@@ -554,7 +554,7 @@ test('P3.5 TA.stats.weeklyDigest & formatWeeklyDigestText: tính đúng cửa s�
     '2026-10-08': { rv: 10, ag: 1, nw: 0, sec: 300 }, // 5 phút
   };
 
-  // reviewLog: 3 lượt hợp lệ trong cửa sổ (p > 0, !r): 2 nhớ (g > 1), 1 quên (g === 1) -> 66.7%
+  // reviewLog: 6 lượt hợp lệ trong cửa sổ (p > 0, !r; dưới 5 thì chưa báo tỉ lệ): 4 nhớ (g > 1), 2 quên (g === 1) -> 66.7%
   // + 1 lượt học lại (r: true) bị bỏ qua, + 1 lượt ngoài cửa sổ bị bỏ qua
   const ts = (iso) => Date.parse(`${iso}T09:00:00`);
   state.reviewLog = [
@@ -563,6 +563,9 @@ test('P3.5 TA.stats.weeklyDigest & formatWeeklyDigestText: tính đúng cửa s�
     { t: ts('2026-10-06'), c: 'v2', g: 1, p: 2, r: false }, // quên
     { t: ts('2026-10-08'), c: 'v2', g: 2, p: 1, r: true },  // relearn -> bỏ qua
     { t: ts('2026-10-09'), c: 'v3', g: 4, p: 3, r: false }, // nhớ
+    { t: ts('2026-10-09') + 1, c: 'v1', g: 3, p: 3, r: false }, // nhớ
+    { t: ts('2026-10-09') + 2, c: 'v2', g: 1, p: 3, r: false }, // quên
+    { t: ts('2026-10-09') + 3, c: 'v4', g: 3, p: 3, r: false }, // nhớ
   ];
 
   // Từ mới: 2 trong cửa sổ (05, 09), 1 ngoài cửa sổ (01)
