@@ -351,6 +351,7 @@
         let looked = null;                    // kết quả tra gần nhất (TA.wordTools.dict): lưu thành card.dict khi đúng từ
         let autoMeaning = '', autoPos = '';   // nghĩa, từ loại vừa điền từ từ điển: chọn nghĩa khác thì thay không cần hỏi
         let autoMeaningEn = false;            // chữ vừa điền vào ô Nghĩa là nghĩa tiếng Anh (lõi trên máy chỉ có tiếng Anh)
+        let net = null;                       // lượt tra trực tuyến: { word, ctl } đang chờ (có nút Huỷ) hoặc { word, error } (có nút Thử lại)
         const same = (a, b) => !!a && !!b && U.fold(a) === U.fold(b);
         // Gợi ý dưới ô Nghĩa khi trong ô là nghĩa tiếng Anh vừa điền từ từ điển; người học sửa ô thì gợi ý biến mất
         const meaningNote = el.querySelector('[data-meaning-note]');
@@ -363,7 +364,10 @@
         const drawDict = () => {
           // Từ chưa có trong từ điển học tập (nghĩa Việt + ví dụ chuẩn): nói rõ phạm vi, để không tưởng từ điển hỏng
           const scope = looked && !looked.learner ? html`<p class="small muted dict-scope" data-dict-scope>${TA.icon('info', { size: 15 })} ${learnerScopeText()}</p>` : '';
-          dictBox.innerHTML = String(scope) + String(TA.dictView.results(looked, { canOnline: W.available() }));
+          const status = !net ? '' : html`<p class="small dict-net${net.error ? ' is-error' : ''}" data-dict-net="${net.error ? 'error' : 'wait'}" role="status">
+              ${TA.icon(net.error ? 'alert' : 'search', { size: 15 })}<span>${net.error ? `${net.error} Bên dưới là phần tra trên máy.` : html`Đang tra trực tuyến “<span lang="en">${net.word}</span>”… Bạn vẫn chọn được phần tra trên máy bên dưới, hoặc tự gõ nghĩa.`}</span>
+              ${net.error ? html`<button type="button" class="btn btn--sm" data-dict-net-retry>Thử lại</button>` : html`<button type="button" class="btn btn--sm" data-dict-net-cancel>Huỷ</button>`}</p>`;
+          dictBox.innerHTML = String(status) + String(scope) + String(TA.dictView.results(looked, { canOnline: W.available() && !net }));
           dictBox.hidden = false;
         };
         const lookup = async ({ online = false, quiet = false, offlineOnly = false } = {}) => {
@@ -372,21 +376,36 @@
           const wantOnline = !offlineOnly && (online || W.onlineAllowed()) && W.available();
           const btn = el.querySelector('[data-dict-lookup]');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang tra…'; }
-          try {
-            let r;
-            try {
-              r = await W.dict(word, form.pos.value, { online: wantOnline });
-            } catch (err) {
-              if (!wantOnline) throw err;
-              // Mất mạng khi tra trực tuyến: vẫn hiện phần của lõi trên máy
-              if (!quiet) TA.ui.toast(`${netErrorText('Không tra trực tuyến được', err)} Đang hiện phần tra trên máy.`, { type: 'error', timeout: 8000 });
-              r = await W.dict(word, form.pos.value);
-            }
-            if (form.word.value.trim() !== word) return; // đã gõ từ khác
-            if (quiet && !r.merged) return;              // tự tra mà từ điển không có: không hiện thẻ trống
+          if (net && net.ctl) net.ctl.abort();   // lượt trước còn chờ mạng: thôi chờ
+          net = null;
+          const show = (r) => {
+            if (form.word.value.trim() !== word) return false; // đã gõ từ khác
+            if (quiet && !r.merged && !net) return false;      // tự tra mà từ điển không có: không hiện thẻ trống
             looked = r;
             drawDict();
             showIpaCheck();
+            return true;
+          };
+          try {
+            if (!wantOnline) { show(await W.dict(word, form.pos.value)); return; }
+            // Tra trực tuyến có thể rất lâu khi mạng yếu: hiện ngay phần trên máy, phần trên mạng về sau thì thay
+            const mine = { word, ctl: typeof AbortController === 'function' ? new AbortController() : null };
+            net = mine;
+            let here = null;
+            const local = W.dict(word, form.pos.value).then((r) => { here = r; if (net === mine && !mine.error) show(r); }, () => {});
+            try {
+              const r = await W.dict(word, form.pos.value, { online: true, signal: mine.ctl ? mine.ctl.signal : undefined });
+              if (net !== mine) return;
+              net = null;
+              show(r);
+            } catch (err) {
+              await local;
+              if (net !== mine) return;                        // người học bấm Huỷ, hoặc đã tra từ khác
+              if (quiet) { net = null; if (here) show(here); return; }
+              delete mine.ctl;
+              mine.error = netErrorText('Không tra trực tuyến được', err);
+              show(here || { word, core: null, merged: null, online: false });
+            }
           } catch (err) {
             if (!quiet) TA.ui.toast(`Không tra được từ điển: ${err.message}`, { type: 'error' });
           } finally {
@@ -446,7 +465,15 @@
         dictBox.addEventListener('click', async (e) => {
           const t = e.target;
           if (t.closest('[data-dict-close]')) { dictBox.hidden = true; form.word.focus(); return; }
-          if (t.closest('[data-dict-online]')) { lookup({ online: true }); return; }
+          if (t.closest('[data-dict-online]') || t.closest('[data-dict-net-retry]')) { lookup({ online: true }); return; }
+          if (t.closest('[data-dict-net-cancel]')) {
+            if (net && net.ctl) net.ctl.abort();
+            net = null;
+            drawDict();
+            const again = dictBox.querySelector('[data-dict-online]');
+            if (again) again.focus();
+            return;
+          }
           if (t.closest('[data-go-credits]')) { api.close(); return; }
           const tg = t.closest('[data-dict-toggle-ex]');
           if (tg) {
@@ -1096,7 +1123,7 @@
       const packs = P.bookList(cat);
       if (!packs.length) {
         return html`<div class="callout callout--quiet" data-book-empty><div>
-          <p class="small">Chưa có dữ liệu sách trên máy này. Bộ từ theo sách được dựng từ sách tranh của chính bạn (<i>4800 Visual TOEIC Words</i>, <i>The Oxford Picture Dictionary</i>) qua Từ điển Hình ảnh; dữ liệu nằm ở <code>tai-lieu/visual-toeic/</code>, chỉ ở trên máy bạn, không đi kèm Nhịp và không gửi đi đâu.</p>
+          <p class="small">Máy này chưa có sách tranh nào. Mở Từ điển Hình ảnh và nhập gói sách của bạn (vd. <i>4800 Visual TOEIC Words</i>, <i>The Oxford Picture Dictionary</i>), từ trong sách sẽ hiện ở đây theo từng phần. Sách chỉ nằm trên máy bạn, không gửi đi đâu.</p>
           <p class="small"><a href="#/visual-dict">Mở Từ điển Hình ảnh ${TA.icon('arrow-right')}</a></p>
         </div></div>`;
       }
@@ -1119,7 +1146,7 @@
       </section>`;
 
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`Mỗi Stage bạn đã dựng ở <b>Từ điển Hình ảnh</b> là một bộ. Nhịp không kèm sẵn bộ từ nào: sách là tài liệu riêng của bạn. Nhập trên máy, 0 gọi mạng, không đặt lại lịch ôn.`, { icon: 'info', tone: 'quiet' })}
+      ${TA.views.callout(html`Mỗi phần của sách trong <b>Từ điển Hình ảnh</b> là một bộ từ. Nhịp không kèm sẵn bộ từ nào: sách là tài liệu riêng của bạn. Nhập không cần mạng và không đặt lại lịch ôn của từ đã có.`, { icon: 'info', tone: 'quiet' })}
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}

@@ -6,7 +6,7 @@
 
   // ---------- Bộ từ theo sách của người học (dữ liệu cục bộ của TA.visualDict, không đi kèm Nhịp) ----------
   const BOOK_PREFIX = 'sach-s';
-  const BOOK_SOURCE_LABEL = 'Dữ liệu sách bạn tự dựng trên máy (tai-lieu/visual-toeic), không đi kèm Nhịp';
+  const BOOK_SOURCE_LABEL = 'Sách của riêng bạn, chỉ nằm trên máy này, không đi kèm Nhịp';
   const pad2 = (n) => String(n).padStart(2, '0');
   const bookIdOf = (stage) => `${BOOK_PREFIX}${pad2(stage)}`;
   const isBookId = (id) => typeof id === 'string' && id.startsWith(BOOK_PREFIX);

@@ -1278,7 +1278,13 @@
     });
     ctx.on('click', '[data-nudge-reset]', () => {
       const item = run.queue[run.pos];
+      const cur = D.get(TA.store.get(), rec.id);
+      const old = { start: null, end: null, ...((cur && cur.overrides && cur.overrides[item.i]) || {}) };
       TA.store.update((s) => { D.setOverride(s, rec.id, item.i, { start: null, end: null }); }, { quiet: true });
+      toast('Đã về mốc gốc của câu', { action: { label: 'Hoàn tác', run: () => {
+        TA.store.update((s) => { D.setOverride(s, rec.id, item.i, old); }, { quiet: true });
+        if (run && root.isConnected) rerender();
+      } } });
       run.autoplay = !run.checked;
       rerender();
       if (run.checked) { clearAutoplay(); autoplayTimer = setTimeout(() => { autoplayTimer = 0; replay(); }, 30); }

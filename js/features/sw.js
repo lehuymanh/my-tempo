@@ -57,7 +57,7 @@
   function installSteps(os) {
     const { win, mac } = TA.sw.ENGINE_INSTALL;
     const back = html`xong quay lại bấm <strong>Kiểm tra lại</strong>.`;
-    const winStep = html`Mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code>), nhấp đúp <code>${win.file}</code>`;
+    const winStep = html`Nhấn <kbd>Windows</kbd> + <kbd>R</kbd>, dán <code>%LOCALAPPDATA%\\Programs\\Nhip</code> rồi nhấn Enter để mở thư mục cài Nhịp, nhấp đúp <code>${win.file}</code>`;
     const macStep = html`Mở Terminal, dán lệnh <code>${mac.cmd}</code>`;
     const tools = 'tự cài uv và Python 3.12 nếu máy chưa có';
     if (os === 'win') return html`

@@ -403,3 +403,63 @@ test('G-06: đang dán danh sách từ mà bấm Back hoặc tải lại thì đ
   assert.equal(await p.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true, 'đóng rồi thì thôi hỏi');
   await xong(p);
 });
+
+test('F-10: xoá nhầm nhánh hay bước ở "Nhánh nhanh" trong Vẽ sơ đồ thì nút Hoàn tác trên sơ đồ trả lại, kể cả flowchart', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  const mo = (code) => p.evaluate((c) => { TA.mermaidStudio.open({ mode: 'edit', code: c, onCommit() {} }); }, code);
+  const ma = async () => { await p.click('[data-mm-left-mode="code"]'); const x = await p.inputValue('.mm-studio-dialog textarea'); await p.click('[data-mm-left-mode="quick"]'); return x; };
+  for (const [code, nut, chu] of [
+    ['mindmap\n  root((Gốc))\n    Nhánh A\n      Ý một\n    Nhánh B', 'mm-del-branch', /Nhánh A[\s\S]*Ý một/],
+    ['flowchart TD\n  A["Bước đầu"] --> B["Bước sau"]', 'fc-del-node', /Bước đầu/],
+  ]) {
+    await mo(code);
+    assert.match(await ma(), chu);
+    await p.click(`[data-mm-qact="${nut}"]`);
+    assert.doesNotMatch(await ma(), chu);
+    await p.click('[data-mm-act="undo"]');
+    assert.match(await ma(), chu);
+  }
+  await xong(p);
+});
+
+test('F-10: chép chính tả, "Dùng lại mốc gốc của câu" có Hoàn tác trả lại mốc đã chỉnh', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  const id = await p.evaluate(() => {
+    let r = null;
+    TA.store.update((s) => { r = TA.dictations.add(s, { title: 'Bài thử', media: { kind: 'audio', path: 'tai-lieu/x/a.mp3' }, segments: [{ i: 1, start: 1, end: 3, text: 'One two.' }, { i: 2, start: 3, end: 5, text: 'Three four.' }] }); });
+    return r.id;
+  });
+  const moc = () => p.evaluate((x) => { const o = TA.dictations.get(TA.store.get(), x).overrides[1]; return o ? o.start : null; }, id);
+  await p.evaluate((x) => { location.hash = `#/dictation/${x}`; }, id);
+  await p.waitForSelector('[data-start]');
+  await p.evaluate(() => { const x = document.querySelector('[data-start] button[type=submit]'); x.disabled = false; x.click(); });
+  const goc = await moc();
+  await p.click('.dict-nudge summary');
+  await p.click('[data-nudge="start:0.2"]');
+  await p.click('[data-nudge="start:0.2"]');
+  const chinh = await moc();
+  assert.notEqual(chinh, goc);
+  await p.click('[data-nudge-reset]');
+  assert.equal(await moc(), goc);
+  await p.click('.toast [data-toast-action]');
+  assert.equal(await moc(), chinh);
+  await xong(p);
+});
+
+test('B-09: máy chưa có sách tranh thì lời báo là lời thường, không lộ đường dẫn thư mục hay từ "catalog"', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => { location.hash = '#/visual-dict'; });
+  await p.waitForSelector('[data-page="visual-dict"], .vd-page, #app-main .page');
+  await p.waitForTimeout(400);
+  const chu = await p.innerText('#app-main');
+  assert.doesNotMatch(chu, /tai-lieu\/|catalog|\.js\b|Việt hoá tiếng Hàn/);
+  await p.evaluate(() => { location.hash = '#/vocab'; });
+  await p.waitForSelector('[data-page="vocab"]');
+  await p.evaluate(() => TA.forms.vocabPacks());
+  await p.waitForSelector('[data-book-empty]');
+  assert.doesNotMatch(await p.innerText('.panel'), /tai-lieu\/|catalog|Stage/);
+  await xong(p);
+});

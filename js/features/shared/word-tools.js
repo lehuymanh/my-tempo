@@ -11,10 +11,13 @@
   // Thời gian chờ tối đa (ms). Tra mạng qua máy chủ (10 yêu cầu/phút, mỗi yêu cầu tới 30 giây, thử lại khi quá tải) có thể
   // rất lâu: quá hạn thì thôi chờ, nút "Đang tìm…" trở lại và báo lỗi thay vì treo mãi (máy chủ vẫn đệm kết quả cho lần sau).
   const LIMIT = { spell: 20000, net: 90000 };
-  async function get(url, ms = LIMIT.net) {
-    const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+  async function get(url, ms = LIMIT.net, stop) {
+    const late = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+    // `stop`: người học bấm Huỷ. Trình duyệt chưa có AbortSignal.any thì chỉ còn nút Huỷ, không có hạn chờ
+    const signal = stop && late && typeof AbortSignal.any === 'function' ? AbortSignal.any([stop, late]) : stop || late;
     let r;
     try { r = await fetch(url, { credentials: 'same-origin', signal }); } catch (e) {
+      if (stop && stop.aborted) throw e;
       if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error(`quá ${Math.round(ms / 1000)} giây chưa có trả lời, thử lại sau`);
       throw e;
     }
@@ -60,7 +63,7 @@
   const onlineAllowed = () => available() && !!(TA.store.get().settings.dict || {}).online;
 
   /** Tra từ điển → { word, core, merged, online, cached }; mặc định lõi offline, online=true gọi máy chủ. */
-  async function dict(word, pos = '', { online = false } = {}) {
+  async function dict(word, pos = '', { online = false, signal } = {}) {
     const w = String(word || '').trim();
     if (!w) return null;
     const learnerP = TA.dict && TA.dict.ensureLearner ? TA.dict.ensureLearner().catch(() => null) : Promise.resolve(null);
@@ -74,7 +77,7 @@
         await learnerP;
         return { ...dictCache.get(key), ...extra() };
       }
-      const [j] = await Promise.all([get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`), learnerP]);
+      const [j] = await Promise.all([get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`, LIMIT.net, signal), learnerP]);
       const r = { word: w, core: j.core || null, merged: TA.vocab.dictOf({ dict: j.merged }), online: !!j.online, cached: !!j.cached, ...extra() };
       dictCache.set(key, r);
       return r;

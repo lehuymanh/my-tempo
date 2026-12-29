@@ -420,7 +420,8 @@
   function ledeOf(books) {
     const has = (id) => books.some((b) => b.id === id);
     const parts = [];
-    if (!books.length || has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
+    if (!books.length) return html`Học từ theo tranh trong sách tranh của bạn, rồi thêm thẳng vào lịch ôn.`;
+    if (has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
     if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> (nghĩa Việt viết ngay dưới nhãn tiếng Anh)`);
     return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · thêm thẳng vào lịch ôn.`;
   }
@@ -829,7 +830,7 @@
         if (b.disabled) return;
         b.disabled = true;
         TA.visualDict.ensure({ force: true }).then((cat) => {
-          if (!cat) TA.ui.toast('Chưa thấy tệp tai-lieu/visual-toeic/catalog.js trên máy', { type: 'info' });
+          if (!cat) TA.ui.toast('Vẫn chưa thấy sách nào trên máy này. Bấm Nhập gói sách để thêm.', { type: 'info' });
           ctx.rerender();
         }).finally(() => { b.disabled = false; });
       });
