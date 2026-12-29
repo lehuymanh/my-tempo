@@ -832,7 +832,8 @@
         offClose = () => { rawOffClose(); if (offSpell) offSpell(); if (offNewImg) offNewImg(); clearNewImg(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
-          const n = TA.store.get().reviewLog.filter((r) => r.c === card.id).length;
+          // Nhật ký chỉ giữ các lượt gần đây (TA.srs.LOG_CAP): từ cũ thì số lần gặp ghi ở thẻ mới đủ
+          const n = Math.max(TA.store.get().reviewLog.filter((r) => r.c === card.id).length, TA.srs.encounters(card) - 1);
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: n ? `Tiến độ ôn của từ này (đã ôn ${n} lượt) cũng bị xoá, không lấy lại được.` : 'Từ này chưa ôn lần nào. Xoá rồi thì không lấy lại được.', confirmLabel: 'Xoá từ', danger: true });
           if (!ok) return;
           let removed = null;

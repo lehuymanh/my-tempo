@@ -184,7 +184,7 @@
   /** Khung con vật đứng tại chân (x, y) có đè lên phần tử bấm được, ô nhập không (vài điểm trên thân)? true = chỗ trống. */
   function libre(x, y, c) {
     if (typeof document.elementsFromPoint !== 'function') return true;
-    const pts = [[0, -0.12], [-0.2, -0.2], [0.2, -0.2], [0, -0.42], [-0.18, -0.62], [0.18, -0.62], [0, -0.78]];
+    const pts = [[0, -0.12], [-0.2, -0.2], [0.2, -0.2], [-0.34, -0.3], [0.34, -0.3], [0, -0.42], [-0.18, -0.62], [0.18, -0.62], [0, -0.78]];
     for (const [dx, dy] of pts) {
       const px = x + dx * c;
       const py = y + dy * c;
@@ -200,10 +200,10 @@
   /** Thân con vật đứng tại chân (x, y) có đè lên chữ của trang không? true = không che chữ nào. */
   function khongCheChu(x, y, c) {
     if (typeof document.elementsFromPoint !== 'function') return true;
-    const x1 = x - c * 0.24, x2 = x + c * 0.24, y1 = y - c * 0.72, y2 = y + c * 0.02;
+    const x1 = x - c * 0.34, x2 = x + c * 0.34, y1 = y - c * 0.72, y2 = y + c * 0.02;   // kể cả cánh, tay dang ra
     const xem = new Set();
     for (const dy of [0, 0.15, 0.3, 0.45, 0.6, 0.7]) {
-      for (const dx of [-0.2, 0, 0.2]) {
+      for (const dx of [-0.32, -0.16, 0, 0.16, 0.32]) {
         const px = x + dx * c, py = y - dy * c;
         if (px < 0 || py < 0 || px >= rongKhung() || py >= caoKhung()) continue;
         for (const el of document.elementsFromPoint(px, py)) {

@@ -297,7 +297,8 @@
       type, scope, exId, confident: !!confident, undrilled: isUndrilled, limit: null,
     }).length;
     const byType = T.ERROR_TYPES.map((t) => ({ t, n: open.filter((m) => m.errorType === t.id).length }));
-    const maxN = Math.max(1, ...byType.map((x) => x.n));
+    const noType = open.length - byType.reduce((a, x) => a + x.n, 0);   // lỗi chưa chọn loại: có dòng riêng để tổng khớp số trên đầu thẻ
+    const maxN = Math.max(1, noType, ...byType.map((x) => x.n));
     const confOpen = open.filter((m) => m.confident).length;
     const cardIds = new Set(state.vocab.map((v) => v.id));
     const staleOf = new Map(); // staleCount theo bài, tính một lần
@@ -328,7 +329,12 @@
               <span class="bar-row__label">${t.label}</span>
               <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${(n / maxN).toFixed(4)};background:var(--accent)"></span></span>
               <span class="bar-row__value">${n}</span>
-            </button>`)}</div>` : html`<p class="small muted">${all.length ? 'Không còn lỗi nào chưa sửa.' : 'Chưa có gì để phân loại. Lỗi ghi lại từ bài làm sẽ hiện ở đây.'}</p>`}
+            </button>`)}${noType ? html`
+            <div class="bar-row" title="Lỗi chưa chọn loại. Bấm Sửa ở từng lỗi để chọn, Nhịp sẽ gợi ý đúng chỗ yếu hơn.">
+              <span class="bar-row__label">Khác, chưa chọn loại</span>
+              <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${(noType / maxN).toFixed(4)};background:var(--ink-3)"></span></span>
+              <span class="bar-row__value">${noType}</span>
+            </div>` : ''}</div>` : html`<p class="small muted">${all.length ? 'Không còn lỗi nào chưa sửa.' : 'Chưa có gì để phân loại. Lỗi ghi lại từ bài làm sẽ hiện ở đây.'}</p>`}
         </section>
         <section class="span-5 card stack">
           <div class="stat-row">

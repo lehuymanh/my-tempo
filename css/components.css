@@ -1087,6 +1087,9 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 .btn--lg.speak-accent { min-width: 48px; font-size: var(--fs-md); }
 
 .wp-box {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-top: var(--sp-3);
   padding: var(--sp-3);
   border: 1px solid var(--line);

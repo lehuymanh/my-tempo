@@ -593,3 +593,69 @@ test('C-12: tạo thẻ từ lỗi sai chưa có đáp án thì nói rõ thẻ c
   await p.waitForSelector('.panel [name=meaning]');
   await xong(p);
 });
+
+// ---------- Audit giao diện từng màn với dữ liệu nặng (docs/thu-nghiem/2026-12-29-qa/H-giao-dien.md) ----------
+const DAI = ['Pneumonoultramicroscopicsilicovolcanoconiosis', 'take something into consideration when making a decision'];
+const tran = (p) => p.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+
+test('H-01: từ rất dài ở thẻ ôn, chi tiết từ và "Từ đang học" xuống dòng trong khung, trang không tràn ngang', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(DIEN_THOAI, { n: 1 });
+  await p.evaluate((w) => TA.store.update((s) => { s.vocab[0].word = w; }), DAI[0]);
+  await vaoOn(p);
+  assert.equal(await tran(p), 0, 'mặt trước');
+  await lat(p);
+  assert.equal(await tran(p), 0, 'mặt sau');
+  await p.evaluate(() => { location.hash = '#/vocab'; });
+  await p.evaluate(() => document.querySelector('dialog[open] button[value=ok]')?.click());
+  await p.waitForSelector('[data-page="vocab"]');
+  await p.evaluate((ds) => {
+    const box = document.createElement('div');
+    box.innerHTML = `<div class="sw-targets"><div class="sw-targets__list">${ds.map((w) => `<span class="chip sw-target-chip"><strong class="sw-target-chip__word" lang="en">${w}</strong><span class="sw-target-chip__meaning">cân nhắc điều gì đó trước khi quyết định</span></span>`).join('')}</div></div>`;
+    document.querySelector('#app-main .page').append(box);
+  }, DAI);
+  assert.equal(await tran(p), 0, 'thẻ Từ đang học');
+  await xong(p);
+});
+
+test('H-02: khung xem trước CSV thẳng lề với các ô khác trong hộp', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => TA.forms.bulkVocab({ tab: 'csv' }));
+  await p.fill('[name=csvText]', 'Word,Meaning\nbudget,ngân sách');
+  await p.waitForSelector('[data-csv-preview] table');
+  const [o, k] = await p.evaluate(() => ['[name=csvText]', '[data-csv-preview]'].map((x) => { const r = document.querySelector(x).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
+  assert.deepEqual(k, o);
+  await xong(p);
+});
+
+test('H-03: Sổ lỗi sai: lỗi chưa phân loại có dòng "Khác", tổng các dòng bằng số lỗi', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 0 });
+  await p.evaluate(() => {
+    TA.store.update((s) => { TA.exercises.add(s, { title: 'Bài A', scope: '5', status: 'done', mistakes: [{ id: 'm1', q: 'Câu 1', answer: 'a' }, { id: 'm2', q: 'Câu 2', answer: 'b', errorType: 'tu_vung' }] }); });
+    location.hash = '#/mistakes';
+  });
+  await p.waitForSelector('.bars');
+  const dong = await p.$$eval('.bars .bar-row', (xs) => xs.map((x) => [x.querySelector('.bar-row__label').textContent, Number(x.querySelector('.bar-row__value').textContent)]));
+  assert.equal(dong.reduce((a, [, n]) => a + n, 0), 2, JSON.stringify(dong));
+  await xong(p);
+});
+
+test('H-04: hộp xoá từ đếm theo thẻ khi nhật ký ôn cũ đã bị cắt bớt', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(MAY_BAN, { n: 1 });
+  await p.evaluate(() => TA.forms.vocab({ card: TA.store.get().vocab[0] }));
+  await p.click('[data-delete]');
+  await p.waitForSelector('dialog[open]');
+  assert.doesNotMatch(await p.textContent('dialog[open]'), /chưa ôn lần nào/);
+  await xong(p);
+});
+
+test('H-05: màn cảm ứng không hiện gợi ý phím tắt', async (t) => {
+  if (khongMay(t)) return;
+  const p = await moSo(DIEN_THOAI, { n: 1 });
+  await vaoOn(p);
+  assert.equal(await p.evaluate(() => { const e = document.querySelector('.review-keys'); return !!e && getComputedStyle(e).display !== 'none' && matchMedia('(hover: none)').matches; }), false);
+  await xong(p);
+});

@@ -130,7 +130,7 @@
       <section class="card card--pad-sm sw-status sw-status--ready" aria-live="polite">
         <div class="card__head sw-status__ready-head">
           <div class="row-wrap">
-            <span class="chip chip--accent">${TA.icon('check')}Bộ máy Nói &amp; Viết sẵn sàng</span>
+            <span class="chip chip--accent" title="${ENGINE_GLOSS}">${TA.icon('check')}Bộ máy Nói &amp; Viết sẵn sàng</span>
             ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
           </div>
           <div class="row-wrap">
@@ -138,7 +138,7 @@
             <button type="button" class="btn btn--ghost btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
           </div>
         </div>
-        <p class="small muted sw-status__msg">${ENGINE_GLOSS}${st.message ? html` ${st.message}` : ''}</p>
+        ${st.message ? html`<p class="small muted sw-status__msg">${st.message}</p>` : ''}
       </section>`;
 
     if (!tabs.length) {
