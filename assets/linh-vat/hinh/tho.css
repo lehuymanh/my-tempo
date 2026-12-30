@@ -3,9 +3,8 @@
 --k:tho-tho 2.8s var(--f);--s:var(--k);--h:tho-dau 4.4s var(--f);--t:tho-tai 4.4s var(--f);--tr:-2.6s;--m:tho-tai2 4.4s var(--f) .06s;--mr:-2.52s;
 --y:tho-tay 2.8s var(--f) -.3s;--yr:-.8s;--u:tho-duoi 2.6s var(--f);--c:tho-chop 3.1s linear infinite;
 --pa:rotate(-14deg);--pm:rotate(-16deg);--py:rotate(16deg)}
-.tho .w{fill:#fff4f6}.tho .s{fill:#fbd2dd}.tho .th{fill:#ffadc2}.tho .bl{fill:#6cc3ec}
-.tho .v,.tho .x,.tho .ml,.tho .nt{fill:none;stroke:#db859e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.tho .x{stroke:#3789b8;stroke-width:3.6}.tho .ml{stroke:#a94562;stroke-width:3.4}.tho .nt{stroke:#43222f;stroke-width:6}
+.tho .w{fill:#fff4f6}.tho .s{fill:#fbd2dd}.tho .th{fill:#ffadc2}
+.tho .v,.tho .ml,.tho .nt{fill:none;stroke:#db859e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.tho .ml{stroke:#a94562;stroke-width:3.4}.tho .nt{stroke:#43222f;stroke-width:6}
 .tho .L{--d:1}.tho .R{--d:-1}
 .tho .p{transition:transform .46s var(--o),opacity .2s}
 .tho .nh{transform-origin:200px 345px;animation:var(--j)}.tho .ng{transform:var(--pg)}.tho .sq{animation:var(--q)}
@@ -20,7 +19,7 @@
 .tho .mc{animation:var(--c)}.tho .mui{animation:tho-mui 1.5s var(--f)}
 .tho .mt{opacity:var(--mt,1)}.tho .f1{opacity:var(--f1,1)}.tho .f2{opacity:var(--f2,0)}.tho .mm{opacity:var(--mm,1)}
 .tho .mo,.tho .mb{opacity:var(--mo,0)}.tho .mn{opacity:var(--mn,0)}.tho .mv{opacity:var(--mv,0)}.tho .mh{opacity:var(--mh,0)}
-.tho .mx,.tho .mp,.tho .bong,.tho .gp,.tho .tg,.tho .cr,.tho .dui,.tho .tia path,.tho .not g,.tho .zz path,.tho .c,.tho .bui g{opacity:0}
+.tho .mx,.tho .mp,.tho .bong,.tho .gp,.tho .cr,.tho .not g,.tho .zz path,.tho .c,.tho .bui g{opacity:0}
 .tho .gp{transform:scaleY(-.5);transition:transform .34s var(--o)}
 /* cảnh */
 @keyframes tho-may{0%,100%{transform:translateX(-10px)}50%{transform:translateX(16px)}}
@@ -45,21 +44,15 @@
 /* ring: một vòng tay = 2 phách, tay phải lệch 1 phách */
 @keyframes tho-nhip{0%,100%{transform:scale(1.07,.92);animation-timing-function:var(--o)}28%{transform:scale(.965,1.05)}60%{transform:scale(.99,1.015);animation-timing-function:var(--i)}}
 @keyframes tho-danh{0%,100%{transform:rotate(22deg);animation-timing-function:var(--o)}10%{transform:rotate(34deg)}55%{transform:rotate(92deg)}80%{transform:rotate(108deg);animation-timing-function:var(--i)}}
-@keyframes tho-dui{0%,100%{transform:rotate(-132deg);animation-timing-function:var(--o)}10%{transform:rotate(-158deg)}55%{transform:rotate(-282deg)}82%{transform:rotate(-318deg);animation-timing-function:var(--i)}}
 @keyframes tho-lac{0%,100%{transform:translateY(5px) rotate(-7deg)}25%,75%{transform:translateY(-3px)}50%{transform:translateY(5px) rotate(7deg)}}
 @keyframes tho-vung{0%,100%{transform:rotate(calc(var(--d)*20deg)) scaleY(.95)}25%,75%{transform:rotate(-6deg) scaleY(1.06)}50%{transform:rotate(calc(var(--d)*-20deg)) scaleY(.95)}}
 @keyframes tho-vung2{0%,100%{transform:rotate(calc(var(--d)*30deg))}50%{transform:rotate(calc(var(--d)*-30deg))}}
 @keyframes tho-dam{0%,54%,100%{transform:none}70%{transform:translate(-4px,-13px) rotate(13deg)}86%{transform:translate(-5px,-16px) rotate(16deg);animation-timing-function:var(--i)}}
-@keyframes tho-trong{0%,100%{transform:scale(1.05,.88);animation-timing-function:var(--o)}30%{transform:scale(.98,1.06)}60%{transform:none}}
 @keyframes tho-hat{45%{transform:scale(.88,.62)}}
-@keyframes tho-tia{0%{transform:scale(.6);opacity:1}18%{opacity:1}34%,100%{transform:scale(1.4);opacity:0}}
 @keyframes tho-not{0%{transform:translate(0,24px) scale(.4) rotate(-12deg);opacity:0}18%{opacity:1}50%{transform:translate(-8px,-26px) scale(1) rotate(10deg)}80%{opacity:1}100%{transform:translate(6px,-84px) scale(1.05) rotate(-10deg);opacity:0}}
 .tho[data-s=ring]{--hoa:var(--n2);--q:tho-nhip var(--n) infinite;--h:tho-lac var(--n2) var(--f) calc(var(--n)*-1.92);--t:tho-vung var(--n2) var(--f) calc(var(--n)*-1.8);--tr:calc(var(--n)*-1.68);--m:tho-vung2 var(--n2) var(--f) calc(var(--n)*-1.58);--mr:calc(var(--n)*-1.44);
 --y:tho-danh var(--n2) var(--f);--yr:calc(var(--n)*-1);--l:tho-dam var(--n2) var(--f) calc(var(--n)*-1);--lr:0s;--u:tho-ve var(--n) var(--f);--k:tho-tho var(--n2) var(--f);--s:tho-tho var(--n) var(--f);--py:none;--mm:0;--mh:1}
-.tho[data-s=ring] .tg{opacity:1}.tho[data-s=ring] .tq{animation:tho-trong var(--n) infinite}
-.tho[data-s=ring] .dui{opacity:1;animation:tho-dui var(--n2) var(--f)}.tho[data-s=ring] .R .dui{animation-delay:var(--yr)}
 .tho[data-s=ring] .mh{animation:tho-hat var(--n) var(--f)}
-.tho[data-s=ring] .tia path{animation:tho-tia var(--n2) linear infinite}.tho[data-s=ring] .tia .a2{animation-delay:var(--yr)}
 .tho[data-s=ring] .not g{animation:tho-not calc(var(--n)*4) linear calc(var(--n)*-1) infinite}.tho[data-s=ring] .not .n2{animation-delay:calc(var(--n)*-3)}
 /* sleep, snooze */
 @keyframes tho-gat{0%,100%{transform:translateY(2px) rotate(3deg)}62%{transform:translateY(13px) rotate(11deg);animation-timing-function:var(--o)}72%{transform:translateY(-1px) rotate(-2deg)}}

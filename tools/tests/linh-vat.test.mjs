@@ -450,7 +450,6 @@ test('linh-vat: UI có Web Audio + fallback, chayHanhDong, 5 nút ở menu/Cài 
   for (const kf of ['dao', 'bieu-dien', 'mung', 'dua', 'ngu']) assert.match(css, new RegExp(`@keyframes lv-act-${kf}\\b`), kf);
   assert.match(css, /\.linh-vat \.capy\[data-s="snooze"\]\s*\{\s*--Tch:\s*translateY\(18px\)/);
   assert.match(css, /\.linh-vat \.capy\[data-s="ring"\]\s*\{\s*--Tch:\s*translateY\(0px\)/);
-  assert.match(css, /\.linh-vat \.gaunau\[data-s="ring"\] \.che/);
   assert.match(css, /\.linh-vat \.ech\[data-s="snooze"\] \.che/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });

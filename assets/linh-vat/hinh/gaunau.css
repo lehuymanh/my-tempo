@@ -15,8 +15,6 @@
 .gaunau .et{--g:5deg;--p:.1}
 .gaunau .ep{--g:-6deg;--p:.18}
 .gaunau .mam{--g:7deg;--p:.22}
-.gaunau .dl{--g:5deg;--p:.14}
-.gaunau .dp{--g:-6deg;--p:.24}
 .gaunau .t1{--g:4deg;--p:.12}
 .gaunau .t2{--g:5deg;--p:.2}
 .gaunau .cl{--g:6deg;--p:.1}
@@ -30,15 +28,14 @@
 .gaunau .u2{--x:34px}
 .gaunau .u3{--x:-52px}
 .gaunau .u4{--x:52px}
-.gaunau .t{transform-origin:200px 330px}
 .gaunau .gi *{transform-origin:200px 190px}
 .gaunau .zz path{transform-origin:304px 138px}
 /* phần hiện theo trạng thái */
-.gaunau :is(.om,.cn,.ew,.ec,.eh,.ex,.mn,.mh,.mo,.bt,.gt,.nh,.pd,.dui,.zz,.nt,.dan,.lr,.gi,.bui){opacity:0}
+.gaunau :is(.om,.cn,.ew,.ec,.eh,.ex,.mn,.mh,.mo,.bt,.gt,.nh,.pd,.zz,.nt,.lr,.gi,.bui){opacity:0}
 .gaunau :is(.lan,.dau,.th,.ch,.cn,.tl,.tr,.mt,.ng,.mam,.bg){transition:transform .42s var(--o)}
-.gaunau :is(.om,.dan,.lr,.pd){transition:opacity .18s}
+.gaunau :is(.om,.lr,.pd){transition:opacity .18s}
 .gaunau:is([data-s=ring],[data-s=sleep],[data-s=snooze],[data-s=cheer]) .ch,.gaunau:not([data-s=idle],[data-s=snooze],[data-s=land]) .mb,.gaunau:is([data-s=sleep],[data-s=snooze],[data-s=cheer],[data-s=held]) .eo,.gaunau[data-s=held] .bg,.gaunau[data-s=snooze] :is(.du,.b2){opacity:0}
-.gaunau:is([data-s=ring],[data-s=sleep],[data-s=snooze],[data-s=cheer]) .cn,.gaunau[data-s=ring] :is(.mh,.dui,.nt,.dan),.gaunau[data-s=sleep] :is(.ec,.mn,.bt,.zz),.gaunau[data-s=snooze] :is(.ec,.om,.zz,.lr),.gaunau[data-s=cheer] :is(.eh,.mh,.pd,.gi),.gaunau[data-s=hop] :is(.mh,.bui),.gaunau[data-s=held] :is(.ew,.mo,.nh,.gt,.pd),.gaunau[data-s=land] .bui{opacity:1}
+.gaunau:is([data-s=ring],[data-s=sleep],[data-s=snooze],[data-s=cheer]) .cn,.gaunau[data-s=ring] :is(.mh,.nt),.gaunau[data-s=sleep] :is(.ec,.mn,.bt,.zz),.gaunau[data-s=snooze] :is(.ec,.om,.zz,.lr),.gaunau[data-s=cheer] :is(.eh,.mh,.pd,.gi),.gaunau[data-s=hop] :is(.mh,.bui),.gaunau[data-s=held] :is(.ew,.mo,.nh,.gt,.pd),.gaunau[data-s=land] .bui{opacity:1}
 /* dáng */
 .gaunau:is([data-s=ring],[data-s=sleep],[data-s=cheer]) .lan{transform:translateY(14px)}
 .gaunau:is([data-s=ring],[data-s=sleep],[data-s=cheer]) .th{transform:scale(1.06,1.02)}
@@ -71,9 +68,9 @@
 @keyframes gaunau-tre{0%,100%{transform:none}10%{transform:rotate(calc(var(--g)*var(--a)))}34%{transform:rotate(calc(var(--g)*var(--a)*-1.3))}66%{transform:rotate(calc(var(--g)*var(--a)*1.4))}78%{transform:rotate(calc(var(--g)*var(--a)*-1.2))}90%{transform:rotate(calc(var(--g)*var(--a)*.5))}}
 @keyframes gaunau-tho{50%{transform:scale(1.022,.97)}}
 @keyframes gaunau-chop{0%,91%,100%{transform:none}94%{transform:scaleY(.07)}97%{transform:scaleY(1.08)}}
-.gaunau:is([data-s=idle],[data-s=sleep],[data-s=snooze]) :is(.mam,.dl,.dp,.du,.t1,.t2),.gaunau:is([data-s=ring],[data-s=sleep]) .lm,.gaunau:is([data-s=sleep],[data-s=snooze]) :is(.et,.ep),.gaunau[data-s=snooze] .dm,.gaunau[data-s=held] :is(.deo,.dm,.et,.ep,.dl,.dp,.du,.t1,.t2,.cl,.cr){animation-name:gaunau-lac}
-.gaunau:is([data-s=ring],[data-s=hop]) :is(.et,.ep,.mam,.dl,.dp,.du),.gaunau[data-s=hop] :is(.t1,.t2){animation-name:gaunau-vung}
-.gaunau:is([data-s=cheer],[data-s=land]) :is(.et,.ep,.mam,.dl,.dp){animation-name:gaunau-tre}
+.gaunau:is([data-s=idle],[data-s=sleep],[data-s=snooze]) :is(.mam,.du,.t1,.t2),.gaunau:is([data-s=ring],[data-s=sleep]) .lm,.gaunau:is([data-s=sleep],[data-s=snooze]) :is(.et,.ep),.gaunau[data-s=snooze] .dm,.gaunau[data-s=held] :is(.deo,.dm,.et,.ep,.du,.t1,.t2,.cl,.cr){animation-name:gaunau-lac}
+.gaunau:is([data-s=ring],[data-s=hop]) :is(.et,.ep,.mam,.du),.gaunau[data-s=hop] :is(.t1,.t2){animation-name:gaunau-vung}
+.gaunau:is([data-s=cheer],[data-s=land]) :is(.et,.ep,.mam){animation-name:gaunau-tre}
 .gaunau:is([data-s=idle],[data-s=sleep],[data-s=snooze]) .gm{animation-name:gaunau-tho}
 .gaunau:is([data-s=sleep],[data-s=held]) .et{--h:-12deg}
 .gaunau:is([data-s=sleep],[data-s=held]) .ep{--h:13deg}
@@ -94,8 +91,6 @@
 @keyframes gaunau-liec{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
 @keyframes gaunau-hat{0%,100%{transform:scale(1.05,1.08)}48%{transform:scale(.8,.5)}}
 @keyframes gaunau-danh{0%,100%{transform:translateX(-14px)}4%{transform:translateX(-14px) rotate(6deg);animation-timing-function:var(--o)}30%{transform:translateX(-5px) rotate(40deg)}43%{transform:rotate(48deg);animation-timing-function:var(--i)}50%{transform:translateX(10px)}54%{transform:translateX(10px) rotate(6deg);animation-timing-function:var(--o)}80%{transform:rotate(34deg)}93%{transform:translateX(-3px) rotate(44deg);animation-timing-function:var(--i)}}
-@keyframes gaunau-gay{0%,50%,100%{transform:rotate(3deg)}4%,54%{transform:rotate(-24deg);animation-timing-function:var(--o)}32%{transform:rotate(-132deg)}44%,94%{transform:rotate(-160deg);animation-timing-function:var(--i)}82%{transform:rotate(-122deg)}}
-@keyframes gaunau-rung{0%{transform:translateY(8px)}4%{transform:translateY(-6px) rotate(1.4deg)}8%{transform:translateY(4px) rotate(-1deg)}12%{transform:translateY(-2px)}16%{transform:translateY(1px)}21%,100%{transform:none}}
 @keyframes gaunau-nhip{0%,48%,100%{transform:translate(var(--x),2px) rotate(var(--g))}24%{transform:translate(var(--x),-1px) rotate(calc(var(--g)*5))}}
 @keyframes gaunau-not{0%{transform:translateY(-46px) scale(.3);opacity:0}8%,70%{opacity:1}40%{transform:translate(var(--x),-108px) rotate(-12deg)}100%{transform:translateY(-186px) rotate(14deg);opacity:0}}
 .gaunau[data-s=ring] .gm{animation-name:gaunau-nun}
@@ -106,14 +101,11 @@
 .gaunau[data-s=ring] .mh{animation-name:gaunau-hat}
 .gaunau[data-s=ring] :is(.nl,.nr){animation-name:gaunau-nhip}
 .gaunau[data-s=ring] .nr{--p:.5}
-.gaunau[data-s=ring] :is(.t1,.t2,.dui,.t){--k:4;--p:0;animation-name:gaunau-danh}
-.gaunau[data-s=ring] .dui{animation-name:gaunau-gay}
-.gaunau[data-s=ring] .t{animation-name:gaunau-rung}
-.gaunau[data-s=ring] .t3b{animation-name:none}
+.gaunau[data-s=ring] :is(.t1,.t2){--k:4;--p:0;animation-name:gaunau-danh}
 .gaunau[data-s=ring] .nt g{--k:4;animation-name:gaunau-not}
-.gaunau[data-s=ring] :is(.t2,.t2 .dui,.t5b,.nt .k4){--p:.75}
-.gaunau[data-s=ring] :is(.t2b,.nt .k3){--p:.5}
-.gaunau[data-s=ring] :is(.t4b,.nt .k2){--p:.25}
+.gaunau[data-s=ring] :is(.t2,.nt .k4){--p:.75}
+.gaunau[data-s=ring] :is(.nt .k3){--p:.5}
+.gaunau[data-s=ring] :is(.nt .k2){--p:.25}
 /* sleep, snooze */
 @keyframes gaunau-gat{0%,100%{transform:rotate(1deg)}58%{transform:translate(3px,7px) rotate(13deg);animation-timing-function:var(--o)}66%{transform:translateY(-6px) rotate(-4deg)}74%{transform:translateY(1px) rotate(2deg)}}
 @keyframes gaunau-bong{0%,100%{transform:scale(.25)}50%{transform:scale(1.1)}56%{transform:scale(1.02)}}

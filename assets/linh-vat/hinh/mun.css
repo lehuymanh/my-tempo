@@ -3,7 +3,7 @@
 .mun *{--w:0s}
 .mun .v{fill:#7a6ec0;stroke:#7a6ec0;stroke-width:7;stroke-linejoin:round}.mun .n{fill:#352e5c}
 .mun .dv,.mun .dn,.mun .sg{fill:none;stroke-linecap:round;stroke:#7a6ec0;stroke-width:29}.mun .dn{stroke:#352e5c;stroke-width:22}.mun .sg{stroke:#6f64ad;stroke-width:5}
-.mun .nhay,.mun .tB{transform-origin:200px 346px}.mun .vt,.mun .dau,.mun .tD,.mun .yem,.mun .ch{transform-origin:200px 236px}
+.mun .nhay,.mun .tB{transform-origin:200px 346px}.mun .vt,.mun .dau,.mun .tD,.mun .yem{transform-origin:200px 236px}
 .mun .a1,.mun .i1{transform-origin:150px 148px}.mun .a2,.mun .i2{transform-origin:250px 148px}.mun .nh{transform-origin:200px 186px}.mun .mk,.mun .m3{transform-origin:200px 218px}
 /* hien, an */
 .mun .tA{opacity:var(--A,1)}.mun .tB,.mun .dap{opacity:var(--B,0)}.mun .tC{opacity:var(--C,0)}.mun .tD,.mun .gay,.mun .tn{opacity:var(--D,0)}
@@ -41,7 +41,7 @@
 .mun[data-s=idle] .nhay{animation:mun-tho 3.2s ease-in-out infinite}.mun[data-s=idle] .dau{--p:-1.5deg;--q:2deg;--t:6.4s}
 .mun[data-s=idle] .nh{animation:mun-chop 4.6s linear -.9s infinite}.mun[data-s=idle] .tr{animation:mun-liec 6.3s var(--m) infinite}
 .mun[data-s=idle] .i1{--p:-14deg;--q:6deg;animation:mun-giat 4.1s ease-out -1.9s infinite}.mun[data-s=idle] .i2{--p:12deg;--q:-5deg;animation:mun-giat 5.7s ease-out -2.3s infinite}
-.mun[data-s=idle] .d1{--p:-2deg;--q:4deg}.mun[data-s=idle] .d2{--p:-9deg;--q:9deg;--w:-2.5s}.mun[data-s=idle] .d3{--p:-24deg;--q:26deg;--w:-2.15s}.mun[data-s=idle] .ch{--p:-6deg;--q:7deg;--t:3.2s;--w:-.5s}
+.mun[data-s=idle] .d1{--p:-2deg;--q:4deg}.mun[data-s=idle] .d2{--p:-9deg;--q:9deg;--w:-2.5s}.mun[data-s=idle] .d3{--p:-24deg;--q:26deg;--w:-2.15s}
 /* ring: boi so cua --k */
 @keyframes mun-nhun{0%,100%{transform:scale(1.045,.945);animation-timing-function:var(--n)}45%{transform:translateY(-3px) scale(.975,1.045)}}
 @keyframes mun-nghieng{0%,100%{transform:rotate(-8deg)}40%{transform:translateY(-3px) rotate(8.5deg)}50%{transform:rotate(7deg)}90%{transform:translateY(-3px) rotate(-9.5deg)}}
@@ -55,8 +55,7 @@
 .mun[data-s=ring] .go{animation:mun-go var(--k) var(--i) infinite}.mun[data-s=ring] .bn{animation:mun-ban var(--k) var(--e) infinite}
 .mun[data-s=ring] .vg circle{animation:mun-vong var(--t) var(--n) var(--w) infinite}.mun .w2{--w:calc(var(--k)*-1)}.mun[data-s=ring] .w3{animation:mun-tia var(--k) ease-out infinite}
 .mun[data-s=ring] .d1{--p:-5deg;--q:9deg}.mun[data-s=ring] .d2{--p:-15deg;--q:15deg;--w:calc(var(--k)*-1.8)}.mun[data-s=ring] .d3{--p:-36deg;--q:38deg;--w:calc(var(--k)*-1.5)}
-.mun[data-s=ring] .i1{--p:-17deg;--q:9deg;--w:calc(var(--k)*-1.7)}.mun[data-s=ring] .i2{--p:19deg;--q:-8deg;animation:mun-giat calc(var(--k)*3) ease-out calc(var(--k)*-1.4) infinite}
-.mun[data-s=ring] .ch{--p:20deg;--q:-20deg;--w:calc(var(--k)*-1.7)}.mun[data-s=ring] .mk{animation:mun-meo var(--t) var(--e) infinite}
+.mun[data-s=ring] .i1{--p:-17deg;--q:9deg;--w:calc(var(--k)*-1.7)}.mun[data-s=ring] .i2{--p:19deg;--q:-8deg;animation:mun-giat calc(var(--k)*3) ease-out calc(var(--k)*-1.4) infinite}.mun[data-s=ring] .mk{animation:mun-meo var(--t) var(--e) infinite}
 .mun[data-s=ring] .r1{--p:-7deg;--q:8deg;--t:var(--k)}.mun[data-s=ring] .r2{--p:8deg;--q:-6deg;--t:var(--k);--w:calc(var(--k)*-.7)}.mun[data-s=ring] .yem{--p:-3deg;--q:3deg;--w:calc(var(--k)*-1.6)}
 .mun[data-s=ring] .t1{--y:-7px;animation:mun-y var(--t) var(--m) calc(var(--k)*-.5) infinite}.mun[data-s=ring] .nh{animation:mun-chop calc(var(--k)*8) linear calc(var(--k)*-1.5) infinite}
 .mun[data-s=ring] .len{animation:mun-nhao var(--t) var(--e) infinite}.mun[data-s=ring] .cay{--p:-5deg;--q:5deg;animation-duration:var(--k)}
@@ -69,7 +68,7 @@
 @keyframes mun-ve{68%{transform:none}74%{transform:rotate(16deg)}80%{transform:rotate(-7deg)}87%{transform:rotate(7deg)}}
 .mun[data-s=sleep] .nhay{animation:mun-nga 4s var(--e) infinite}.mun[data-s=sleep] .dau{animation:mun-gat 4s var(--e) infinite}.mun[data-s=sleep] .bb{animation:mun-bb 4s ease-in-out infinite}
 .mun[data-s=sleep] .zz g g,.mun[data-s=snooze] .zz g g{animation:mun-z 2.8s linear var(--w) infinite}
-.mun[data-s=sleep] .d2{--p:-4deg;--q:5deg}.mun[data-s=sleep] .d3{--p:-10deg;--q:18deg;--w:-3.3s}.mun[data-s=sleep] .ch{--p:-3deg;--q:8deg;--w:-.3s}
+.mun[data-s=sleep] .d2{--p:-4deg;--q:5deg}.mun[data-s=sleep] .d3{--p:-10deg;--q:18deg;--w:-3.3s}
 .mun[data-s=sleep] .i1{--p:-9deg;--q:5deg;animation:mun-giat 5s ease-out -2.5s infinite}.mun[data-s=sleep] .yem{--y:3px;animation:mun-y 2s ease-in-out infinite}
 .mun[data-s=snooze] .tB{animation:mun-phong 2.8s ease-in-out infinite}.mun[data-s=snooze] .dau{--y:-5px;animation:mun-y 2.8s ease-in-out -2.5s infinite}.mun[data-s=snooze] .dap{--p:0deg;--q:2.2deg;--w:-2.4s}.mun[data-s=snooze] .dc{animation:mun-ve 3.5s ease-in-out -1.9s infinite}
 .mun[data-s=snooze] .i1{--p:-15deg;--q:6deg;animation:mun-giat 3.7s ease-out -1.7s infinite}.mun[data-s=snooze] .i2{--p:10deg;--q:-4deg;animation:mun-giat 5.3s ease-out -.6s infinite}.mun[data-s=snooze] .r1{--p:-3deg;--q:4deg;--t:1.4s}
@@ -90,8 +89,7 @@
 .mun[data-s=cheer] .nhay{animation:mun-vo 1.6s var(--e) both}.mun[data-s=cheer] .bong{animation:mun-bg 1.6s var(--e) both}.mun[data-s=cheer] .lv{animation:mun-lan 1.6s var(--e) both}.mun[data-s=cheer] .lx{animation:mun-lx 1.6s var(--e) both}
 .mun[data-s=cheer] .t1{animation:mun-t1 1.6s var(--e) both}.mun[data-s=cheer] .t2{animation:mun-t2 1.6s var(--e) both}.mun[data-s=cheer] .dau{animation:mun-td 1.6s var(--e) both}
 .mun[data-s=cheer] .i1{--p:-16deg;--q:10deg;animation:mun-tai 1.45s var(--e) .05s both}.mun[data-s=cheer] .i2{--p:14deg;--q:-13deg;animation:mun-tai 1.5s var(--e) .1s both}
-.mun[data-s=cheer] .d1{--p:12deg;--q:18deg}.mun[data-s=cheer] .d2{animation:mun-cd 1.6s var(--e) both}.mun[data-s=cheer] .d3{animation:mun-ce 1.6s var(--e) both}
-.mun[data-s=cheer] .ch{--p:0deg;--q:26deg;--t:.4s;--c:4}.mun[data-s=cheer] .mk{animation:mun-meo .8s var(--e) 2}.mun[data-s=cheer] .yem{--p:0deg;--q:4deg}.mun[data-s=cheer] .r1{--p:0deg;--q:9deg;--t:.32s;--c:5}.mun[data-s=cheer] .r2{--p:0deg;--q:-9deg;--t:.4s;--c:4}
+.mun[data-s=cheer] .d1{--p:12deg;--q:18deg}.mun[data-s=cheer] .d2{animation:mun-cd 1.6s var(--e) both}.mun[data-s=cheer] .d3{animation:mun-ce 1.6s var(--e) both}.mun[data-s=cheer] .mk{animation:mun-meo .8s var(--e) 2}.mun[data-s=cheer] .yem{--p:0deg;--q:4deg}.mun[data-s=cheer] .r1{--p:0deg;--q:9deg;--t:.32s;--c:5}.mun[data-s=cheer] .r2{--p:0deg;--q:-9deg;--t:.4s;--c:4}
 .mun[data-s=cheer] .fx{animation:mun-roi 1.1s ease-in .5s both}.mun[data-s=cheer] .fx g *{animation:mun-giay 1.1s var(--n) .5s both}
 .mun[data-s=cheer] .so use{animation:mun-sao .7s var(--e) var(--w) both}.mun .o1{--w:.5s}.mun .o2{--w:.65s}.mun .o3{--w:.78s}.mun .o4{--w:.9s}
 /* hop */
@@ -103,13 +101,13 @@
 .mun[data-s=hop] .nhay{animation:mun-hop .52s ease-in infinite}.mun[data-s=hop] .dau{animation:mun-hd .52s var(--e) infinite}.mun[data-s=hop] .bong{animation:mun-hb .52s var(--e) infinite}
 .mun .h2{--w:-.48s}.mun .f2{--w:-.045s}.mun[data-s=hop] .h1,.mun[data-s=hop] .h2{animation:mun-sau .52s ease-in-out var(--w) infinite}.mun[data-s=hop] .f1,.mun[data-s=hop] .f2{animation:mun-truoc .52s ease-in-out var(--w) infinite}
 .mun[data-s=hop] .c1{--p:14deg;--q:-12deg;--w:-.44s}.mun[data-s=hop] .c2{--p:18deg;--q:-14deg;--w:-.38s}.mun[data-s=hop] .c3{--p:28deg;--q:-22deg;--w:-.32s}
-.mun[data-s=hop] .i1{--p:7deg;--q:-20deg;--w:-.44s}.mun[data-s=hop] .i2{--p:10deg;--q:-15deg;--w:-.4s}.mun[data-s=hop] .ch{--p:-14deg;--q:24deg;--w:-.42s}.mun[data-s=hop] .r1{--p:-6deg;--q:9deg;--w:-.4s}
+.mun[data-s=hop] .i1{--p:7deg;--q:-20deg;--w:-.44s}.mun[data-s=hop] .i2{--p:10deg;--q:-15deg;--w:-.4s}.mun[data-s=hop] .r1{--p:-6deg;--q:9deg;--w:-.4s}
 /* held: quanh (200,110) */
 @keyframes mun-keo{0%{transform:translateY(-52px) scale(1.1,.78);animation-timing-function:var(--n)}38%{transform:translateY(3px) scale(.96,1.015)}66%{transform:translateY(-6px) scale(1.02,.975)}}
 @keyframes mun-giot{0%,20%{transform:scale(.2);opacity:0}40%{transform:none}40%,75%{opacity:1}100%{transform:translate(8px,46px) scale(.9);opacity:0}}
 .mun[data-s=held] .nhay{animation:mun-keo .62s var(--e)}.mun[data-s=held] .lac{--p:8deg;--q:-8deg}.mun[data-s=held] .dau{--p:-5deg;--q:5deg;--w:-.08s}.mun[data-s=held] .tD{--p:6deg;--q:-6deg;--w:-1.1s}
 .mun[data-s=held] .p1{--p:16deg;--q:-13deg;--w:-.97s}.mun[data-s=held] .p2{--p:12deg;--q:-18deg;--w:-.88s}.mun[data-s=held] .e1{--p:27deg;--q:3deg;--w:-1s}.mun[data-s=held] .e2{--p:-4deg;--q:-28deg;--w:-.93s}
-.mun[data-s=held] .g1{--p:0deg;--q:-24deg;--w:-.9s}.mun[data-s=held] .g2{--p:22deg;--q:-28deg;--w:-.78s}.mun[data-s=held] .i1{--p:-6deg;--q:5deg;--w:-1s}.mun[data-s=held] .i2{--p:-4deg;--q:7deg;--w:-.9s}.mun[data-s=held] .ch{--p:16deg;--q:-16deg;--w:-.95s}
+.mun[data-s=held] .g1{--p:0deg;--q:-24deg;--w:-.9s}.mun[data-s=held] .g2{--p:22deg;--q:-28deg;--w:-.78s}.mun[data-s=held] .i1{--p:-6deg;--q:5deg;--w:-1s}.mun[data-s=held] .i2{--p:-4deg;--q:7deg;--w:-.9s}
 .mun[data-s=held] .nh{animation:mun-chop 3.3s linear -.1s infinite}.mun[data-s=held] .tr2{--y:4px;animation:mun-y 1.7s var(--m) infinite}.mun[data-s=held] .mh{animation:mun-giot 1.5s ease-in infinite}
 /* land */
 @keyframes mun-dap{0%{transform:translateY(-12px) scale(.94,1.08)}9%,16%{transform:scale(1.25,.72);animation-timing-function:var(--n)}42%{transform:translateY(-20px) scale(.9,1.14);animation-timing-function:ease-in}62%{transform:scale(1.09,.91)}80%{transform:scale(.975,1.03)}}
@@ -119,5 +117,5 @@
 @keyframes mun-bui{12%{opacity:.95}100%{transform:translate(var(--x),var(--y))}}
 .mun[data-s=land] .nhay{animation:mun-dap .7s var(--e) both}.mun[data-s=land] .bong{animation:mun-bg .7s ease-out both}.mun[data-s=land] .dau{animation:mun-ld .7s var(--e) both}.mun[data-s=land] .nh{animation:mun-lm .7s ease-out both}
 .mun[data-s=land] .ql{animation:mun-lt .66s ease-out var(--w) both}
-.mun[data-s=land] .i1{--p:-34deg;--q:14deg}.mun[data-s=land] .i2{--p:38deg;--q:-11deg;--w:.02s}.mun[data-s=land] .t1{--p:19deg;--q:-5deg}.mun[data-s=land] .t2{--p:-22deg;--q:6deg}.mun[data-s=land] .d1{--p:6deg;--q:14deg}.mun[data-s=land] .d2{--p:-8deg;--q:24deg;--w:.02s}.mun[data-s=land] .d3{--p:-26deg;--q:48deg;--w:.04s}.mun[data-s=land] .ch{--p:-26deg;--q:22deg;--w:.03s}
+.mun[data-s=land] .i1{--p:-34deg;--q:14deg}.mun[data-s=land] .i2{--p:38deg;--q:-11deg;--w:.02s}.mun[data-s=land] .t1{--p:19deg;--q:-5deg}.mun[data-s=land] .t2{--p:-22deg;--q:6deg}.mun[data-s=land] .d1{--p:6deg;--q:14deg}.mun[data-s=land] .d2{--p:-8deg;--q:24deg;--w:.02s}.mun[data-s=land] .d3{--p:-26deg;--q:48deg;--w:.04s}
 .mun[data-s=land] .bui *{animation:mun-bui .6s ease-out both}.mun .b1{--x:-46px;--y:-14px}.mun .b2{--x:48px;--y:-12px}.mun .b3{--x:-34px;--y:-36px}.mun .b4{--x:32px;--y:-38px}
