@@ -100,11 +100,12 @@ test('cua-so-hep-2: bước mới về đầu trang, vẽ lại cùng bước th
   assert.match(src('js/features/sw-speaking-practice.js'), /!\/\\bsw-directions\\b\/\.test\(String\(card\.className \|\| ''\)\)\) box\.scrollIntoView/);
 });
 
-test('cua-so-hep-3: thanh Writing ở cửa sổ hẹp bỏ dòng phụ để còn một dòng', () => {
+test('cua-so-hep-3, 8-01: thanh Writing và Speaking ở cửa sổ hẹp bỏ dòng phụ để còn một dòng', () => {
   const css = src('css/sw.css');
-  const m = /@media \(max-width: 1000px\) \{\s*\.sw-room--writing \.sw-room__bar \{[\s\S]*?\n\}\n/.exec(css);
-  assert.ok(m, 'có khối @media cho thanh Writing');
+  const m = /@media \(max-width: 1000px\) \{\s*\.sw-room \.sw-room__bar \{[\s\S]*?\n\}\n/.exec(css);
+  assert.ok(m, 'có khối @media cho thanh phòng luyện');
   assert.match(m[0], /data-sw-wr-sub/);
+  assert.match(m[0], /data-sw-sp-sub/);
   assert.match(m[0], /clip:\s*rect\(0 0 0 0\)/, 'dòng phụ vẫn còn cho trình đọc màn hình');
 });
 

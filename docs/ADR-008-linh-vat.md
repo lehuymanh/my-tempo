@@ -23,7 +23,7 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 2. **Không điểm thưởng, huy hiệu, chuỗi ngày, lời trách hay nhắc nhở.** Linh vật không đọc dữ liệu học (không đụng
    `reviewLog`, `TA.srs`, thống kê); không có hàm nào đếm hay đo việc học. Con vật chỉ đi, nhảy, kêu khi được chạm. Test
    `tools/tests/linh-vat.test.mjs` giữ ranh giới này (không các từ thưởng, trách, không tham chiếu dữ liệu học).
-3. **Nấp hẳn trong phòng thi.** Khi `TA.router.isExamLocked()` đúng (Thi thật, phòng luyện Nói và Viết), khi đang ghi âm
+3. **Nấp hẳn trong phòng thi, lúc ôn thẻ và làm bài** (ôn thẻ, làm bài: từ 2026-12-30, vì con vật đứng đúng chỗ nút chấm và nuốt cú bấm; `body.is-focus`). Khi `TA.router.isExamLocked()` đúng (Thi thật, phòng luyện Nói và Viết), khi đang ghi âm
    chép chính tả (nút ghi `[data-shadow-rec][aria-pressed="true"]`), và khi in (`@media print`): con vật bị `hidden`, dừng
    hẹn giờ và `requestAnimationFrame`, không phát tiếng. Ra khỏi phòng thì hiện lại. Đây là cách giữ ADR-005 và ADR-006 mục 6:
    màn thi vẫn tĩnh hoàn toàn.

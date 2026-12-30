@@ -286,13 +286,13 @@
         </div>
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-wr-note hidden></p>
-        <div data-sw-wr-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-wr-stage>
           <section class="card card--roomy stack">
             <p class="small muted">Đang tải đề Writing…</p>
           </section>
         </div>
+        <div data-sw-wr-targets hidden></div>
       </div>`;
   }
 
@@ -807,7 +807,7 @@
           const words = Array.isArray(item.words) ? item.words : [];
           promptHtml = html`
             <div class="sw-wr-prompt">
-              <p class="small" lang="en"><strong>Directions:</strong> Write ONE sentence based on the picture, using the TWO words or phrases under it. You may change the forms of the words and use them in any order.</p>
+              <p class="small" lang="en"><strong>Directions:</strong> Write ONE sentence based on the picture, using the TWO words or phrases<span class="sw-wr-under"> under it</span>. You may change the forms of the words and use them in any order.</p>
               <div class="sw-wr-pic-wrap">
                 <img class="sw-wr-picture" src="${mediaUrl(examId, item.image)}" alt="Tranh câu ${q}">
               </div>

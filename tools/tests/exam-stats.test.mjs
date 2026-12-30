@@ -21,7 +21,7 @@ const DOMAIN = ['js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', '
 
 /** Nạp core + domain (+ tệp tính năng) vào một ngữ cảnh vm; inject: mã chèn trước dòng cuối của tệp (mở hàm nội bộ để test). */
 function load(extra = [], { inject = null } = {}) {
-  const window = { addEventListener() {}, TA_CONTENT: null };
+  const window = { addEventListener() {}, scrollTo() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, Blob: class {},
     localStorage: { getItem: () => null, setItem() {} }, location: { hash: '', protocol: 'file:', pathname: '/nhip/index.html' },

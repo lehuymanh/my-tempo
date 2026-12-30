@@ -79,7 +79,7 @@
       : 'Từ này chưa có nghĩa tiếng Việt và ví dụ chuẩn TOEIC (kho ví dụ chuẩn chưa nạp được). Phần dưới là tra cứu tham khảo.';
   }
 
-  /** Hỏi xác nhận trước khi Esc/bấm nền đóng panel còn chữ gõ dở; trả hàm gỡ trình nghe. */
+  /** Hỏi xác nhận trước khi Esc, bấm nền, nút X đóng panel còn chữ gõ dở (nút Huỷ đóng ngay); trả hàm gỡ trình nghe. */
   function askClose(el, api, { dirty, message }) {
     const prev = el.previousElementSibling;
     const overlay = prev && prev.classList.contains('overlay') ? prev : null;
@@ -108,7 +108,9 @@
       ask();
     };
     const onClickCap = (e) => {
-      if (!overlay || e.target !== overlay || !el.isConnected || (!asking && !dirty())) return;
+      const x = e.target.closest && e.target.closest('.panel__head [data-close]');
+      if (!(overlay && e.target === overlay) && !(x && el.contains(x))) return;
+      if (!el.isConnected || (!asking && !dirty())) return;
       e.stopPropagation();
       ask();
     };
@@ -819,7 +821,7 @@
         form.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
         });
-        // Esc hoặc bấm nền mờ khi đã gõ dở: hỏi trước khi bỏ (nút Đóng vẫn đóng ngay)
+        // Esc, bấm nền mờ hoặc nút X khi đã gõ dở: hỏi trước khi bỏ (nút Huỷ vẫn đóng ngay)
         const FIELDS = ['word', 'meaning', 'ipa', 'pos', 'example', 'collocations', 'note', 'date', 'sessionId'];
         const snapshot = () => FIELDS.map((k) => (form[k] && form[k].value) || '').join('\u0001');
         let initial = snapshot();
@@ -914,7 +916,7 @@
       onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
-        // Esc hoặc bấm nền khi đã dán danh sách hay nội dung CSV (gõ, dán, chọn tệp): hỏi trước khi bỏ, như panel Thêm từ
+        // Esc, bấm nền hoặc nút X khi đã dán danh sách hay nội dung CSV (gõ, dán, chọn tệp): hỏi trước khi bỏ, như panel Thêm từ
         offClose = askClose(el, api, {
           dirty: () => !!(form.bulk.value.trim() || form.csvText.value.trim()),
           message: 'Danh sách từ chưa được thêm vào sổ.',
@@ -1591,5 +1593,5 @@
     });
   }
 
-  TA.forms = { vocab, bulkVocab, vocabPacks, session, exercise, sessionOptions, field, editPatch };
+  TA.forms = { vocab, bulkVocab, vocabPacks, session, exercise, sessionOptions, field, editPatch, askClose };
 })(window.TA);

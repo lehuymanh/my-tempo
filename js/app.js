@@ -170,7 +170,7 @@
         if (m) {
           m.hidden = !m.hidden;
           toggle.setAttribute('aria-expanded', String(!m.hidden));
-          if (!m.hidden) m.querySelector('.menu__item')?.focus();
+          if (!m.hidden) { TA.ui.placeMenu(m); m.querySelector('.menu__item')?.focus({ preventScroll: true }); }
         }
       }
       const cmd = e.target.closest('[data-cmd]');

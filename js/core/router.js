@@ -460,8 +460,11 @@
     return () => { if (layerGuard === fn) layerGuard = null; };
   }
 
+  /** Lời hỏi của panel đang mở còn chữ chưa lưu, hoặc null. */
+  const pendingLayer = () => (layerGuard && layerGuard()) || null;
+
   TA.router = {
-    start, navigate, render, refresh, isExamLocked, pendingGuard, guardLayer,
+    start, navigate, render, refresh, isExamLocked, pendingGuard, guardLayer, pendingLayer,
     setPageTop(fn) { pageTop = typeof fn === 'function' ? fn : null; },
     get current() { return current; },
     parseHash, focusKey, findByKey,

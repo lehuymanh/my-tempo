@@ -79,7 +79,7 @@
   let open = null;
 
   function openPalette() {
-    if (isLocked() || open) return;
+    if (isLocked() || open || document.querySelector('dialog[open]')) return;   // dưới hộp thoại thì không thấy mà vẫn bắt phím
     const overlay = document.createElement('div');
     overlay.className = 'overlay overlay--instant';
     const el = document.createElement('div');

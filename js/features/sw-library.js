@@ -1141,7 +1141,7 @@
       if (ui.menu) {
         const menu = Array.from(card.querySelectorAll('.menu')).find((m) => m.id === ui.menu);
         const toggle = Array.from(card.querySelectorAll('[data-menu-toggle]')).find((t) => t.getAttribute('aria-controls') === ui.menu);
-        if (menu && toggle) { menu.hidden = false; toggle.setAttribute('aria-expanded', 'true'); }
+        if (menu && toggle) { menu.hidden = false; TA.ui.placeMenu(menu); toggle.setAttribute('aria-expanded', 'true'); }
       }
       for (const key of ui.details) {
         const d = Array.from(card.querySelectorAll('details[data-sw-mark-help]')).find((x) => x.getAttribute('data-sw-mark-help') === key);

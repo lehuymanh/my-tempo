@@ -980,8 +980,8 @@
   function khoaThi() {
     try {
       if (TA.router && typeof TA.router.isExamLocked === 'function' && TA.router.isExamLocked()) return true;
-      // Cửa sổ hẹp đang ôn hoặc làm bài: không còn chỗ đậu
-      if (rongKhung() < LV.HEP && document.body.classList.contains('is-focus')) return true;
+      // Đang ôn thẻ hoặc làm bài: con vật hay đứng đúng chỗ nút chấm và nuốt cú bấm
+      if (document.body.classList.contains('is-focus')) return true;
       return !!document.querySelector('[data-shadow-rec][aria-pressed="true"]');   // đang ghi âm ở Chép chính tả
     } catch { return false; }
   }

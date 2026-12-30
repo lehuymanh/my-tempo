@@ -366,16 +366,27 @@
         confirmLabel: 'Rời trang', danger: false,
       } : false));
 
+      /** Bắt đầu, làm tiếp, xem kết quả: vẽ lại rồi về đầu trang (router giữ vị trí cuộn của màn trước). */
+      const rerenderTop = () => { ctx.rerender(); window.scrollTo(0, 0); };
+      /** Sang câu khác: đầu thẻ câu nằm trên hoặc sau thanh đầu trang thì kéo về ngay dưới thanh đó. */
+      const rerenderQuestion = () => {
+        ctx.rerender();
+        const card = document.querySelector('[data-quiz-main]'), bar = document.querySelector('.app-header');
+        if (!card || !bar) return;
+        const gap = card.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+        if (gap < 0) window.scrollBy(0, gap - 16);
+      };
+
       const form = root.querySelector('[data-start]');
       if (form) {
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           const v = form.predicted.value;
           const predicted = v === '' ? null : U.clamp(Number(v), 0, 100);
-          if (begin(ex, { predicted })) ctx.rerender();
+          if (begin(ex, { predicted })) rerenderTop();
         });
       }
-      ctx.on('click', '[data-action="retry"]', () => { if (begin(ex, { retry: true })) ctx.rerender(); });
+      ctx.on('click', '[data-action="retry"]', () => { if (begin(ex, { retry: true })) rerenderTop(); });
       const resume = () => {
         const run = ex.quizRun;
         if (!run || !Array.isArray(run.order) || !run.order.length) return false;
@@ -385,7 +396,7 @@
           startedAt: Number(run.startedAt) || Date.now(), predicted: run.predicted ?? null,
           retry: !!run.retry, phase: 'q', noAnim: true,
         };
-        ctx.rerender();
+        rerenderTop();
         return true;
       };
       ctx.on('click', '[data-action="resume"]', resume);
@@ -484,15 +495,14 @@
             quiz.pending = null;
             quiz.noAnim = true;
             saveRun();
-            ctx.rerender();
+            rerenderQuestion();
             return;
           }
         }
         quiz.checked = false;
         quiz.noAnim = false;
-        if (last) finish();
-        else { quiz.idx += 1; keepMedia(); saveRun(); }
-        ctx.rerender();
+        if (last) { finish(); rerenderTop(); }
+        else { quiz.idx += 1; keepMedia(); saveRun(); rerenderQuestion(); }
         if (last && quiz && quiz.result) {
           const r = quiz.result;
           announce(r.total ? `Kết quả: ${r.correct}/${r.total} câu đúng` : 'Đã lưu bài làm. Chưa có đáp án để chấm');
@@ -521,7 +531,7 @@
         quiz.noAnim = true;
         saveRun();
         quiz.focusMain = true; // mount() đưa tiêu điểm về vùng câu hỏi: Enter kiểm tra như chữ trên nút, không dừng ở ô số câu
-        ctx.rerender();
+        rerenderQuestion();
       });
 
       // Khôi phục audio và vị trí cuộn của cùng đoạn văn / câu hỏi sau khi vẽ lại

@@ -555,8 +555,8 @@ test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 gi�
     const m = new RegExp(`${prop}:\\s*(\\d+)px`).exec(rule[1]);
     assert.ok(m && Number(m[1]) >= 24, `${prop} ≥ 24px`);
   }
-  // Màn hẹp: cụm nghe gọn (thanh âm lượng ngắn, không kèm chữ; aria-label "Âm lượng" giữ tên)
-  const narrow = css.slice(css.indexOf('@media (max-width: 480px)'));
+  // Từ 1100 px trở xuống: cụm nghe gọn (thanh âm lượng không kèm chữ; aria-label "Âm lượng" giữ tên)
+  const narrow = css.slice(css.indexOf('@media (max-width: 1100px)'));
   assert.match(narrow.slice(0, narrow.indexOf('\n}')), /\.exam-volume__label \{ display: none; \}/);
   assert.match(out, /<input type="range"[^>]*data-exam-volume aria-label="Âm lượng">/);
 });

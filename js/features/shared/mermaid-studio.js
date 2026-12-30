@@ -60,6 +60,8 @@
     attachLightDismissFallback(dlg, () => { if (!beforeClose()) close(); });
     // Chỉ sự kiện của chính hộp: ô chọn tệp cũng bắn 'cancel' và nổi lên tới đây
     dlg.addEventListener('cancel', (e) => { if (e.target === dlg && beforeClose()) e.preventDefault(); });
+    // Chromium chỉ cho chặn 'cancel' một lần giữa hai thao tác, nên chặn Esc ngay từ phím
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && beforeClose()) e.preventDefault(); });
     document.body.appendChild(dlg);
     let closed = false;
     let offRoute = null;

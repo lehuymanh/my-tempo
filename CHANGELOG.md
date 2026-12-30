@@ -36,6 +36,13 @@ Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy va
 - Từ dài không làm trang tràn ngang; linh vật và nút nổi không che chữ, nút chấm; nhiều nhất ba thông báo cùng lúc.
 - Chi tiết: `docs/thu-nghiem/2026-12-29-qa/`.
 
+### Mười một lỗi nặng của đợt rà giao diện 30/12
+- **Không mất chữ:** Ctrl S ở Ghi chép giữ nguyên chế độ Viết và con trỏ; nút X và lệnh Ctrl K hỏi trước khi bỏ chữ đang gõ trong bảng trượt; Esc nhiều lần không đóng mất sơ đồ.
+- **Bấm là ăn:** linh vật nấp khi ôn thẻ, làm bài; hộp hỏi đang mở thì Ctrl K không mở bảng lệnh phía sau; menu thả luôn nằm trọn trong màn.
+- **Thấy đề ngay** ở Windows phóng 150%: phòng Speaking, Writing và phòng thi dành thêm chỗ cho đề; bài làm từng câu không còn khuất sau thanh đầu trang.
+- **Bài đã làm:** danh sách bài đứng trước bảng tổng quan nên không bị đẩy đi khi điểm về.
+- Chi tiết: `docs/thu-nghiem/2026-12-30-giao-dien/`.
+
 ## [2.13.0] — 2026-12-28
 
 Bản này nâng cấp toàn bộ 8 linh vật theo tạo hình mới mềm mại, đáng yêu hơn (thay gấu trúc Măng bằng chú gấu nâu bự Mật), dựng lại 32 khung báo thức Windows, vá lỗi toàn kho mã từ đợt audit 644 tệp, và tinh gọn chú thích mã nguồn.

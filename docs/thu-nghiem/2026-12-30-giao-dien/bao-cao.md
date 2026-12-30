@@ -1,6 +1,6 @@
 # Rà soát giao diện và chuyển động của Nhịp (30/12/2026)
 
-Mã `main` commit `f8145ed`, chưa sửa mã nào. Bản có ảnh và bộ lọc: `bao-cao.html`. 109 mục: 11 nặng, 61 vừa, 37 nhẹ; 87 lỗi, 22 đề xuất.
+Rà trên mã `main` commit `f8145ed`. Cập nhật cùng ngày: đã sửa 11 mục nặng; mục 8-10 xong phần đưa danh sách bài lên trước. Các mục khác chưa sửa. Bản có ảnh và bộ lọc: `bao-cao.html`. 109 mục: 11 nặng, 61 vừa, 37 nhẹ; 87 lỗi, 22 đề xuất.
 
 ## Nên sửa trước
 
