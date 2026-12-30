@@ -342,6 +342,8 @@
     `;
   }
 
+  let lastMode = null;   // { id, mode }: chế độ của ghi chép đang mở, giữ qua các lần vẽ lại; rời ghi chép thì quên
+
   function renderDetail(ctx) {
     const state = ctx.state;
     const today = U.todayISO();
@@ -374,7 +376,7 @@
     const paper = N().cleanPaper
       ? N().cleanPaper(sel ? sel.paper : (ctx.query.paper || (tab === 'vocab' ? 'cornell' : 'lined')))
       : 'lined';
-    const initialMode = isNew ? 'write' : 'read';
+    const initialMode = isNew ? 'write' : lastMode && lastMode.id === sel.id ? lastMode.mode : 'read';
     const date = sel ? sel.date : today;
     const promptObj = kind === 'journal' ? N().dailyPrompt(date) : null;
     const promptText = sel ? (sel.prompt || '') : (promptObj ? promptObj.prompt : '');
@@ -576,6 +578,7 @@
       badge: (state) => (state.notes || []).length, badgeTone: 'neutral' },
     render(ctx) {
       const hasDetail = !!(ctx.query.id || ctx.query.new);
+      if (!hasDetail) lastMode = null;
       return hasDetail ? renderDetail(ctx) : renderIndex(ctx);
     },
     mount(root, ctx) {
@@ -642,6 +645,7 @@
       let viewMode = form.dataset.initialMode || (form.dataset.noteId ? 'read' : 'write');
       let promptOffset = 0;
       const curId = form.dataset.noteId || '';
+      lastMode = { id: curId, mode: viewMode };
       let currentTargets = [...root.querySelectorAll('[data-note-target]')].map((b) => b.dataset.noteTarget);
 
       autoSizeTextarea(titleEl);
@@ -749,6 +753,7 @@
 
       const applyViewMode = (mode) => {
         viewMode = ['write', 'split', 'read'].includes(mode) ? mode : 'write';
+        lastMode = { id: curId, mode: viewMode };
         if (wsEl) wsEl.dataset.workspaceMode = viewMode;
         if (toolbarEl) toolbarEl.hidden = viewMode === 'read';
         root.querySelectorAll('[data-view-mode]').forEach((x) => {
@@ -1130,10 +1135,11 @@
         const write = (patch, msg, { asNew = !curId } = {}) => {
           let saved = null;
           setDirty(false);
-          TA.store.update((s) => { saved = asNew ? N().add(s, patch) : N().update(s, curId, patch); });
+          // quiet: không vẽ lại trang, chế độ Viết và con trỏ giữ nguyên để gõ tiếp
+          TA.store.update((s) => { saved = asNew ? N().add(s, patch) : N().update(s, curId, patch); }, { quiet: true });
           base = contentOf(stored());
           TA.ui.toast(msg);
-          if (asNew && saved) ctx.setQuery({ id: saved.id, new: '', word: '' });
+          if (asNew && saved) { lastMode = { id: saved.id, mode: viewMode }; ctx.setQuery({ id: saved.id, new: '', word: '' }); }
         };
         if (curId && !curNote) {
           write(data, 'Ghi chép này đã bị xoá ở cửa sổ khác. Chữ của bạn được lưu thành ghi chép mới.', { asNew: true });
@@ -1170,5 +1176,6 @@
       // Nạp ảnh nhip-file:// trong vùng xem trước nếu có
       if (TA.media && TA.media.hydrate && previewEl) TA.media.hydrate(previewEl);
     },
+    unmount() { lastMode = null; },
   });
 })(window.TA);

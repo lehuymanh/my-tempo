@@ -211,11 +211,9 @@
       <div class="stack sw-attempts-wrap" data-sw-attempts>
         <div class="stat-row sw-attempts-kpis" data-sw-attempts-kpis>
           <div class="stat"><span class="stat__label">Tổng lượt làm</span><span class="stat__value num" data-sw-kpi-total>0</span></div>
-          <div class="stat"><span class="stat__label">Đã chấm</span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
+          <div class="stat"><span class="stat__label">Đã chấm <button type="button" class="link-btn" data-sw-ov-jump hidden>xem theo dạng câu</button></span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
           <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value num" data-sw-kpi-pending>0</span></div>
         </div>
-
-        <section class="card sw-overview" data-sw-overview hidden aria-label="Tổng quan theo dạng câu"></section>
 
         <div class="sw-toolbar sw-attempts-toolbar">
           <div class="sw-filter-group" role="group" aria-label="Lọc kỹ năng">
@@ -247,6 +245,8 @@
         <div data-sw-att-list-slot>
           <p class="small muted">Đang tải lịch sử bài làm…</p>
         </div>
+
+        <section class="card sw-overview" data-sw-overview hidden aria-label="Tổng quan theo dạng câu"></section>
       </div>`;
   }
 
@@ -293,6 +293,8 @@
       if (elT) elT.textContent = String(total);
       if (elG) elG.textContent = String(graded);
       if (elP) elP.textContent = String(pending);
+      const jump = $('[data-sw-ov-jump]');
+      if (jump) jump.hidden = !graded;
     }
 
     function renderList() {
@@ -398,12 +400,16 @@
       hydrateScores(state.attempts.filter((a) => a.statusInfo.id === 'graded').slice(0, 40));
     }
 
+    let ovDrawn = '';
     function renderOverview() {
       const box = $('[data-sw-overview]');
       if (!box) return;
+      const ov = TA.sw.attemptsOverview(state.attempts, gradeCache, scoreCache);
+      const sig = JSON.stringify(ov);
+      if (sig === ovDrawn) return;   // làm mới ngầm mỗi 4 giây: điểm không đổi thì để yên
+      ovDrawn = sig;
       for (const c of ovCleanups) c();
       ovCleanups = [];
-      const ov = TA.sw.attemptsOverview(state.attempts, gradeCache, scoreCache);
       if (!ov.tasks.some((t) => t.n) && !ov.timeline.speaking.length && !ov.timeline.writing.length) {
         box.hidden = true;
         box.innerHTML = '';
@@ -459,6 +465,7 @@
     }
 
     // ---- Events ----
+    ctx.on('click', '[data-sw-ov-jump]', () => { const box = $('[data-sw-overview]'); if (box) box.scrollIntoView({ behavior: TA.motion && TA.motion.reduced() ? 'auto' : 'smooth', block: 'start' }); });
     ctx.on('click', '[data-sw-att-kind]', (e, btn) => {
       state.kind = btn.dataset.swAttKind || '';
       keep();

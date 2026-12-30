@@ -910,17 +910,17 @@
 /* Cửa sổ nửa màn hình: bỏ dòng phụ dưới tên câu (chip Part · Câu đã nói đủ) để thanh dính chỉ còn một dòng, khỏi ăn gần nửa cửa sổ khi zoom.
    Vẫn để cho trình đọc màn hình. */
 @media (max-width: 1000px) {
-  .sw-room--writing .sw-room__bar {
+  .sw-room .sw-room__bar {
     padding: var(--sp-2) var(--sp-3);
     gap: var(--sp-2);
   }
-  .sw-room--writing .sw-room__bar-left {
+  .sw-room .sw-room__bar-left {
     flex-basis: 150px;
   }
-  .sw-room--writing .sw-room__bar-right {
+  .sw-room .sw-room__bar-right {
     gap: var(--sp-2);
   }
-  .sw-room--writing .sw-room__heading > [data-sw-wr-sub] {
+  .sw-room__heading > :is([data-sw-wr-sub], [data-sw-sp-sub]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -973,10 +973,14 @@
   border: 1px solid var(--line);
 }
 
-/* Phòng Speaking đang thi: dòng ghi chú có chỗ sẵn (ẩn bằng visibility, không bằng hidden) để tranh, video và đề
-   không bị đẩy xuống khi dòng "Đang ghi thêm…" hiện ra rồi mất (màn thi giữ tĩnh). */
+/* Phòng Speaking đang thi: dòng ghi chú nổi lên khe giữa thanh trên và đề (ẩn bằng visibility), nên hiện ra hay mất đi
+   tranh, video và đề đều đứng yên mà không phải chừa trống một dòng. */
 .sw-room--speaking.is-live .sw-room__note {
-  min-height: calc(var(--fs-sm) * 1.6 + var(--sp-2) * 2 + 2px);
+  --note-h: calc(var(--fs-sm) * 1.6 + var(--sp-2) * 2 + 2px);
+  position: relative;
+  z-index: 1;
+  min-height: var(--note-h);
+  margin-block: calc(6px - var(--sp-5)) calc((var(--note-h) + 6px) * -1);
 }
 
 .sw-room--speaking.is-live .sw-room__note.is-quiet {
@@ -1345,6 +1349,12 @@
   background: var(--surface-2);
 }
 
+/* Tranh thấp theo cửa sổ để thấy trọn ngay lúc chuẩn bị; ảnh tài liệu giữ cỡ vì có chữ phải đọc */
+.sw-sp-picture {
+  max-height: clamp(240px, calc(100vh - 260px), 440px);
+  max-height: clamp(240px, calc(100dvh - 260px), 440px);
+}
+
 .sw-sp-doc {
   padding: var(--sp-4);
   border-radius: var(--r-md);
@@ -1462,6 +1472,12 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
   font-size: var(--fs-md);
+}
+
+/* Cửa sổ rất thấp (Windows phóng 150%): hai từ bắt buộc lên trên tranh để thấy ngay */
+@media (max-height: 600px) {
+  .sw-wr-layout--pic .sw-wr-words { order: -1; }
+  .sw-wr-under { display: none; }
 }
 
 .sw-wr-email {

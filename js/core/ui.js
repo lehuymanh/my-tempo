@@ -111,10 +111,38 @@
     annT = setTimeout(() => { el.textContent = String(text ?? ''); }, 60);
   }
 
+  // ---------- Menu thả ----------
+  /** Đặt menu vừa mở trong vùng nhìn thấy: dịch ngang, mở lên khi phía dưới chật, dài quá thì cuộn. */
+  function placeMenu(m) {
+    Object.assign(m.style, { left: '', right: '', top: '', bottom: '', maxHeight: '', transformOrigin: '' });
+    const wrap = m.offsetParent;
+    if (!wrap) return;
+    const w = wrap.getBoundingClientRect();
+    const header = document.querySelector('.app-header');
+    const tabbar = document.querySelector('.tabbar');
+    const roof = header && !header.contains(m) ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    const floor = tabbar && tabbar.offsetHeight ? tabbar.getBoundingClientRect().top : window.innerHeight;
+    const below = floor - w.bottom - 14, above = w.top - roof - 14;   // 6 px cách nút, 8 px cách mép
+    const up = m.offsetHeight > below && above > below;
+    if (up) Object.assign(m.style, { top: 'auto', bottom: 'calc(100% + 6px)' });
+    m.style.maxHeight = `${Math.max(120, Math.floor(up ? above : below))}px`;
+    const x = w.left + m.offsetLeft;
+    const fit = Math.max(8, Math.min(x, document.documentElement.clientWidth - m.offsetWidth - 8));
+    if (fit !== x) Object.assign(m.style, { left: `${fit - w.left}px`, right: 'auto' });
+    m.style.transformOrigin = `${w.left + w.width / 2 - fit}px ${up ? 'bottom' : 'top'}`;
+  }
+
   // ---------- Panel trượt ----------
   let activePanel = null;
   let closingCleanup = null;
-  function panel({ title, body, foot, width, onMount, onClose, label }) {
+  /** Mở panel, thay panel đang mở (còn chữ chưa lưu thì hỏi trước, lúc đó trả null). */
+  function panel(opts) {
+    const msg = activePanel && TA.router && TA.router.pendingLayer ? TA.router.pendingLayer() : null;
+    if (msg) {
+      confirm(msg).then((ok) => { if (ok) { if (activePanel) activePanel.close(true); panel(opts); } });
+      return null;
+    }
+    const { title, body, foot, width, onMount, onClose, label } = opts;
     if (activePanel) activePanel.close(true);
     if (closingCleanup) closingCleanup();
     const overlay = document.createElement('div');
@@ -398,5 +426,5 @@
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();
 
-  TA.ui = { toast, panel, confirm, dismiss, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
+  TA.ui = { toast, placeMenu, panel, confirm, dismiss, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
 })(window.TA);

@@ -456,12 +456,17 @@
       <div class="callout callout--quiet small" data-habit-preview></div>
     </form>`;
     const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu lời hẹn</button>`;
+    let offClose = null;
     TA.ui.panel({
       title: 'Lời hẹn học mỗi ngày',
       body,
       foot,
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('#habit-form');
+        const snap = () => [form.elements.cue.value, form.elements.action.value, form.elements.reason.value, mins].join('\u0001');
+        const initial = snap();
+        offClose = TA.forms.askClose(el, api, { dirty: () => snap() !== initial, message: 'Lời hẹn chưa được lưu.' });
         const preview = el.querySelector('[data-habit-preview]');
         const cueIn = form.elements.cue;
         const actIn = form.elements.action;

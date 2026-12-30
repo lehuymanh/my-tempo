@@ -251,7 +251,6 @@
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-sp-note hidden></p>
         <div data-sw-sp-recovery hidden></div>
-        <div data-sw-sp-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-sp-stage>
           <section class="card card--roomy stack">
@@ -267,6 +266,7 @@
           </div>
           <div class="sw-timer-mask" data-sw-sp-timer-mask hidden></div>
         </div>
+        <div data-sw-sp-targets hidden></div>
       </div>`;
   }
 

@@ -549,9 +549,21 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-history .exam-lr-inline { display: block; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
 }
 
-/* ---------- Màn vừa (iPad ngang, cửa sổ nhỏ): nhãn phạm vi Luyện nhường chỗ để thanh trên vẫn một hàng ---------- */
+/* ---------- Màn vừa (iPad ngang, cửa sổ nhỏ, Windows phóng 150%) ---------- */
 @media (max-width: 1100px) {
-  .exam-bar__mode + .exam-bar__mode { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Thanh trên, thanh dưới mỗi thanh một hàng: bỏ dòng phím tắt, nhãn Luyện, chữ Volume (ô trượt đã có aria-label) */
+  .exam-foot__keys, .exam-volume__label { display: none; }
+  .exam-bar__mode { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .exam-bar__part { white-space: nowrap; }
+  .exam-foot { column-gap: var(--sp-2); }
+  .exam-foot .exam-btn--audio { padding: 0 6px; white-space: nowrap; }
+  .exam-btn--nav { min-width: 68px; }
+}
+/* Cửa sổ thấp (Windows phóng 150%): bớt lề, dòng chữ sát hơn để thấy nhiều đề hơn */
+@media (max-height: 600px) {
+  .exam-body { padding: var(--sp-2) var(--sp-3); }
+  .exam .exam-pane, .exam .quiz__passage { padding: var(--sp-3) var(--sp-4); }
+  .exam .quiz__passage .prose { line-height: 1.6; }
 }
 
 /* ---------- Màn hẹp: một cột; phiếu trả lời thành ngăn kéo dưới đáy (375 px không cuộn ngang) ---------- */
@@ -602,7 +614,6 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-sheet__grid[data-open="false"] .exam-sheet__body { display: none; }
   .exam--sheet .exam-body { padding-bottom: 72px; }
   .exam--sheet .exam-foot { position: static; padding-bottom: 64px; }
-  .exam-foot__keys { display: none; }
   .exam-foot__mid { order: 3; flex-basis: 100%; }
   .exam-volume input { width: 72px; }
 }
@@ -633,7 +644,6 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-bar { border-radius: 0; padding: var(--sp-2) var(--sp-3); }
   /* Thanh âm lượng ngắn, không kèm chữ (đã có aria-label "Âm lượng") */
   .exam-btn, .exam-btn--audio { min-height: 40px; padding: 0 8px; }
-  .exam-volume__label { display: none; }
   .exam-volume input { width: 56px; }
   .exam-body { padding: var(--sp-3); }
   .exam .exam-pane { padding: var(--sp-4); }
