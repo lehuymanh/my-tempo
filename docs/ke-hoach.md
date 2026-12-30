@@ -52,7 +52,7 @@
 | Kiểm thử sâu 29/12 | Từng tính năng và 7 vai người học, tập trung học từ mới, luyện nói, luyện viết; hộp xác nhận xoá, phiên bản và tiến độ khi nhập gói; chia đoạn video thi (`docs/thu-nghiem/2026-12-29-qa/ket-qua-sua.md`) | #83 | Xong mọi lỗi P0, P1; đã gộp 29/12. Chưa thử chia đoạn với video thật của năm kênh |
 | Học từ mới chủ động hơn | Nghiên cứu cách học và ứng dụng khác (`docs/nghien-cuu-hoc-tu-chu-dong.md`); thiết kế và demo (`docs/thiet-ke-hoc-tu-moi.md`, `.html`) | #84 | Chờ người học duyệt thiết kế, chưa sửa mã |
 | Rà soát giao diện và chuyển động 30/12 | 30 trang, lớp nổi, phông, chuyển động ở năm khung màn hình (`docs/thu-nghiem/2026-12-30-giao-dien/bao-cao.html`) | #84, #85 | Tìm được 109 mục, 11 nặng. Đã sửa cả 11 mục nặng và 8-10 (đổi thứ tự); còn 97 mục, chờ người học chọn đợt |
-| Linh vật mộc, mũm mĩm | Bỏ trang phục, đạo cụ của tám con, bơm tròn thân và má (`docs/ADR-008-linh-vat.md`) | | Xong, người học đã duyệt hình |
+| Linh vật mộc, mũm mĩm | Bỏ trang phục, đạo cụ của tám con, bơm tròn thân và má (`docs/ADR-008-linh-vat.md`) | #86 | Xong, người học đã duyệt hình |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
