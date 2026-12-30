@@ -157,8 +157,7 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 .linh-vat svg { pointer-events: none; overflow: visible; }
 .linh-vat .canh,
 .linh-vat .che { display: none !important; }
-/* Giữ đạo cụ khi đi dạo: đàn gỗ của Mật (ring), lá sen của Cốm (snooze); suối/ao vẫn ẩn */
-.linh-vat .gaunau[data-s="ring"] .che,
+/* Giữ lá sen của Cốm khi đi dạo (snooze); suối, ao vẫn ẩn */
 .linh-vat .ech[data-s="snooze"] .che { display: block !important; }
 .linh-vat .capy[data-s="snooze"] { --Tch: translateY(18px); }
 .linh-vat .capy[data-s="ring"] { --Tch: translateY(0px); }

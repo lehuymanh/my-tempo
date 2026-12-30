@@ -19,13 +19,12 @@
 .ech .b{transform:rotate(var(--g)) scale(1,.75);animation:var(--ab,none);animation-delay:var(--l)}
 /* phần chỉ hiện ở vài trạng thái */
 .ech .eo,.ech .n0{opacity:var(--v0)}
-.ech .tu,.ech .sg,.ech .nt,.ech .ro,.ech .uk{opacity:var(--vr)}
+.ech .tu,.ech .sg,.ech .nt,.ech .ro{opacity:var(--vr)}
 .ech .zz{opacity:var(--vs)}.ech .ec{opacity:max(var(--vs),var(--vz))}
 .ech .bb,.ech .che{opacity:var(--vz)}
 .ech .eh,.ech .n2,.ech .lg,.ech .gi,.ech .cd{opacity:var(--vc)}
 .ech .ew,.ech .n4{opacity:var(--vh)}.ech .n3{opacity:var(--n3)}
 .ech .el,.ech .lu,.ech .lb{opacity:0}
-.ech .con .uk{transform:translateY(46px) scale(.6);transition:transform .4s var(--br),opacity .16s}
 .ech .con .che{transform:translateY(80px);transition:transform .5s var(--br),opacity .16s}
 /* cảnh */
 @keyframes ech-dua{0%,100%{transform:rotate(calc(var(--a,2deg)*-1))}50%{transform:rotate(var(--a,2deg))}}
@@ -58,7 +57,6 @@
 @keyframes ech-gay{0%,100%{transform:rotate(-88deg)}45%{transform:rotate(-120deg)}70%{transform:rotate(-106deg)}}
 @keyframes ech-can{0%,40%,100%{transform:rotate(-104deg)}50%,90%{transform:rotate(-116deg)}}
 @keyframes ech-vai{0%,100%{transform:rotate(calc(41deg - var(--k)*5deg))}50%{transform:rotate(calc(50deg - var(--k)*5deg))}}
-@keyframes ech-dan{0%,100%{transform:rotate(-3deg)}50%{transform:translateY(-4px) rotate(4deg)}}
 @keyframes ech-nhip{30%,55%{transform:rotate(62deg) scale(1,.8)}80%{transform:rotate(26deg) scale(1.06,.7)}}
 @keyframes ech-goi{50%{transform:rotate(108deg)}}
 @keyframes ech-lua{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(18deg)}72%{transform:rotate(-4deg)}}
@@ -71,7 +69,6 @@
 .ech[data-s=ring] .ln{animation-delay:calc(var(--p)*-.3)}
 .ech[data-s=ring] .tu{animation:ech-tui var(--h)}
 .ech[data-s=ring] .mp{animation:ech-ma var(--h)}
-.ech[data-s=ring] .uk{transform:none;animation:ech-dan var(--h)}
 .ech[data-s=ring] .la{animation:ech-vong var(--e)}
 .ech[data-s=ring] .sg path{animation:ech-song var(--h) calc(var(--p)*var(--z))}
 .ech[data-s=ring] .nt g{animation:ech-not calc(var(--p)*6) calc(var(--p)*var(--z)) linear infinite}

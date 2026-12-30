@@ -36,6 +36,9 @@ Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy va
 - Từ dài không làm trang tràn ngang; linh vật và nút nổi không che chữ, nút chấm; nhiều nhất ba thông báo cùng lúc.
 - Chi tiết: `docs/thu-nghiem/2026-12-29-qa/`.
 
+### Linh vật
+- **Tám con bỏ quần áo, đạo cụ, tròn trịa hơn:** không còn khăn, mũ, yếm, vòng cổ, trống, đàn; giữ nguyên gương mặt, biểu cảm và cử động. Khung báo thức dựng lại theo hình mới.
+
 ### Mười một lỗi nặng của đợt rà giao diện 30/12
 - **Không mất chữ:** Ctrl S ở Ghi chép giữ nguyên chế độ Viết và con trỏ; nút X và lệnh Ctrl K hỏi trước khi bỏ chữ đang gõ trong bảng trượt; Esc nhiều lần không đóng mất sơ đồ.
 - **Bấm là ăn:** linh vật nấp khi ôn thẻ, làm bài; hộp hỏi đang mở thì Ctrl K không mở bảng lệnh phía sau; menu thả luôn nằm trọn trong màn.

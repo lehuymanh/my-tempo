@@ -112,6 +112,15 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 - [ ] Chưa ai nghe nhạc bằng tai ngoài người học; hình được soi bằng ảnh chụp, lúc chuyển giữa hai dáng có thể giật nhẹ.
 - [ ] Báo thức (luồng riêng) dùng lại `TA.linhVat.CON`, `TA.linhVat.NHAC`, `TA.linhVatUI.napCon`, `assets/linh-vat/nhac/`.
 
+## Hình mộc, không trang phục (2026-12-30)
+
+Người học yêu cầu: "không cần trang phục, cầu kỳ", "giữ các nét đáng yêu, ngộ nghĩnh, mũm mĩm".
+
+- **Bỏ:** vòng cổ và chuông (Mun), khăn (Bơ, Tuyết, Mật), yếm và trống (Bông), mũ len và chuông lắc (Tuyết), đàn (Cốm, Mật). Dáng `ring` diễn bằng tay, cánh, bụng.
+- **Giữ:** gương mặt, mắt long lanh, biểu cảm và cử động của bản cũ; quả quýt của Bưởi, nhánh lúa của Cốm; vài món vui ở dáng riêng (củ cà rốt, cuộn len, đĩa bay, lá sen, hũ mật).
+- **Bơm tròn:** thân, bụng, tay chân, má to hơn; Tuyết có chỏm lông thay mũ. Phần phóng nằm ở `<g transform>` bọc trong lớp có hoạt ảnh nên CSS cử động không đổi.
+- Mã con, tên, nhạc, tiếng kêu giữ nguyên nên cài đặt của người học không đổi. 32 khung báo thức dựng lại từ hình mới.
+
 ## Bộ chuẩn tạo linh vật (`tools/linh-vat.mjs`)
 
 Thêm linh vật mới không cần vẽ tay hay sửa mã: một mô tả JSON → `node tools/linh-vat.mjs tao` sinh hình SVG + CSS, tiếng kêu `.wav` dựng bằng mã, mục trong danh sách và khung báo thức, rồi tự chạy cổng nghiệm thu 28 mục.

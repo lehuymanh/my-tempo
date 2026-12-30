@@ -5,7 +5,6 @@
 .canhcut .th,.canhcut .cn,.canhcut .d{transform-origin:200px 240px}
 .canhcut .cl,.canhcut .cr{transform-origin:144px 256px}
 .canhcut .fl,.canhcut .fr{transform-origin:172px 326px}
-.canhcut .k1,.canhcut .k2{transform-origin:170px 258px}
 .canhcut .m{animation:var(--am)}
 .canhcut .bg{animation:var(--ag)}
 .canhcut .t{transform-origin:200px 336px;animation:var(--at)}
@@ -17,17 +16,12 @@
 .canhcut .fl{animation:var(--af)}
 .canhcut .fr{animation:var(--aj)}
 .canhcut .dd{animation:var(--ad)}
-.canhcut .k1{animation:var(--a1)}
-.canhcut .k2{animation:var(--a2)}
 .canhcut .mt{animation:var(--ai)}
-.canhcut .mu{animation:var(--au)}
-.canhcut .qb{animation:var(--aq)}
 .canhcut .ch,.canhcut .eo{transform-origin:200px 199px}
 .canhcut .ch{animation:var(--ax)}
 .canhcut .ec{animation:var(--aw)}
 .canhcut .ml{transform-origin:200px 207px;transform:scale(.8,.2);animation:var(--ay)}
-.canhcut .ec,.canhcut .eh,.canhcut .em,.canhcut .mn,.canhcut .bb,.canhcut .kc,.canhcut .tr,.canhcut .mh,.canhcut .sg,.canhcut .zz,.canhcut .bt,.canhcut .bu,.canhcut .gm,.canhcut .b1{opacity:0}
-.canhcut .kc{transform:translateY(34px) scaleY(.6)}
+.canhcut .ec,.canhcut .eh,.canhcut .em,.canhcut .mn,.canhcut .bb,.canhcut .tr,.canhcut .mh,.canhcut .sg,.canhcut .zz,.canhcut .bt,.canhcut .bu,.canhcut .gm{opacity:0}
 @keyframes canhcut-w{0%,100%{transform:rotate(calc(var(--k)*var(--z)*-1deg))}50%{transform:rotate(calc(var(--k)*var(--z)*1deg))}}
 @keyframes canhcut-tho{50%{transform:translateY(-1px) scale(1.022,.97)}}
 @keyframes canhcut-ng{20%,42%{transform:translate(-6px,1px)}56%,86%{transform:translate(7px,-1px)}}
@@ -50,11 +44,7 @@
 @keyframes canhcut-roi{0%{transform:translateY(-10px)}25%{transform:translate(12px,95px)}50%{transform:translate(-4px,200px)}75%{transform:translate(10px,305px)}100%{transform:translate(-6px,412px)}}
 .canhcut[data-s=ring]{--z:2.2;--at:canhcut-ra var(--nn) infinite;--ag:canhcut-rb var(--nn) var(--i);--af:canhcut-rf var(--nn) var(--io) infinite;--aj:canhcut-rf var(--nn) var(--io) calc(var(--n)*-1) infinite;--al:canhcut-rl var(--nn) var(--io) infinite;--ar:canhcut-rl var(--nn) var(--io) calc(var(--n)*-1.5) infinite;--ae:canhcut-rg var(--nn) calc(var(--n)*-1.84) var(--i);--au:canhcut-w var(--nn) calc(var(--n)*-1.7) var(--i);--aq:canhcut-rq var(--n) calc(var(--n)*-.72) infinite;--a1:canhcut-w var(--nn) calc(var(--n)*-1.7) var(--i);--a2:canhcut-w var(--nn) calc(var(--n)*-1.5) var(--i);--ad:canhcut-w var(--n) var(--i);--ai:none;--ay:canhcut-rm var(--n) var(--io) infinite;--ax:canhcut-ch calc(var(--n)*8) linear infinite;--aw:canhcut-cj calc(var(--n)*8) linear infinite}
 .canhcut[data-s=ring] .eo{transform:scale(1.1)}
-.canhcut[data-s=ring] .b1,.canhcut[data-s=ring] .sg{opacity:1}
-.canhcut[data-s=ring] .b1{animation:canhcut-w var(--n) calc(var(--n)*-.84) var(--i)}
-.canhcut[data-s=ring] .cr .b1{animation-delay:calc(var(--n)*-.3)}
-.canhcut[data-s=ring] .q{animation:canhcut-w var(--n) var(--io) calc(var(--n)*-.7) infinite}
-.canhcut[data-s=ring] .cr .q{animation-delay:calc(var(--n)*-.15)}
+.canhcut[data-s=ring] .sg{opacity:1}
 .canhcut[data-s=ring] .sg path{animation:canhcut-rs var(--n) calc(var(--n)*var(--v)) infinite}
 @keyframes canhcut-ra{0%,100%{transform:translate(-4px) rotate(-7deg) scale(1.07,.92);animation-timing-function:var(--ou)}25%{transform:translate(4px,-12px) rotate(-5deg) scale(.96,1.05);animation-timing-function:ease-in}50%{transform:translate(4px) rotate(7deg) scale(1.07,.92);animation-timing-function:var(--ou)}75%{transform:translate(-4px,-12px) rotate(5deg) scale(.96,1.05);animation-timing-function:ease-in}}
 @keyframes canhcut-rb{0%,100%{transform:translate(-4px) scale(1.05)}25%,75%{transform:scale(.9)}50%{transform:translate(4px) scale(1.05)}}
@@ -76,7 +66,6 @@
 @keyframes canhcut-z{0%{transform:translate(-8px,14px) scale(.45);opacity:0}18%,78%{opacity:1}50%{transform:translate(20px,-34px) scale(.85) rotate(8deg)}100%{transform:translate(34px,-94px) scale(1.25) rotate(-6deg);opacity:0}}
 @keyframes canhcut-bb{0%,100%{transform:scale(.25);opacity:1}50%{transform:scale(1.1)}58%{transform:scale(1);opacity:1}60%{transform:scale(1.35);opacity:0}80%{transform:scale(.1);opacity:0}}
 .canhcut[data-s=snooze]{--ax:none;--at:canhcut-zn 2.5s infinite;--ae:canhcut-zd 2.5s -2.4s var(--i);--aq:canhcut-zd 2.5s -2.3s var(--i);--ai:none;--al:none;--ar:none;--af:canhcut-rf 2.5s var(--io) infinite}
-.canhcut[data-s=snooze] .kc{opacity:1;transform:none;transition:transform .36s var(--ou),opacity .15s}
 .canhcut[data-s=snooze] .cl{transform:rotate(-46deg)}
 .canhcut[data-s=snooze] .cr{transform:rotate(-51deg)}
 .canhcut[data-s=snooze] .eo{animation:canhcut-ze 2.5s linear infinite}
@@ -122,7 +111,6 @@
 .canhcut[data-s=held] .bg{opacity:0}
 .canhcut[data-s=held] .t{transform:translateY(13px)}
 .canhcut[data-s=held] .mt{transform:translateY(5px)}
-.canhcut[data-s=held] .mu{transform:scale(.92,1.2)}
 .canhcut[data-s=held] .nd{animation:canhcut-td 2.6s var(--io) infinite}
 .canhcut[data-s=held] .mh{animation:canhcut-th 1.3s infinite}
 @keyframes canhcut-tm{0%,100%{transform:rotate(10deg) scale(.94)}50%{transform:rotate(-10deg) scale(.94)}}
