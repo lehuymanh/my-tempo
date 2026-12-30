@@ -1,7 +1,9 @@
 # Tra từ, lưu từ và học từ chủ động hơn: báo cáo để bàn
 
 - **Ngày:** 2026-12-29, trên bản 2.13.0 (commit `b131b9a`).
-- **Trạng thái:** bản để bàn. Chưa sửa mã. Việc nào được chốt sẽ thành dòng mới trong `docs/ke-hoach.md`.
+- **Cập nhật cùng ngày:** đã dùng thử năm ứng dụng (mục 4), sửa đề xuất ở mục 3, 6, 9 theo kết quả đó.
+- **Đã thay một đề xuất:** bậc 1 không còn "đoán nghĩa trước", vì bằng chứng không ủng hộ. Bản thiết kế mới nhất: `docs/thiet-ke-hoc-tu-moi.md`.
+- **Trạng thái:** bản để bàn. Chưa sửa mã phần học từ. Việc nào được chốt sẽ thành dòng mới trong `docs/ke-hoach.md`.
 - **Nối tiếp:** `docs/nghien-cuu-on-tu-vung.md` (13/12), `docs/khoa-hoc-hoc-tap.md`.
 
 ## 1. Kết luận
@@ -59,7 +61,7 @@ Mở cửa sổ 520 × 720 đúng như `js/features/mw.js` đang làm, trên má
                                  └──────────────────────────────────┘
 ```
 
-Lưu một lần là có đủ từ, nghĩa, câu, nguồn câu và buổi học. Có nút Hoàn tác, không mở biểu mẫu dài. Từ đã có trong sổ thì ô hiện "Đã có", kèm mức nhớ và nút thêm câu mới.
+Lưu một lần là có đủ từ, nghĩa, câu, nguồn câu và buổi học. Có nút Hoàn tác, vì lưu một chạm thì dễ chạm nhầm (LingQ không có nút này trong màn đã thử). Không mở biểu mẫu dài. Từ đã có trong sổ thì ô hiện "Đã có", kèm mức nhớ và nút thêm câu mới.
 
 ## 3. Nghĩa và câu ví dụ
 
@@ -83,6 +85,8 @@ Tra trực tuyến (Wiktionary, vi.wiktionary) đã có nhưng mặc định t�
 4. WordNet, chỉ khi là câu trọn vẹn.
 5. Tra trực tuyến, khi người học cho phép.
 
+**Không nên lấy Tatoeba làm nguồn chính.** Clozemaster dùng kho này, nên tôi xem được chất lượng thật qua 18 câu Anh – Việt: có câu sai ngữ pháp ("How to say XXX in Dutch?"), văn nói ("I wanna come back to Lucca"), và thành ngữ bị dịch từng chữ ("set the world on fire" thành "nhấn chìm cả thế giới trong biển lửa"). Khoá Anh – Việt có 4.595 câu, trong đó nhóm từ 5.000–10.000 chỉ có 630 câu. Khớp với nhận xét cũ ở `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`: giọng đời thường, cần lọc.
+
 ### Lấy nghĩa tiếng Việt ở đâu
 
 | | Cách | Được | Mất |
@@ -95,20 +99,40 @@ A và B bổ sung cho nhau: A cho từ TOEIC cốt lõi, B làm lớp dự phòn
 
 ## 4. Các ứng dụng khác làm gì
 
-Đọc từ trang chính thức và trang App Store ngày 29/12/2026. Tôi chưa cài và dùng thử ứng dụng nào. Không đọc được trang của Quizlet (403) và Clozemaster (404).
+### Năm ứng dụng đã dùng thử
+
+Dùng bản web ngày 29/12/2026, tài khoản mới, gói miễn phí, mỗi ứng dụng một hoặc hai lượt ngắn. Phần lớn đáp án do máy điền, nên không kết luận được về độ khó hay cảm giác mỏi. Chưa xem: trò chơi và lưu từ trong video của Parroto, nhập bài riêng của LingQ, vòng thứ hai của Vocabulary.com.
+
+| Ứng dụng | Đã thử | Nên học | Nên tránh |
+| --- | --- | --- | --- |
+| [LingQ](https://www.lingq.com/) | Đọc một bài, lưu 2 từ, ôn 4 câu | Chạm một lần là lưu đủ nghĩa Việt, câu đang đọc và bản dịch câu; từ đang học được tô màu ở mọi trang; ôn ngay cạnh bài, hỏi xen kẽ các từ | Nghĩa máy gán sai (*the* = "câu chuyện", *are* = "rất"); *customer* và *customers* tính là hai từ; tô cả bài rất rối |
+| [MochiVocab](https://mochidemy.com/en/) | Học 11 từ TOEIC, rồi ôn sau 1 giờ | Thấy từ trong câu trước khi thấy nghĩa; sau đó nghe rồi gõ, nhìn nghĩa rồi gõ. Lượt ôn trộn năm dạng câu, có dạng đáp án **chỉ có tiếng**; từ đúng lên cấp, từ sai ở lại | Hỏi một từ ba lần liền; dạy cùng lúc *compare, comparable, comparative*; trắc nghiệm chỉ hai đáp án; quảng cáo và quà chen giữa |
+| [Clozemaster](https://www.clozemaster.com/) | Điền từ 10 câu (gõ), nghe 10 câu | Chữ đổi đỏ ngay khi gõ lệch, sai một chữ thì báo "Off by 1 letter" và cho sửa; nghe hết câu mới hiện chữ; từ bị che là từ ít gặp nhất trong câu | Đáp án nhiễu quá lộ (*Millie has a ___: postpone, nephews, threatens, cat*); lịch ôn cố định 1, 10, 30, 180 ngày |
+| [Vocabulary.com](https://www.vocabulary.com/) | Một vòng 10 câu | Bốn dạng câu; câu lấy từ sách báo thật, có ghi nguồn; đáp án nhiễu cùng loại từ; mỗi từ có mức thuộc | Chỉ trắc nghiệm; từ quá dễ (*laptop*) vì không hỏi trình độ |
+| [Parroto](https://parroto.app/) | Học một từ trong bộ 600 từ TOEIC | Vào là gõ, có hình, định nghĩa và câu che từ; gợi ý chữ cái đầu | Gõ xong vẫn phải tự chấm bốn mức; bấm "Again" vẫn tính xong 1/22 thẻ |
+
+**Trả lời sai thì sao?** Đây là chỗ năm ứng dụng khác nhau nhất.
+
+| | Khi gõ gần đúng | Hỏi lại từ sai trong lượt |
+| --- | --- | --- |
+| Clozemaster | Chỉ ra lệch một chữ, cho sửa | Có, sau khoảng 9 câu, cùng dạng câu |
+| MochiVocab | Tính sai, hiện đáp án | Có, bằng dạng câu khác |
+| Parroto | Chỉ báo sai, cho gõ lại | Không thấy trong lượt thử |
+| LingQ | Tính sai, hiện đáp án | Không |
+| Vocabulary.com | Không có câu gõ | Không |
+
+Nhịp nên lấy cách báo lỗi của Clozemaster và cách đổi dạng câu của MochiVocab.
+
+### Chỉ đọc trang giới thiệu
 
 | Ứng dụng | Cách học đáng chú ý | Nên học | Không nên theo |
 | --- | --- | --- | --- |
-| [Parroto](https://parroto.app/games) | Chạm từ trong video để lưu. 11 trò chơi dùng chính bộ từ của bạn: nghe rồi gõ, đọc nghĩa rồi gõ, xếp lại câu ví dụ, đoán kiểu Wordle | Nhiều kiểu hỏi trên cùng một bộ từ; sai thì hiện ngay đáp án kèm phát âm | Bảng xếp hạng, đấu 1–1: Nhịp chỉ có một người học |
-| [MochiVocab](https://mochidemy.com/en/) | 5 cấp; qua câu đố thì lên cấp, quên thì về cấp 1; nhắc vào "thời điểm vàng" | Mức nhớ nhìn thấy được, nhắc đúng lúc | Quên là về cấp 1: FSRS tính khoảng ôn tốt hơn |
-| [4English](https://apps.apple.com/vn/app/4english-learn-english-words/id1287426517) | Lưu một chạm khi đọc, xem; "hiểu nghĩa, rồi dùng trong ngữ cảnh" | Lưu một chạm; hai bước hiểu rồi dùng | Phụ thuộc AI trực tuyến |
-| [Vocabulary.com](https://www.vocabulary.com/help/the-basics/question-types-and-modes) | 10 dạng câu hỏi; mỗi nghĩa hỏi nhiều câu; sai thì hỏi thêm; từ đã vững vẫn quay lại | Đổi dạng câu hỏi theo mức nhớ | – |
-| [LingQ](https://www.lingq.com/blog/?p=3811) | 5 kiểu ôn; đúng hai lần liên tiếp trong phiên thì tự lên mức; từ được tô màu ngay trong bài đọc | Tô từ đang học ngay trong bài | Phần lớn mức phải chỉnh tay |
+| [4English](https://apps.apple.com/vn/app/4english-learn-english-words/id1287426517) | Lưu một chạm khi đọc, xem; "hiểu nghĩa, rồi dùng trong ngữ cảnh". App Store chỉ ghi bản iPhone, iPad | Hai bước hiểu rồi dùng | Phụ thuộc AI trực tuyến |
 | [WaniKani](https://knowledge.wanikani.com/wanikani/srs-stages/) | 9 giai đoạn, sai thì lùi theo số lần sai | Đặt tên giai đoạn dễ hiểu | Khoảng ôn cố định |
 | [Migaku](https://migaku.com/faq/features) | Một cú bấm tạo thẻ có câu, âm thanh, hình và định nghĩa | Thẻ luôn mang theo ngữ cảnh gốc | – |
 | [Anki](https://docs.ankiweb.net/templates/fields.html) | Có ô gõ đáp án, chỉ chỗ sai, nhưng vẫn tự chấm | Chỉ rõ chữ nào sai | Tự chấm khi máy chấm được |
 
-**Khoảng trống Nhịp có thể làm tốt hơn:** không trang nào tôi đọc nói rằng lỗi chép chính tả, lỗi trong đề hay lỗi khi nói tự quay lại thành từ cần ôn. Nhịp có đủ cả bốn kỹ năng trên cùng máy, nên nối được vòng này.
+**Khoảng trống Nhịp có thể làm tốt hơn:** không ứng dụng nào tôi thử hay đọc cho thấy lỗi chép chính tả, lỗi trong đề hay lỗi khi nói tự quay lại thành từ cần ôn. Nhịp có đủ cả bốn kỹ năng trên cùng máy, nên nối được vòng này.
 
 ## 5. Bằng chứng, và chỗ nó không ủng hộ
 
@@ -133,13 +157,20 @@ FSRS vẫn quyết định **khi nào** gặp lại. Bậc quyết định **h�
 
 | Bậc | Người học làm gì | Ai chấm | Nền có sẵn trong Nhịp |
 | --- | --- | --- | --- |
-| 1. Gặp | Nghe và đọc từ trong câu, đoán nghĩa, rồi mới xem nghĩa | Không chấm | Câu nguồn, giọng đọc |
-| 2. Nhận ra | Chọn nghĩa đúng trong 4, gồm từ dễ nhầm trong sổ | Máy | Sổ từ, từ đồng nghĩa |
-| 3. Nhớ ra | Gõ từ vào chỗ trống; bí thì xin chữ cái đầu | Máy | Thẻ "Điền từ vào câu" |
-| 4. Nghe ra | Nghe, gõ từ hoặc chọn nghĩa | Máy | Thẻ "Nghe → nghĩa", chép chính tả |
+| 1. Gặp | Nghe và đọc từ trong câu, xem nghĩa ngay | Không chấm | Câu nguồn, giọng đọc |
+| 2. Nhận ra | Chọn nghĩa đúng trong 4, hoặc chọn từ điền vào câu kiểu Part 5; đáp án nhiễu cùng loại từ, gồm từ dễ nhầm trong sổ | Máy | Sổ từ, từ đồng nghĩa |
+| 3. Nhớ ra | Gõ từ vào chỗ trống; bí thì xin chữ cái đầu; gõ lệch thì chỉ đúng chữ sai | Máy | Thẻ "Điền từ vào câu" |
+| 4. Nghe ra | Nghe hết câu rồi mới thấy chữ, gõ từ còn thiếu; hoặc đọc câu, chọn giữa các đáp án chỉ có tiếng | Máy | Thẻ "Nghe → nghĩa", chép chính tả |
 | 5. Dùng được | Chọn dạng từ kiểu Part 5, chọn cụm từ đi kèm, nói hoặc viết có từ đó | Máy, phần nói và viết thì tự rà | Thẻ "Dạng từ", bài Nói & Viết |
 
-**Chấm:** đúng ngay là *Nhớ*, đúng sau gợi ý là *Khó*, sai là *Quên*. Người học sửa được kết quả khi máy chấm oan.
+**Chấm:** đúng ngay là *Nhớ*, đúng sau gợi ý là *Khó*, sai là *Quên*. Người học sửa được kết quả khi máy chấm oan. Gõ lệch một chữ hoặc sai dạng từ (*customer*, *customers*) thì báo "gần đúng" và cho sửa, không tính là quên.
+
+**Bốn luật cho một lượt, rút ra từ mục 4:**
+
+1. Không hỏi một từ nhiều lần liền; giữa hai lần hỏi có ít nhất ba từ khác.
+2. Từ sai quay lại trong cùng lượt, bằng dạng câu khác. Lượt kết thúc khi từ nào cũng đúng một lần, tối đa ba lần hỏi lại.
+3. Từ cùng gốc hoặc trái nghĩa không dạy mới trong cùng một buổi. Khi đã học cả hai mà vẫn lẫn thì mới đặt cạnh nhau.
+4. Từ mới có nút "Đã biết" để bỏ qua. Từ chấm *Quên* không được tính vào phần đã xong.
 
 **Khi quên:** hiện nay thẻ quay lại y hệt sau 5–10 thẻ. Đề xuất đổi manh mối: lần đầu hiện câu gốc, lần sau cho nghe, rồi mời ghi mẹo nhớ. Từ hay nhầm với nhau thì đặt cạnh nhau để phân biệt.
 
@@ -167,7 +198,7 @@ Kết quả          từ lên bậc, từ còn yếu và lý do
 
 ### Thứ tự làm
 
-1. Sửa hai lỗi P1 của đợt kiểm thử này (mục 8): A-02 trước, vì chạy lại script là sửa nhầm cấu hình lần nữa; rồi B-01.
+1. ~~Sửa hai lỗi P1 của đợt kiểm thử này (mục 8): A-02, B-01.~~ Đã xong, đã gộp ở PR #83.
 2. Ô tra trong Nhịp và lưu một lần bấm.
 3. Mở rộng kho nghĩa và ví dụ cho danh sách TSL.
 4. Trộn kiểu thẻ, chấm máy.
@@ -225,7 +256,7 @@ Báo cáo đầy đủ: `docs/thu-nghiem/2026-12-29-qa/A-tinh-nang.md`.
 | A-07 | Ghi chép đang gõ: tải lại trang có hỏi, nhưng bấm đồng ý thì mất hết, không có bản nháp | P2 | P2 | Tái hiện được |
 | A-01 | Nút "Tải giọng đọc tự nhiên" vẫn bật khi chưa cài bộ máy Nói & Viết | P2 | P2 | Tái hiện được |
 | A-03 | Tiến độ ghi "Mở bằng biểu tượng Nhịp TOEIC" dù đang mở đúng cách, chỉ thiếu bộ máy | P2 | P2 | Tái hiện được |
-| A-05 | "Nhập nhiều từ" không nhận dấu `|`, cả dòng thành một từ không có nghĩa | P2 | P2 | Tái hiện được |
+| A-05 | "Nhập nhiều từ" không nhận dấu `\|`, cả dòng thành một từ không có nghĩa | P2 | P2 | Tái hiện được |
 | A-06 | Đề mẫu 15 câu Reading ghi là "Cả đề" trong lịch sử | P2 | P3 | Đọc mã thấy đúng (`js/domain/exam.js`), chỉ sai nhãn |
 | A-04 | Bề ngang 375 px: hàng tab bị cắt chữ, không có dấu cuộn | P2 | P3 | Thấy trong ảnh của agent; chỉ gặp khi thu hẹp cửa sổ |
 
@@ -235,17 +266,19 @@ Bảy lỗi P3 (A-08 đến A-14) tôi chưa tự tái hiện. A-09, linh vật 
 
 | # | Câu hỏi | Lựa chọn | Đề xuất | Nếu chọn sai |
 | --- | --- | --- | --- | --- |
-| 1 | Tra nhanh mở ở đâu? | (a) ô trong Nhịp, sau thêm nút tách ra; (b) làm cửa sổ nổi ngay; (c) giữ Merriam-Webster | a | Chọn b trước thì người dùng Safari không có |
+| 1 | Tra nhanh mở ở đâu? | (a) ô trong Nhịp, chạm một lần là lưu, sau thêm nút tách ra; (b) làm cửa sổ nổi ngay; (c) giữ Merriam-Webster | a | Chọn b trước thì người dùng Safari không có |
 | 2 | Nghĩa tiếng Việt lấy từ đâu? | (a) AI soạn cho 1.247 từ, bạn duyệt mẫu từng lô; (b) vi.wiktionary; (c) a rồi b làm dự phòng | c | Chỉ chọn b thì dễ học nhầm nghĩa hiếm |
 | 3 | Học từ xây theo cách nào? | (1) trộn thẻ; (2) thang năm bậc; (3) học qua bài đọc | 2 | Chọn 3 trước thì lâu mới có thứ để dùng |
 | 4 | Gõ đáp án nhiều hay ít? | (a) chỉ bậc 3 và 4; (b) mọi từ; (c) không gõ, chỉ chọn | a | b làm lượt ôn dài và dễ nản; c dễ tưởng đã nhớ |
 | 5 | Thẻ đang có chuyển thế nào? | (a) suy bậc từ khoảng ôn hiện tại, giữ nguyên lịch; (b) tất cả về bậc 1 | a | b làm mất cảm giác tiến bộ đã có |
+| 6 | Một lượt dài bao lâu? | (a) khoảng 5 phút; (b) khoảng 10 phút; (c) 15–20 phút | b | Dài quá thì dễ bỏ; ngắn quá thì từ đến hạn dồn lại |
 
 ## 10. Chưa chắc
 
 - `ConvertibleSlateMode` có đúng là thứ gây phóng to không: chưa đổi thử, vì đó là thiết lập hệ thống của bạn.
 - Chất lượng và độ phủ của vi.wiktionary cho từ TOEIC: chưa đo.
-- Mô tả các ứng dụng dựa trên trang giới thiệu, không phải trải nghiệm thật.
+- Mỗi ứng dụng mới thử một hoặc hai lượt ngắn; 4English, WaniKani, Migaku, Anki chỉ đọc trang giới thiệu.
+- Số "ba từ khác" và "ba lần hỏi lại" ở mục 6 là tôi chọn, chưa có nghiên cứu nào thử đúng con số đó.
 - Trộn nhiều kiểu hỏi trên một lịch FSRS có thể làm lệch ước lượng nhớ, vì chọn dễ hơn gõ. Hiện Nhịp giữ lịch riêng cho thẻ chính và thẻ thêm; khi thiết kế cần quyết giữ hay gộp.
 
 ## Nguồn
