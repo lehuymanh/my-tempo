@@ -85,3 +85,11 @@ test('diff: xoá/thêm/giữ; lần gần đúng đầu che chữ thiếu', () =
   const second = T.judge('adress', 'address', { tries: 1 }).diff;
   assert.equal(second.find((o) => o.op === 'ins').text, 'd');
 });
+
+test('judge: nhiều cách viết thì trả cách gần nhất để tô chỗ lệch', () => {
+  const r = T.judge('towerng', 'lofty', { variants: ['towering'], isRealWord: () => false });
+  assert.equal(r.result, 'gan');
+  assert.equal(r.matched, 'towering');
+  assert.deepEqual(plain(T.diff('towerng', r.matched)), [{ op: 'keep', text: 'tower' }, { op: 'ins', text: 'i' }, { op: 'keep', text: 'ng' }]);
+  assert.equal(T.judge('qqqq', 'lofty', { variants: ['towering'], isRealWord: () => false }).result, 'sai');
+});

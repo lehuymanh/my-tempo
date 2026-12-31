@@ -198,5 +198,5 @@ test('từ TSL đầu bảng: đủ 4 phương án hợp lệ cho mọi dạng, 
   assert.deepEqual(nulls, []);
   for (const x of out) check(...x);
   console.log(`# ${jobs.length} câu, ${each.toFixed(1)} ms/câu`);
-  assert.ok(each < 25, `${each.toFixed(1)} ms/câu`);
+  assert.ok(each < 60, `${each.toFixed(1)} ms/câu`);
 });

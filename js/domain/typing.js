@@ -69,6 +69,7 @@
    * Chấm một lần gõ → { result, score, retry, diff? }.
    * result: 'trong' | 'dung' | 'bo-go' | 'sai-dang' | 'sai' | 'gan'. score: 1–3, null khi chưa chốt điểm.
    * retry: còn được gõ lại. diff: chỉ có ở 'gan' (lần đầu đã che chữ thiếu).
+   * matched: cách viết gần chữ đã gõ nhất, có ở 'gan' và 'sai'.
    * forms: mảng dạng biến đổi (hoặc kết quả TA.dict.formsOf); variants: cách viết khác cũng đúng;
    * isRealWord(word): từ tiếng Anh có thật; tries: số lần đã thử hoặc đã xem gợi ý Teach Me.
    */
@@ -86,9 +87,6 @@
     const list = forms ?? (TA.dict?.isLoaded() ? TA.dict.formsOf(key) : null);
     if ([].concat(list?.all ?? list ?? []).some((f) => normalize(f) === t)) return second('sai-dang');
 
-    // SKIP: cặp đã loại khỏi bảng Anh–Mỹ vì là từ khác (tonne, gage…), lõi không có đủ
-    if (TA.britAm?.SKIP.includes(raw) || isRealWord(raw)) return { result: 'sai', score: 1, retry: false };
-
     // So cả dạng Mỹ lẫn dạng gốc: gõ lệch một chữ của "realise" không bị tính thêm lỗi s/z
     let best = { d: Infinity, x: key };
     for (const x of targets) {
@@ -97,8 +95,11 @@
         if (d < best.d) best = { d, x };
       }
     }
-    if (best.d <= allowed([...best.x].length)) return second('gan', { diff: diff(raw, best.x, { mask: !(tries > 0) }) });
-    return { result: 'sai', score: 1, retry: false };
+    const wrong = { result: 'sai', score: 1, retry: false, matched: best.x };
+    // SKIP: cặp đã loại khỏi bảng Anh–Mỹ vì là từ khác (tonne, gage…), lõi không có đủ
+    if (TA.britAm?.SKIP.includes(raw) || isRealWord(raw)) return wrong;
+    if (best.d <= allowed([...best.x].length)) return second('gan', { matched: best.x, diff: diff(raw, best.x, { mask: !(tries > 0) }) });
+    return wrong;
   }
 
   TA.typing = { judge, normalize, diff, teachHint, hasVietnameseMark };

@@ -6,7 +6,7 @@
   const GROUPS = [['mature', 'Vững'], ['learning', 'Đang ôn'], ['known', 'Tự nhận đã biết'], ['unseen', 'Chưa gặp']];
   const ROWS = [['tsl', 'TSL', ''], ['bsl', 'BSL', 'BSL ngoài TSL: ']];
   const SCOPE = 'Tỷ lệ % là ước lượng trong số từ chưa có trong sổ và chưa đánh dấu.';
-  const HOLD = { backlog: 'Đang còn nhiều thẻ trễ nên các từ này chưa được hỏi ngay.', vacation: 'Đang trong ngày nghỉ nên các từ này chưa được hỏi ngay.', easy: 'Hôm nay là ngày nhẹ nên các từ này chưa được hỏi ngay.' };
+  const HOLD = { backlog: 'Đang còn nhiều thẻ trễ nên các từ này chưa được hỏi ngay.', vacation: 'Đang trong ngày nghỉ nên các từ này chưa được hỏi ngay.', easy: 'Hôm nay là ngày nhẹ nên các từ này chưa được hỏi ngay.', exam: 'Còn không quá 7 ngày tới ngày thi nên Nhịp tạm không đưa từ mới vào ôn. Tắt ở Cài đặt → Ôn tập → Cách học từ.' };
 
   let loadError = false;
   let runs = 0;

@@ -825,8 +825,30 @@
     return lines.join('\n');
   }
 
+  const REFLEX_MIN = 20; // ít lượt hơn thì chưa nói lên gì
+
+  /** Tốc độ của các lượt nhớ đúng theo cách hỏi: nhanh < 2,5 s, vừa 2,5–6 s, chậm > 6 s. */
+  function reflex(state) {
+    const times = { flip: [], mc: [], type: [], listen: [], teach: [] };
+    for (const e of state.reviewLog || []) {
+      if (!e || !(e.g > 1) || e.r || e.x || !Number.isFinite(e.ms) || e.ms < 0) continue;
+      const m = e.m || 'flip';
+      if (Object.hasOwn(times, m)) times[m].push(e.ms);
+    }
+    return Object.fromEntries(Object.entries(times).map(([m, list]) => {
+      const count = list.length;
+      const sorted = [...list].sort((a, b) => a - b);
+      const mid2 = Math.floor(count / 2);
+      const medianMs = !count ? null : count % 2 ? sorted[mid2] : Math.round((sorted[mid2 - 1] + sorted[mid2]) / 2);
+      const fast = list.filter((ms) => ms < 2500).length;
+      const slow = list.filter((ms) => ms > 6000).length;
+      const ready = count >= REFLEX_MIN;
+      return [m, { count, fast, mid: count - fast - slow, slow, medianMs, ready, note: ready ? '' : 'chưa đủ dữ liệu' }];
+    }));
+  }
+
   TA.stats = {
     activityByDay, streak, activeDays, rhythm, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
-    fourSkills, roiCoach, weeklyDigest, formatWeeklyDigestText,
+    fourSkills, roiCoach, weeklyDigest, formatWeeklyDigestText, reflex,
   };
 })(window.TA);

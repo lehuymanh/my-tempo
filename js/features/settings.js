@@ -28,6 +28,9 @@
       ${check('tiersEnabled', 'Luyện câu và gõ từ khi đã nhớ', 'Từ nhớ được từ 7 ngày sẽ có thêm thẻ chọn 1 trong 4 từ cho câu, từ 14 ngày có thêm thẻ gõ từ (tối đa 10 thẻ mới mỗi ngày). Tắt thì mọi thẻ lật như cũ, lịch đã học vẫn giữ.')}
       ${check('typingInTier3', 'Gõ từ bằng bàn phím', 'Thẻ gõ từ có ô nhập. Tắt thì lật thẻ Việt → Anh như thường.')}
       ${check('teachMeHint', 'Nút gợi ý “Teach Me”', 'Khi gõ từ, xin được tối đa 2 nấc gợi ý. Đúng sau khi xem gợi ý được tính là “Khó”.')}
+      <div class="vu-row"><label class="check"><input type="checkbox" data-vu="examBudgetMode" aria-describedby="vu-examBudgetMode"${attr('checked', u.examBudgetMode !== 'off')}> Giảm thẻ mới khi gần ngày thi</label>
+        <p class="field__hint" id="vu-examBudgetMode">Cần đặt ngày thi. Còn 15–30 ngày: một nửa số thẻ mới; 8–14 ngày: tối đa 5; 0–7 ngày: không thêm từ mới.</p></div>
+      ${check('slashReading', 'Ngắt cụm / khi đọc lại bài học và đề thi', 'Chèn dấu / giữa các cụm 3–7 từ để tập đọc theo cụm. Dấu không bị chép theo khi sao chép chữ.')}
       ${check('lookupInline', 'Ô tra tại chỗ', 'Bôi đen chữ tiếng Anh thì hiện một nút “Tra”. Tắt đi thì về nút “+ Thẻ” và biểu tượng Merriam-Webster.')}
       ${num('autoPauseNewAt', 'Tạm dừng thẻ mới khi số thẻ trễ vượt', 0, 500, 'Đặt 0 để tắt, tắt luôn cả mức 20 thẻ trễ lâu mỗi ngày.')}
       ${num('leechLapses', 'Số lần quên để đưa từ đi khám', 3, 20, 'Từ quên đủ số lần này tạm rời lượt ôn cho tới khi bạn sửa thẻ.')}
@@ -931,7 +934,11 @@
       // Từ điển: bật tắt là lưu ngay, không vẽ lại trang
       ctx.on('change', '[data-vu]', (e, el) => {
         const key = el.dataset.vu;
-        if (el.type === 'checkbox') { saveLearn(root, { [key]: el.checked }); return; }
+        if (el.type === 'checkbox') {
+          // Ngân sách ngày thi lưu 'auto' | 'off', không phải đúng/sai
+          saveLearn(root, { [key]: key === 'examBudgetMode' ? (el.checked ? 'auto' : 'off') : el.checked });
+          return;
+        }
         const n = el.value.trim() === '' ? NaN : Math.round(Number(el.value));
         const value = Number.isFinite(n) ? U.clamp(n, Number(el.min), Number(el.max)) : TA.srs.up(TA.store.get())[key];
         el.value = value;
