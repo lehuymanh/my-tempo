@@ -311,7 +311,7 @@
       mode: opts.mode || st.mode, ratio: opts.ratio || clozeRatio(), hints: opts.hints ?? st.hints, speed: opts.speed || st.speed,
       queue: ids.map((i) => ({ i })), pos: 0,
       typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, seed: null,
-      tries: {}, first: {}, best: {}, lastTyped: {}, requeues: {}, missed: {}, classes: {},
+      tries: {}, first: {}, best: {}, lastTyped: {}, requeues: {}, missed: {}, missedBySeg: {}, classes: {},
       startedAt: Date.now(), autoplay: true, shadow: false, shadowOne: null, recordings: {},
       recording: null, recStartedAt: 0, recMode: 'solo', listening: null, comparing: null,
       playingShadow: null, shadowLoop: false, shadowLoopId: null, shadowBlind: false, shadowView: 'one', shadowPos: 0, playingTts: false,
@@ -376,7 +376,10 @@
     if (!(item.i in run.first)) run.first[item.i] = { ratio, hinted: hints > 0, revealed };
     run.best[item.i] = Math.max(run.best[item.i] ?? 0, ratio);
     if (ratio < E.PARAMS.PASS) run.lastTyped[item.i] = run.typed.trim();
-    for (const w of wrong) run.missed[w] = (run.missed[w] || 0) + 1;
+    for (const w of wrong) {
+      run.missed[w] = (run.missed[w] || 0) + 1;
+      (run.missedBySeg[item.i] ||= new Set()).add(w);
+    }
     const firstWord = res.marks.findIndex((m) => E.normalize(m.word).length > 0);   // từ đầu câu viết hoa không phải tên riêng
     res.marks.forEach((m, k) => { const c = E.errorClass(m, k === firstWord); if (c) run.classes[c] = (run.classes[c] || 0) + 1; });
     if ((run.requeues[item.i] || 0) < MAX_REQUEUE) {
@@ -696,6 +699,8 @@
 
   const canRecord = () => typeof MediaRecorder === 'function' && typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
 
+  const trayKey = (rec) => `dict|${rec.id}|${run.startedAt}`;
+
   function doneScreen(rec, ctx) {
     const s = runStats();
     const state = ctx.state;
@@ -732,6 +737,7 @@
         ${s.classes.length ? html`<dl class="dict-classes">${s.classes.map(([c, k]) => html`<dt>${E.ERROR_LABELS[c] || c}</dt><dd class="num">${k}</dd>`)}</dl>
           <p class="xs muted" style="margin-top:10px">Âm cuối và từ chức năng thường do nối âm, dạng yếu: nghe lại đoạn đó ở 0,8× rồi đọc theo.</p>` : html`<p class="small muted">Chưa có lỗi để phân loại.</p>`}
       </section>
+      ${TA.harvestTray ? html`<section class="span-12 hv-slot">${TA.harvestTray.render({ key: trayKey(rec) })}</section>` : ''}
       ${run.shadow ? shadowView(rec, done) : ''}
     </div>`;
   }
@@ -1484,6 +1490,15 @@
       if (!run.shadow) stopShadow();
       rerender();
     });
+    if (TA.harvestTray) {
+      const only = [...new Set(run.queue.map((x) => x.i))];
+      const extra = run.missedBySeg;
+      TA.harvestTray.mount(root, ctx, {
+        key: trayKey(rec),
+        build: (core, learner) => TA.harvest.fromDictation(TA.store.get(), D.get(TA.store.get(), rec.id) || rec, { core, learner, only, extra }),
+        onPlay: (c) => { const r = D.get(TA.store.get(), rec.id) || rec; playSeg(r, eff(r, c.source.seg)); },
+      });
+    }
     mountShadow(ctx, rec, rerender);
   }
 

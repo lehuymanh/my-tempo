@@ -374,6 +374,17 @@ test('P2-8 tắt tra trực tuyến tự động: ô tra có nút "Tra trực tu
   assert.doesNotMatch(box.innerHTML, /data-lk-online|Đang tra trực tuyến/);
   env.TA.lookup.close();
 
+  // Nút đang có tiêu điểm biến mất sau khi tra: tiêu điểm về nút Lưu, không rơi ra ngoài
+  const again = await openBox(env, { word: 'invoice' });
+  const focused = [];
+  again.contains = () => true;
+  again.querySelector = (sel) => (sel === '[data-lk-online]' ? null : { focus: () => focused.push(sel) });
+  env.document.activeElement = { hasAttribute: (a) => a === 'data-lk-online', getAttribute: () => '' };
+  again.handlers.click(clickOn('[data-lk-online]'));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(focused.at(-1), '[data-lk-save]');
+  env.TA.lookup.close();
+
   env.TA.wordTools.available = () => false;
   const offline = await openBox(env, { word: 'invoice' });
   assert.doesNotMatch(offline.innerHTML, /data-lk-online/);

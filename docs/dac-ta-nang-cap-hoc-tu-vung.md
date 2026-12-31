@@ -412,7 +412,7 @@ Mỗi từ của TSL, BSL thuộc đúng một nhóm, xét theo thứ tự:
 
 Bốn đoạn trên một thanh, mỗi đoạn có số và nhãn chữ, không chỉ dựa vào màu. **"Vững" và "tự nhận đã biết" không bao giờ cộng thành một con số**, vì một bên được kiểm chứng, một bên là tự khai.
 
-Danh sách lấy từ `l.t`, `l.b` của lõi; hiện có 1.247 và 1.744 từ `[GỐC]`, sau Pha 1 là 1.250 và 1.744, trùng nhau 576. Lõi nặng khoảng 4 MB: chỉ nạp khi mở trang Từ vựng, trong lúc chờ giữ sẵn chỗ để trang không nhảy.
+Danh sách lấy từ `l.t`, `l.b` của lõi; hiện có 1.247 và 1.744 từ `[GỐC]`, sau Pha 1 là 1.250 và 1.744, trùng nhau 575. Lõi nặng khoảng 4 MB: chỉ nạp khi mở trang Từ vựng, trong lúc chờ giữ sẵn chỗ để trang không nhảy.
 
 **Nút "Học 5 từ TSL tiếp theo":**
 

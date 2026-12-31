@@ -316,6 +316,58 @@ test('P1-3 ô tra → "Sửa chi tiết" → Thêm từ: giữ câu dán kèm li
   assert.equal((st.vocab.at(-1).contexts || []).length, 0);
 });
 
+test('P2 ô tra → "Thêm từ này" của MW: mang theo câu đang đọc và cụm, không mang chữ MW; đóng hộp thì hỏi', async () => {
+  const body = { children: [], appendChild(x) { this.children.push(x); } };
+  const document = {
+    body, activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {},
+    createElement: () => {
+      const handlers = {};
+      return { handlers, style: { setProperty() {} }, setAttribute() {}, addEventListener: (t, fn) => { handlers[t] = fn; }, querySelector: () => null, contains: () => false, remove() {} };
+    },
+  };
+  const { TA, rec } = load({ window: { TA_DICT_CORE: { w: { invoice: { p: ['n'], g: { n: ['an itemized bill'] } } } }, TA_DICT_LEARNER: { w: {} } }, globals: { document, location: { hash: '', protocol: 'file:', pathname: '/index.html' } } });
+  TA.ui.announce = () => {};
+  const openForm = TA.forms.vocab;
+  let got = null;
+  TA.forms.vocab = (opts) => { got = opts; };
+  await TA.lookup.open({ word: 'invoice', sentence: 'Please send the invoice today.' });
+  body.children.at(-1).handlers.click({ detail: 1, target: { closest: (s) => (s === '[data-de-mw-add]' ? { dataset: { deMwAdd: 'n' } } : null) } });
+  const { preset } = clone(got);
+  assert.deepEqual(Object.keys(preset).sort(), ['collocations', 'contexts', 'example', 'pos', 'word']);
+  assert.deepEqual([preset.word, preset.pos, preset.example, preset.contexts.length], ['invoice', 'n', 'Please send the invoice today.', 1]);
+
+  const guardOf = (opts) => {
+    let guard = null;
+    TA.router.guardLayer = (fn) => { guard = fn; return () => {}; };
+    openForm(opts);
+    const el = new El();
+    el.ownerDocument = { addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+    const form = el.querySelector('form');
+    for (const k of FIELDS) { form[k] = new El(); form[k].value = opts.preset[k] || ''; }
+    rec.panels.at(-1).onMount(el, { close() {} });
+    return !!guard();
+  };
+  assert.equal(guardOf({ preset: { word: 'invoice', collocations: 'issue an invoice' } }), true, 'cụm mang theo');
+  assert.equal(guardOf({ preset: { word: 'invoice', contexts: [{ sentence: 'Pasted line here.', source: { kind: 'press', origin: 'pasted' } }] } }), true, 'câu dán mang theo');
+  assert.equal(guardOf({ preset }), false, 'chỉ câu đang đọc thì đóng ngay');
+});
+
+test('P2 khung từ điển trong hộp: điều khiển đang focus biến mất sau khi vẽ lại thì tiêu điểm ở lại khung', async () => {
+  const document = { activeElement: {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, getElementById: () => null };
+  const { TA, rec } = load({ globals: { document } });
+  TA.wordTools.dict = async (word) => ({ word, core: null, view: viewOf([sense({ vi: 'phí', viSource: 'vi-wiktionary' })]), online: true });
+  TA.router.focusKey = () => 'mất';
+  TA.router.findByKey = () => null;
+  TA.forms.vocab();
+  const { el, form, dictBox } = mount(rec);
+  let focused = 0;
+  dictBox.contains = () => true;
+  dictBox.focus = () => { focused++; };
+  form.word.value = 'charge';
+  await el.querySelector('[data-dict-lookup]').fire('click');
+  assert.ok(focused >= 1);
+});
+
 test('P2-3 dòng nguồn dưới ô Câu ví dụ chỉ hiện khi ô còn đúng câu đó (gõ tay, chọn nghĩa khác, Hoàn tác)', async () => {
   const { TA, rec } = load();
   const view = viewOf([sense({ vi: 'phí', viSource: 'vi-wiktionary', example: { en: 'There is no charge for delivery.', vi: '' } })]);

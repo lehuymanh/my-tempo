@@ -471,6 +471,7 @@
           dictBox.hidden = false;
           const back = mark ? TA.router.findByKey(mark, dictBox) : null;
           if (back) back.focus({ preventScroll: true });
+          else if (mark) dictBox.focus({ preventScroll: true });
           applyMwMode();
         };
         const lookup = async ({ online = false, quiet = false, offlineOnly = false } = {}) => {
@@ -952,11 +953,13 @@
         let initial = snapshot();
         let typed = false;   // chỉ sự kiện input của người học (điền tự động bằng mã không bắn input)
         form.addEventListener('input', () => { typed = true; });
-        const dirty = () => typed && snapshot() !== initial;
+        // Cụm hoặc câu dán mang sang từ ô tra chưa nằm ở đâu khác: đóng là mất, nên cũng phải hỏi
+        let carried = !!p.collocations || (p.contexts || []).some((x) => x.source?.origin === 'pasted');
+        const dirty = () => carried || (typed && snapshot() !== initial);
         offClose = askClose(el, api, { dirty, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.' });
         const rawOffClose = offClose;
         offClose = () => { rawOffClose(); if (offSpell) offSpell(); if (offNewImg) offNewImg(); clearNewImg(); };
-        const resetDirty = () => { typed = false; initial = snapshot(); };
+        const resetDirty = () => { carried = false; typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           // Nhật ký chỉ giữ các lượt gần đây, số lần gặp ở thẻ mới đủ
           const n = Math.max(TA.store.get().reviewLog.filter((r) => r.c === card.id).length, TA.srs.encounters(card) - 1);

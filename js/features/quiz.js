@@ -289,6 +289,8 @@
       })}</div>`;
   }
 
+  const trayKey = (ex) => `quiz|${ex.id}|${quiz.result.at}`;
+
   function done(ex, state) {
     const r = quiz.result;
     const pct = r.total ? Math.round((r.correct / r.total) * 100) : null;
@@ -334,6 +336,7 @@
           </article>`;
         })}</div>
       </section>` : ''}
+      ${TA.harvestTray ? html`<section class="span-12 hv-slot">${TA.harvestTray.render({ key: trayKey(ex) })}</section>` : ''}
     </div>`;
   }
 
@@ -576,6 +579,10 @@
         ctx.cleanup(() => a.removeEventListener('error', onErr));
       });
       if (TA.quickNote) TA.quickNote.bind(root, ctx);
+      if (TA.harvestTray && quiz && quiz.phase === 'done' && quiz.exId === ex.id) {
+        const attempt = quiz.result;
+        TA.harvestTray.mount(root, ctx, { key: trayKey(ex), build: (core, learner) => TA.harvest.fromAttempt(TA.store.get(), ex, attempt, { core, learner }) });
+      }
 
       const timer = root.querySelector('[data-timer]');
       if (timer && quiz) {

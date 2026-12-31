@@ -322,6 +322,16 @@
       <li>Câu sai trong bài tập cũng có thể thành thẻ ôn.</li>
     </ul>
 
+    <h3 id="ban-do-tu">Bản đồ phủ TOEIC (trang Từ vựng)</h3>
+    <p>Hai thanh <span class="ui">TSL</span> (1.250 từ hay gặp trong TOEIC) và <span class="ui">BSL</span> (từ kinh doanh) chia bốn nhóm: <span class="ui">Vững</span>, <span class="ui">Đang ôn</span>, <span class="ui">Tự nhận đã biết</span>, <span class="ui">Chưa gặp</span>.</p>
+    <ul>
+      <li><span class="ui">Thăm dò 2 phút</span>: xem từng từ, bấm <span class="ui">Biết nghĩa</span> (<kbd>→</kbd>) hoặc <span class="ui">Chưa chắc</span> (<kbd>←</kbd>). Kết quả là khoảng phần trăm ước lượng trong số từ chưa có trong sổ và chưa đánh dấu; từ bạn bấm biết được ghi vào danh sách "Đã biết". Bấm nhanh quá thì Nhịp mời làm lại và không ghi gì. Đóng giữa chừng cũng không ghi gì.</li>
+      <li><span class="ui">Học 5 từ TSL tiếp theo</span>: bỏ chọn từ không muốn, gõ thêm nghĩa tiếng Việt nếu cần, rồi bấm <span class="ui">Thêm</span>.</li>
+    </ul>
+
+    <h3 id="goi-y-tu">Gợi ý từ từ bài vừa làm</h3>
+    <p>Ở màn kết quả phòng thi, bài làm trong ứng dụng và chép chính tả có khối gập <span class="ui">Gợi ý từ từ bài này</span>, lấy từ câu sai hoặc đã đánh dấu của Part 5–7 và từ nghe sai. Bạn duyệt từng từ; từ đã có thẻ thì chỉ thêm câu vào thẻ, lịch ôn giữ nguyên. Từ bạn chọn nhầm có nút riêng và không lấy câu của đáp án đúng làm ví dụ. Part 7 có thể gợi ý một cặp diễn đạt: sửa hai ô rồi <span class="ui">Lưu cặp</span>, hoặc <span class="ui">Bỏ</span>. Khối này không hiện khi đang Thi thật.</p>
+
     <h2 id="phat-am">Phát âm</h2>
     <ul>
       <li>Bấm biểu tượng loa để nghe, nút cạnh loa (mặc định <span class="ui">0,9×</span>) để <strong>nghe chậm</strong>. Đổi tốc độ nghe chậm (0,6× đến 0,9×) và tốc độ đọc thường (0,6× đến 1,2×) ở <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>. Khi ôn thẻ: <kbd>R</kbd> nghe, <kbd>Shift</kbd> <kbd>R</kbd> nghe chậm. Nút <span class="ui">US</span>, <span class="ui">UK</span> đọc ngay bằng giọng Mỹ hoặc giọng Anh.</li>
@@ -775,7 +785,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
           <tr><td>Mọi trang (bôi đen 1–4 từ tiếng Anh)</td><td>Bấm nút <span class="ui">Tra</span></td><td>Mở <a href="#o-tra">ô tra tại chỗ</a></td></tr>
           <tr><td>Hộp Thêm / Sửa từ</td><td><kbd>Enter</kbd> / <kbd>Ctrl</kbd> <kbd>Enter</kbd> / <kbd>1</kbd>–<kbd>3</kbd> / <kbd>R</kbd></td><td>Lưu / lưu rồi thêm từ khác / chọn nghĩa / nghe (hai phím sau khi không đứng trong ô nhập)</td></tr>
           <tr><td>Ô tra tại chỗ</td><td><kbd>Enter</kbd> / <kbd>K</kbd> / <kbd>R</kbd> / <kbd>1</kbd>–<kbd>3</kbd> / <kbd>Esc</kbd></td><td>Lưu (lần nữa: bỏ lưu) / Đã biết / nghe / chọn nghĩa / đóng</td></tr>
-          <tr><td>Mọi trang</td><td><kbd>Alt</kbd> <kbd>M</kbd></td><td>Mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster</span> (chữ đang bôi đen được điền sẵn); không dùng được khi đang thi ở chế độ Thi thật</td></tr>
+          <tr><td>Mọi trang</td><td><kbd>Alt</kbd> <kbd>M</kbd></td><td>Đang bôi đen chữ: mở <a href="#o-tra">Ô tra tại chỗ</a>; không bôi đen: mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster</span>; không dùng được khi Thi thật</td></tr>
           <tr><td>Từ điển Hình ảnh</td><td><kbd>←</kbd> <kbd>→</kbd> / <kbd>H</kbd></td><td>Lật trang sách tranh / Bật tắt chế độ <span class="ui">Tấm lọc đỏ</span> (ẩn hoặc hiện nghĩa tiếng Việt trong ô từ; ở trang Oxford: ẩn hoặc hiện danh sách từ)</td></tr>
           <tr><td>Ghi chép</td><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Lưu nhanh ghi chú hoặc nhật ký tiếng Anh, vẫn ở chế độ Viết để gõ tiếp</td></tr>
           <tr><td>Cửa sổ vẽ sơ đồ, đang chọn một ô mindmap</td><td>Mũi tên, <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>F2</kbd>, <kbd>Delete</kbd>, <kbd>Alt</kbd> + mũi tên, <kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Đi giữa các ô, thêm ý con, thêm ô ngang hàng, sửa chữ, xoá, chuyển chỗ, hoàn tác</td></tr>

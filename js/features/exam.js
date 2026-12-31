@@ -1160,6 +1160,7 @@
         ${timingCard(ex, st.timing, at)}
         ${sameExamCard(ex, st.compare, !!est)}
         ${est ? timelineCard(st.compare) : ''}
+        ${TA.harvestTray ? html`<div class="span-12 hv-slot">${TA.harvestTray.render({ key: `exam|${ex.id}|${at}`, locked: !!ex.examRun })}</div>` : ''}
       </div>
     </div>`;
   }
@@ -1473,6 +1474,17 @@
       });
       ctx.cleanup(stopReplay);
       if (root.querySelector('.exam-answers') && TA.quickNote) TA.quickNote.bind(root, ctx);
+      if (root.querySelector('.exam-result') && TA.harvestTray) {
+        const ex = get();
+        const pick = ex && pickAttempt(ex, ctx.query.at);
+        if (pick && pick.attempt) {
+          TA.harvestTray.mount(root, ctx, {
+            key: `exam|${ex.id}|${pick.at}`,
+            locked: !!ex.examRun,
+            build: (core, learner) => TA.harvest.fromAttempt(TA.store.get(), ex, pick.attempt, { core, learner }),
+          });
+        }
+      }
       // Biểu đồ điểm thi thử theo thời gian (TA.viz, không thư viện): số liệu đã tính lúc vẽ màn kết quả (ghi nhớ)
       const histEl = root.querySelector('[data-chart="exam-history"]');
       if (histEl && TA.viz) {

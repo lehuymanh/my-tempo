@@ -104,6 +104,91 @@
 .split-senses { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .split-senses li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); overflow-wrap: anywhere; }
 
+/* ---------- Bản đồ phủ TOEIC (js/features/vocab-map.js) ---------- */
+.vmap { margin-bottom: var(--sp-6); padding: var(--sp-5); }
+.vmap__title { font-size: var(--fs-lg); font-weight: 600; margin: 0 0 var(--sp-3); }
+.vmap__rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--sp-5); }
+.vmap__row { min-width: 0; font-variant-numeric: tabular-nums; }
+.vmap__label { margin: 0 0 var(--sp-2); white-space: nowrap; }
+.vmap__label span { color: var(--ink-3); font-size: var(--fs-sm); }
+.vmap__bar { display: flex; height: 16px; border: 1px solid var(--field-border); border-radius: var(--r-xs); overflow: hidden; background: var(--surface); }
+.vmap__seg { height: 100%; }
+
+/* Bốn kiểu nền: đặc, sọc, chấm, trống (phân biệt được cả khi không thấy màu) */
+.vmap__fill--mature { background: var(--accent); }
+.vmap__fill--learning { background: repeating-linear-gradient(45deg, var(--accent) 0 3px, var(--surface) 3px 6px); }
+.vmap__fill--known { background: radial-gradient(var(--accent) 35%, transparent 40%) 0 0 / 6px 6px var(--surface); }
+.vmap__fill--unseen { background: var(--surface); }
+
+.vmap__legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.vmap__legend li { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; white-space: nowrap; line-height: 1.5; }
+.vmap__swatch { flex: none; width: 12px; height: 12px; border: 1px solid var(--field-border); border-radius: 2px; }
+.vmap__name { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.vmap__num { min-width: 4ch; margin-left: auto; text-align: right; }
+.vmap__est { margin: var(--sp-2) 0 0; min-height: 3em; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2); }
+
+/* Ghi chú và lỗi chồng cùng một ô: khung cao như nhau ở mọi trạng thái */
+.vmap__foot { display: grid; margin-top: var(--sp-2); }
+.vmap__foot > * { grid-area: 1 / 1; }
+.vmap__off { visibility: hidden; }
+.vmap__note { margin: 0; align-self: center; font-size: var(--fs-xs); color: var(--ink-3); }
+.vmap__error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--danger); }
+.vmap__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+@media (max-width: 420px) {
+  .vmap { padding: var(--sp-4); }
+  .vmap__legend { font-size: var(--fs-xs); column-gap: var(--sp-2); }
+  .vmap__actions .btn { flex: 1 1 100%; }
+}
+
+/* ---------- Hộp thăm dò 2 phút ---------- */
+.vquiz { text-align: center; }
+.vquiz__count { margin: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.vquiz__word { margin: var(--sp-8) 0; font-size: 2rem; font-weight: 600; overflow-wrap: anywhere; }
+.vquiz__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin-top: var(--sp-4); }
+.vquiz__acts .btn { min-width: 9rem; }
+.vquiz__msg { font-size: var(--fs-lg); }
+
+/* ---------- Hộp học 5 từ TSL tiếp theo ---------- */
+.vnext { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.vnext__row { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-3); min-width: 0; }
+.vnext__meaning { margin: var(--sp-1) 0; overflow-wrap: anywhere; }
+.vnext__vi { display: grid; gap: var(--sp-1); }
+.vnext__vi .input { width: 100%; }
+
+@media (pointer: coarse) {
+  .vmap .btn, .vquiz .btn, .vnext__btn, .vnext .check, .vnext .input { min-height: 44px; }
+  .vnext .input { font-size: 16px; }
+}
+
+/* ---------- Khay vớt từ ---------- */
+/* Khay "Gợi ý từ từ bài này" (js/features/shared/harvest-tray.js). */
+.hv[hidden] { display: none; }
+.hv__box { padding: var(--sp-3) var(--sp-4); }
+.hv__sum { cursor: pointer; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: var(--sp-2); }
+.hv__sum::before { content: "▸"; color: var(--ink-3); }
+.hv__box[open] > .hv__sum::before { content: "▾"; }
+.hv__sum::-webkit-details-marker { display: none; }
+.hv__list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+.hv__row { display: grid; gap: var(--sp-2); padding: var(--sp-3) 0; border-top: 1px solid var(--line); min-width: 0; }
+.hv__row--pair > .chip { justify-self: start; }
+.hv__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.hv__word { font-size: var(--fs-lg); color: var(--ink); overflow-wrap: anywhere; }
+.hv__ex { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.hv__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.hv__acts .btn { max-width: 100%; white-space: normal; text-align: left; }
+.hv__done { color: var(--good); font-size: var(--fs-sm); }
+.hv__field { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-3); }
+.hv__field .input { width: 100%; }
+
+@media (pointer: coarse) {
+  .hv__sum,
+  .hv__acts .btn,
+  .hv__field .input { min-height: 44px; }
+}
+/* Khay ẩn (chưa có ứng viên hoặc đang thi thật) không chiếm khoảng cách của lưới */
+.hv-slot:empty, .hv-slot:has(> .hv[hidden]) { display: none; }
+
 /* ---------- Giảm chuyển động, màu cưỡng bức, in ---------- */
 :root[data-motion="off"] .lk { animation: none; }
 @media (prefers-reduced-motion: reduce) {

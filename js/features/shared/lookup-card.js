@@ -128,7 +128,7 @@
     const value = had ? markOf(active) : '';
     box.innerHTML = String(view(st));
     const to = box.querySelector(focus ? '[data-lk-save]' : value || (had ? '[data-lk-save]' : '[data-lk-none]'));
-    const fallback = !to && had ? box.querySelector('[data-lk-close]') : null;
+    const fallback = !to && had ? box.querySelector('[data-lk-save]') || box.querySelector('[data-lk-close]') : null;
     if (to || fallback) (to || fallback).focus({ preventScroll: true });
     else if (focus && box.focus) box.focus({ preventScroll: true }); // đang tra: giữ phím trong ô
     place();
@@ -336,8 +336,13 @@
     else if (got.type === 'paste') addPasted(got.context);
     else if (got.type === 'mw-add') {
       const s = st;
+      const pasted = s.panel.pasted();
       close();
-      if (TA.forms && TA.forms.vocab) TA.forms.vocab({ preset: { word: got.word, pos: got.pos }, sessionId: s.sessionId || undefined });
+      // Chỉ mang dữ liệu của người học, không mang gì của Merriam-Webster ngoài từ và từ loại
+      if (TA.forms && TA.forms.vocab) TA.forms.vocab({ preset: {
+        word: got.word, pos: got.pos, example: (pasted && pasted.sentence) || s.sentence,
+        collocations: s.colloc.join('; '), contexts: contextsOf(s.sentence, s.source, pasted),
+      }, sessionId: s.sessionId || undefined });
     }
   }
 
