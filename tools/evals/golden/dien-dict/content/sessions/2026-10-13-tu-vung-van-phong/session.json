@@ -15,8 +15,8 @@
       "dict": {
         "retrieved": "2026-10-16",
         "senses": [
-          { "pos": "n", "en": "a written work or composition that has been published (printed on pages bound together)", "source": "oewn" },
-          { "pos": "n", "en": "physical objects consisting of a number of pages bound together", "source": "oewn" },
+          { "pos": "n", "en": "a written work or composition published as a book", "source": "oewn" },
+          { "pos": "n", "en": "a physical object consisting of pages bound together between covers", "source": "oewn" },
           { "pos": "v", "en": "engage for a performance", "source": "oewn" }
         ],
         "forms": {

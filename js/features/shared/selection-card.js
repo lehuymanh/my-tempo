@@ -1,5 +1,5 @@
 /**
- * Bôi đen chữ tiếng Anh → nút nổi "+ Thẻ" mở form thêm từ điền sẵn từ & câu ví dụ.
+ * Bôi đen chữ tiếng Anh → nút nổi "Tra" mở ô tra tại chỗ (tắt "Ô tra tại chỗ" thì là "+ Thẻ" mở form điền sẵn).
  * Tự tránh đè biểu tượng tra nhanh Merriam-Webster (.mw-sel) và ẩn khi thi ở chế độ Thi thật hoặc khi in.
  */
 (function (TA) {
@@ -12,6 +12,12 @@
   let timer = 0;
   let ptrDown = false;
   let current = { word: '', sentence: '', sessionId: null };
+
+  const inline = () => {
+    try { return !!(TA.lookup && TA.srs.up(TA.store.get()).lookupInline); } catch { return false; }
+  };
+  const PILL_ADD = () => String(html`${TA.icon('plus', { size: 14 })}<span>Thẻ</span>`);
+  const PILL_LOOK = () => String(html`${TA.icon('lookup', { size: 14 })}<span>Tra</span>`);
 
   const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
   const coarse = () => typeof window !== 'undefined' && window.matchMedia
@@ -48,13 +54,14 @@
     btn.type = 'button';
     btn.className = 'sel-card-btn';
     btn.hidden = true;
-    btn.innerHTML = String(html`${TA.icon('plus', { size: 14 })}<span>Thẻ</span>`);
     btn.addEventListener('mousedown', (e) => e.preventDefault());
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       const picked = { ...current };
       hide();
-      if (!picked.word || !TA.forms || !TA.forms.vocab) return;
+      if (!picked.word) return;
+      if (inline()) { TA.lookup.open(picked); return; }
+      if (!TA.forms || !TA.forms.vocab) return;
       TA.forms.vocab({
         preset: { word: picked.word, example: picked.sentence, exampleNote: picked.blank ? 'Câu này còn chỗ trống (___) nên Nhịp không lấy làm ví dụ. Bạn có thể tự gõ câu hoàn chỉnh vào đây.' : '' },
         sessionId: picked.sessionId || undefined,
@@ -65,7 +72,7 @@
 
   const CTX_SEL = '[data-sel-ctx], .prose, .mistake__q, .dict-diff, .sw-guide-sample, .sw-sample-text, .sw-transcript, .sw-w-answer, p, li, blockquote, article, section';
   const FALLBACK_SEL = 'td, th, div, main';
-  const FORBIDDEN_SEL = '.sel-card-btn, .mw-ui, .panel, dialog[open], .palette, input, textarea, select, [contenteditable]';
+  const FORBIDDEN_SEL = '.sel-card-btn, .lk, .mw-ui, .panel, dialog[open], .palette, input, textarea, select, [contenteditable]';
 
   function isLocked() {
     if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
@@ -158,17 +165,21 @@
     const touch = coarse();
     const pillW = touch ? 80 : 68;
     const pillH = touch ? 44 : 32;
-    const mwOn = !!(TA.mw && TA.mw.settings && TA.mw.settings().selection);
+    const look = inline();
+    const mwOn = !look && !!(TA.mw && TA.mw.settings && TA.mw.settings().selection);
     const at = placePill(rect, mwOn, pillW, pillH, num(window.innerWidth, 1024), num(window.innerHeight, 768), touch);
     const cur = TA.router && TA.router.current;
     const st = TA.store && TA.store.get ? TA.store.get() : null;
     const sessionId = resolveSessionId(cur, st);
     const sentence = contextText(range, word);
-    current = { word, sentence, sessionId, blank: !sentence && blankContext(range) };
+    const blank = !sentence && blankContext(range);
+    current = { word, sentence, sessionId, blank, rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } };
     btn.style.left = `${at.x}px`;
     btn.style.top = `${at.y}px`;
-    btn.setAttribute('aria-label', `Tạo thẻ từ vựng cho “${word}”`);
-    btn.title = `Tạo thẻ từ vựng cho “${word}”`;
+    const label = look ? `Tra “${word}”` : `Tạo thẻ từ vựng cho “${word}”`;
+    btn.innerHTML = look ? PILL_LOOK() : PILL_ADD();
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
     btn.hidden = false;
   }
 

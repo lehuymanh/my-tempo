@@ -325,6 +325,7 @@
     if (card.example === (prev.explain || '') && (m.explain || '') !== card.example) patch.example = m.explain || '';
     if (!Object.keys(patch).length) return false;
     Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    if ('meaning' in patch) delete card.meaningLang;
     return true;
   }
 

@@ -29,7 +29,7 @@ import { docxToMarkdown } from './lib/docx.mjs';
 const FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/motion.js', 'js/core/sw.js',
-  'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
+  'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/known-words.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js',
   ...(fs.existsSync(path.join(ROOT, 'js/domain/mermaid-lite.js')) ? ['js/domain/mermaid-lite.js'] : []),
   'js/domain/mindmap-edit.js',

@@ -26,7 +26,7 @@ function getDatabaseSync() {
 }
 
 export const COLLS = ['sessions', 'vocab', 'exercises', 'dictations', 'notes'];
-export const META_KEYS = ['version', 'meta', 'settings', 'contentSync', 'contentIgnore'];
+export const META_KEYS = ['version', 'meta', 'settings', 'contentSync', 'contentIgnore', 'knownWords'];
 export const LOG_WINDOW = 5000;
 const J = JSON.stringify;
 const hasTable = (db, table) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
@@ -194,12 +194,17 @@ function prepare(db) {
     del: Object.fromEntries(Object.values(TABLE).map((t) => [t, db.prepare(`DELETE FROM ${t} WHERE id = ?`)])),
     nextPos: Object.fromEntries(Object.values(TABLE).map((t) => [t, db.prepare(`SELECT coalesce(max(pos), -1) + 1 AS p FROM ${t}`)])),
     change: db.prepare('INSERT INTO changes (at, client, coll, id, op) VALUES (?, ?, ?, ?, ?)'),
+    // "Đã biết" (hoặc cả CSDL, qua import) được phiên khác ghi sau một rev
+    knownSince: db.prepare("SELECT 1 FROM changes WHERE rev > ? AND client IS NOT ? AND (op = 'import' OR (coll = 'meta' AND id = 'knownWords')) LIMIT 1"),
     rev: db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM changes'),
   };
 }
 
 const TABLE = { sessions: 'sessions', vocab: 'cards', exercises: 'exercises', dictations: 'dictations', notes: 'notes' };
 const str = (v) => (v == null ? null : String(v));
+// Mã lỗi 409 của applyOps; js/core/remote.js nhận đúng mã này để gộp rồi gửi lại
+export const KNOWN_CONFLICT = 'knownWords-conflict';
+const isKnownPut = (o) => !!o && o.op === 'put' && o.coll === 'meta' && o.id === 'knownWords';
 // Lỗi do dữ liệu gửi lên (máy chủ trả 400 kèm lời này), khác lỗi của máy chủ (500)
 const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -261,12 +266,17 @@ export function importState(h, state, { client = 'import' } = {}) {
  *       | { op: 'del', coll: 'reviewLog', id: 't|c' }
  *       | { op: 'setLog', coll: 'reviewLog', values: [...] }]   (setLog: bỏ lượt ôn của thẻ đã xoá, thêm lượt còn thiếu)
  * Mỗi thao tác ghi một dòng vào bảng `changes` (coll, id, op) để tab khác biết có thay đổi.
+ * baseRev: rev mà bên gửi đã thấy. Gói có ghi meta knownWords mà phiên khác đã ghi vùng này sau baseRev thì ném lỗi 409
+ * và không ghi gì (vùng này ghi cả khối, ghi đè là mất từ).
  */
-export function applyOps(h, ops, client = null) {
+export function applyOps(h, ops, client = null, { baseRev = null } = {}) {
   if (!Array.isArray(ops)) throw bad('ops phải là mảng');
   const { db, st } = h;
   return tx(db, () => {
     const now = Date.now();
+    if (Number.isFinite(baseRev) && ops.some(isKnownPut) && st.knownSince.get(baseRev, client ?? '')) {
+      throw Object.assign(new Error('danh sách "Đã biết" vừa được sửa ở cửa sổ khác'), { status: 409, body: { code: KNOWN_CONFLICT } });
+    }
     for (const o of ops) {
       if (!o || typeof o !== 'object') throw bad('thao tác không hợp lệ');
       // coll chỉ là khoá riêng của TABLE ("__proto__", "toString"… không thành tên bảng trong câu SQL)
@@ -311,9 +321,11 @@ export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
   const log = db.prepare(`SELECT data FROM (SELECT id, data FROM review_log ORDER BY id DESC LIMIT ?) ORDER BY id`).all(logWindow).map((r) => r.data).join(',');
   const daily = db.prepare('SELECT date, data FROM daily ORDER BY date').all().map((r) => `${J(r.date)}:${r.data}`).join(',');
   const rev = h.st ? currentRev(h) : db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM changes').get().rev;
+  // Khoá meta ghép tay từng cái: thiếu ở đây thì ghi được nhưng tải lại trang là mất. CSDL cũ (hay importState ghi 'null') → rỗng.
+  const knownWords = meta.knownWords && meta.knownWords !== 'null' ? meta.knownWords : '{"words":{}}';
   const body = `{"version":${meta.version ?? 'null'},"meta":${meta.meta ?? '{}'},"settings":${meta.settings ?? '{}'},`
     + `"sessions":[${col('sessions')}],"vocab":[${col('cards')}],"exercises":[${col('exercises')}],"dictations":[${col('dictations')}],"notes":[${col('notes')}],`
-    + `"reviewLog":[${log}],"daily":{${daily}},"contentSync":${meta.contentSync ?? 'null'},"contentIgnore":${meta.contentIgnore ?? '[]'}}`;
+    + `"reviewLog":[${log}],"daily":{${daily}},"contentSync":${meta.contentSync ?? 'null'},"contentIgnore":${meta.contentIgnore ?? '[]'},"knownWords":${knownWords}}`;
   return { rev, body };
 }
 

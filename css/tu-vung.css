@@ -1,0 +1,134 @@
+/* Học từ (Pha 1): ô tra tại chỗ, màn làm quen, phần thêm ở Ôn tập, khám từ hay quên. Màu lấy từ css/tokens.css. */
+
+/* ---------- Ô tra tại chỗ (js/features/shared/lookup-card.js) ---------- */
+.lk {
+  position: fixed;
+  z-index: var(--z-overlay);
+  left: var(--lk-x, 8px);
+  top: var(--lk-y, 8px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(480px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  text-align: left;
+  transform-origin: var(--lk-origin, top) center;
+  animation: lk-in var(--dur-1) var(--ease-out);
+}
+@keyframes lk-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+.lk[hidden] { display: none; }
+.lk__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
+.lk__word { margin: 0; font-size: var(--fs-lg); line-height: 1.3; min-width: 0; }
+.lk__pron { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--sp-3); color: var(--ink-2); }
+.lk__ipa { font-family: var(--font-ipa); }
+.lk__dim { color: var(--ink-3); font-size: var(--fs-xs); }
+.lk__senses { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lk__sense {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 6px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.lk__sense[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.lk__sense:active { transform: scale(0.97); }
+.lk__sense kbd { flex: none; }
+.lk__ex { margin: 0; color: var(--ink-2); }
+.lk__note { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); }
+.lk__field { display: flex; flex-direction: column; gap: 4px; }
+.lk__field .input { width: 100%; }
+.lk__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.lk__actions .btn { min-height: 32px; }
+.lk__actions .btn--primary { min-height: 40px; }
+.lk__keys { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); }
+@media (hover: none) { .lk__keys { display: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .lk__sense:hover { border-color: var(--accent); }
+}
+@media (max-width: 560px) {
+  .lk {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-height: 70%;
+    padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    animation: lk-up var(--dur-2) var(--ease-out);
+  }
+  .lk__actions .btn { min-height: 44px; }
+  /* Toast lên đầu màn, phía trên ngăn đáy: không che nút Lưu, Đã biết */
+  body.lk-open .toasts { top: calc(var(--sp-3) + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
+@media (pointer: coarse) {
+  .lk__sense, .lk [data-lk-close], .lk .speak-accent { min-height: 44px; }
+  .lk [data-lk-close], .lk .speak-accent { min-width: 44px; }
+}
+@keyframes lk-up { from { opacity: 0; transform: translateY(16px); } }
+
+/* ---------- Màn làm quen ---------- */
+.intro__meaning { margin: 0; font-size: var(--fs-xl); max-width: 48ch; overflow-wrap: anywhere; }
+.intro__example { margin: 0; color: var(--ink-2); max-width: 56ch; overflow-wrap: anywhere; }
+.intro__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-5); }
+
+/* ---------- Ôn tập: nút từ khó / cho nghỉ, lý do tạm dừng, hai giỏ trễ, ôn lọc tạm ---------- */
+.review-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.review-tools .btn[aria-pressed="true"] { background: var(--warn-soft); color: var(--ink); }
+.review-hold { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.review-hold p { margin: 0; }
+.review-filter summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.review-filter__body { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
+.review-filter__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.review-filter__row .field { min-width: 0; flex: 1 1 160px; }
+
+/* ---------- Khám từ hay quên (#/kham-tu) ---------- */
+.clinic { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 720px; margin: 0 auto; overflow-wrap: anywhere; }
+.clinic__word { margin: 0; font-family: var(--font-serif); font-size: var(--fs-3xl); }
+.clinic__list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.clinic__list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.clinic__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.clinic__actions .btn { min-height: 40px; }
+
+/* ---------- Cài đặt → Cách học từ, tách nghĩa ở chi tiết từ ---------- */
+.vu-group { display: flex; flex-direction: column; gap: var(--sp-4); }
+.vu-row { display: flex; flex-direction: column; gap: 6px; }
+.vu-row > p { margin: 0; }
+.vu-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.vu-inline .input { width: auto; max-width: 100%; }
+.vu-num { width: 7ch; }
+.split-senses { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.split-senses li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); overflow-wrap: anywhere; }
+
+/* ---------- Giảm chuyển động, màu cưỡng bức, in ---------- */
+:root[data-motion="off"] .lk { animation: none; }
+:root[data-motion="off"] .lk__sense { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lk { animation: none; }
+  .lk__sense { transition: none; }
+}
+@media (forced-colors: active) {
+  .lk { border: 1px solid CanvasText; }
+}
+@media print {
+  .lk { display: none !important; }
+}

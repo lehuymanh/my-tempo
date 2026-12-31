@@ -1,6 +1,6 @@
 /**
  * Ôn tập ngắt quãng: FSRS-6 mặc định (fsrs.js) hoặc SM-2; thẻ thêm lưu ở `item.cards[kind]` (chỉ vào hàng đợi khi reps > 0).
- * Nhật ký ôn (tối đa LOG_CAP): { t, c, g, i, p, r, k?, x? }.
+ * Nhật ký ôn (tối đa LOG_CAP): { t, c, g, i, p, r, k?, x?, ms?, m?, late? }.
  */
 (function (TA) {
   'use strict';
@@ -25,6 +25,16 @@
   const RELEARN_GAP = [5, 10];
   const EXTRA_KINDS = ['rev', 'listen', 'cloze', 'forms'];
   const EXTRA_LABELS = { rev: 'Việt → Anh', listen: 'Nghe → nghĩa', cloze: 'Điền từ vào câu', forms: 'Dạng từ' };
+  const UP_DEFAULTS = {
+    onboarding15s: true, burySiblings: true, autoPauseNewAt: 40, leechLapses: 8, tiersEnabled: true, typingInTier3: true,
+    teachMeHint: true, examBudgetMode: 'auto', vacationUntil: '', easyDays: [], lookupInline: true, slashReading: false,
+  };
+  const INTRO_GAP = 3;          // số mục tối thiểu giữa màn làm quen và lần hỏi đầu
+  const LATE_DAYS = 7;          // trễ quá số ngày này là giỏ “trễ lâu”
+  const LATE_PER_DAY = 20;      // số thẻ “trễ lâu” mỗi ngày
+  const FACE_RANK = { main: 0, context: 1, produce: 2 }; // thẻ thêm đứng sau cùng
+  const ANSWER_MODES = ['flip', 'mc', 'type', 'listen', 'teach'];
+  const MARK_FIELDS = ['leech', 'introDone', 'wrongChoices', 'tier'];
 
   const algorithms = {};
   function register(id, impl) { algorithms[id] = { id, ...impl }; }
@@ -63,6 +73,23 @@
       };
     },
   });
+
+  /** settings.vocabUpgrade đủ khoá; thiếu hoặc sai kiểu thì về mặc định. */
+  function up(state) {
+    const raw = state?.settings?.vocabUpgrade || {};
+    const out = {};
+    for (const [k, d] of Object.entries(UP_DEFAULTS)) {
+      const v = raw[k];
+      out[k] = typeof v === typeof d && Array.isArray(v) === Array.isArray(d) ? v : d;
+    }
+    const int = (v, lo, hi, d) => (Number.isFinite(v) ? U.clamp(Math.round(v), lo, hi) : d);
+    out.autoPauseNewAt = int(out.autoPauseNewAt, 0, 500, UP_DEFAULTS.autoPauseNewAt);
+    out.leechLapses = int(out.leechLapses, 3, 20, UP_DEFAULTS.leechLapses);
+    if (out.examBudgetMode !== 'off') out.examBudgetMode = 'auto';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(out.vacationUntil)) out.vacationUntil = '';
+    out.easyDays = [...new Set(out.easyDays.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))];
+    return out;
+  }
 
   function algo(state) {
     const id = state?.settings?.srsAlgorithm;
@@ -142,29 +169,46 @@
     return n;
   }
 
+  /** Các lượt trong nhật ký ôn của ngày today. */
+  function logOn(state, today) {
+    const from = U.parseISO(today).getTime();
+    const to = U.parseISO(U.addDays(today, 1)).getTime();
+    return (state.reviewLog || []).filter((r) => r && r.t >= from && r.t < to);
+  }
+
   /**
    * Số lượt ôn thẻ đến hạn đã làm hôm nay (theo nhật ký ôn): không tính thẻ mới (p = 0), lượt học lại trong lượt
    * và "Luyện thêm". Giới hạn lượt ôn mỗi ngày trừ đi số này, để phần tồn đọng chia ra nhiều ngày.
    */
-  function reviewsToday(state, today = U.todayISO()) {
-    const from = U.parseISO(today).getTime();
-    const to = U.parseISO(U.addDays(today, 1)).getTime();
-    const log = state.reviewLog || [];
-    let n = 0;
-    for (const r of log) if (r && r.t >= from && r.t < to && !r.r && !r.x && r.p > 0) n += 1;
-    return n;
+  const reviewsToday = (state, today = U.todayISO()) => logOn(state, today).filter((r) => !r.r && !r.x && r.p > 0).length;
+
+  /** Chôn thẻ anh em: mỗi từ giữ một mặt; mặt khác đã ôn hôm nay thì mặt còn lại chờ. Trả tập mục được giữ. */
+  function oneFacePerWord(words, list, today) {
+    const byId = new Map(words.map((w) => [w.id, w]));
+    const rank = (c) => FACE_RANK[kindOf(c)] ?? 3;
+    const best = new Map();
+    for (const c of list) {
+      const w = byId.get(c.id);
+      const done = Object.entries({ ...w.cards, main: w.srs }).filter(([, s]) => s && s.last === today);
+      if (done.some(([k]) => k !== kindOf(c))) continue;
+      const cur = best.get(c.id);
+      if (!cur || rank(c) < rank(cur)) best.set(c.id, c);
+    }
+    return new Set(best.values());
   }
 
   /**
    * Hàng đợi ôn:
-   *  - thẻ đến hạn (thẻ chính và thẻ thêm): sắp theo hạn (cũ trước)
+   *  - thẻ đến hạn (thẻ chính và thẻ thêm): mới trễ (1–7 ngày) → đúng hôm nay → trễ lâu (tối đa 20 thẻ/ngày)
    *  - thẻ mới: từ mới giữ theo khối ngày/buổi học (Brunmair & Richter, 2019: trộn lẫn
    *    không có lợi — thậm chí bất lợi — khi học từ vựng), rồi thẻ thêm mới; giới hạn mỗi ngày tính theo thẻ.
+   * ignoreLimits: bỏ nghỉ và mọi giới hạn, vẫn chôn thẻ anh em; force: vẫn ôn ngày nghỉ; hold: lý do chặn mạnh nhất.
    * opts.env: { localVoice } cho thẻ nghe (mặc định hỏi TA.speech).
    */
-  function buildQueue(state, { today = U.todayISO(), filter = null, ignoreLimits = false, env = null } = {}) {
+  function buildQueue(state, { today = U.todayISO(), filter = null, ignoreLimits = false, env = null, force = false } = {}) {
     const st = state.settings;
-    let cards = state.vocab.filter((c) => !c.suspended);
+    const u = up(state);
+    let cards = state.vocab.filter((c) => !c.suspended && !(c.leech && c.leech.paused));
     if (filter) cards = cards.filter(filter);
     const kind = extraKind(state);
     const extras = [];
@@ -175,22 +219,120 @@
         if (ref) extras.push(ref);
       }
     }
-    const dueAll = U.sortBy([...cards.filter((c) => isDue(c, today)), ...extras.filter((c) => isDue(c, today))],
+    let dueAll = U.sortBy([...cards.filter((c) => isDue(c, today)), ...extras.filter((c) => isDue(c, today))],
       (c) => `${c.srs.due}|${c.date}|${kindOf(c) === 'main' ? 0 : 1}`);
-    const newLeft = ignoreLimits ? Infinity : Math.max(0, st.dailyNewLimit - introducedToday(state, today));
     // Thẻ mới chưa có nghĩa chưa vào ôn (mặt sau trống thì không tự chấm được); thêm nghĩa là vào hàng đợi
-    const newMain = U.sortBy(cards.filter((c) => isNew(c) && c.date <= today && String(c.meaning || '').trim()),
+    let newMain = U.sortBy(cards.filter((c) => isNew(c) && c.date <= today && String(c.meaning || '').trim()),
       (c) => `${c.date}|${c.sessionId || ''}|${c.createdAt || ''}`);
-    const newExtra = U.sortBy(extras.filter(isNew), (c) => `${c.date}|${c.createdAt || ''}`);
-    const fresh = [...newMain, ...newExtra].slice(0, newLeft);
+    if (u.onboarding15s) newMain = U.sortBy(newMain, (c) => (c.introDone ? 0 : 1));
+    let newExtra = U.sortBy(extras.filter(isNew), (c) => `${c.date}|${c.createdAt || ''}`);
+
+    const lateDays = (c) => U.diffDays(c.srs.due, today);
+    const overdue = dueAll.filter((c) => c.srs.due < today).length;
+    const late8 = dueAll.filter((c) => lateDays(c) > LATE_DAYS).length;
+    const late7 = overdue - late8;
+
+    let buried = 0;
+    if (u.burySiblings) {
+      const all = [...dueAll, ...newMain, ...newExtra];
+      const keep = oneFacePerWord(cards, all, today);
+      buried = all.length - keep.size;
+      [dueAll, newMain, newExtra] = [dueAll, newMain, newExtra].map((list) => list.filter((c) => keep.has(c)));
+    }
+
+    const recent = dueAll.filter((c) => c.srs.due < today && lateDays(c) <= LATE_DAYS);
+    const onTime = dueAll.filter((c) => c.srs.due >= today);
+    let long = dueAll.filter((c) => lateDays(c) > LATE_DAYS);
+    // Công tắc “tự dừng khi trễ” = 0 tắt cả hạn thẻ trễ lâu và việc chia giỏ
+    if (!ignoreLimits && u.autoPauseNewAt > 0) long = long.slice(0, Math.max(0, LATE_PER_DAY - logOn(state, today).filter((r) => r.late === 1).length));
+
     // "Lượt ôn tối đa mỗi ngày": lượt đã ôn hôm nay trừ vào giới hạn (như thẻ mới trừ introducedToday)
-    const reviewLeft = ignoreLimits ? Infinity : Math.max(0, (st.dailyReviewLimit ?? Infinity) - reviewsToday(state, today));
-    const due = dueAll.slice(0, reviewLeft);
-    return { due, fresh, totalDue: dueAll.length, totalNew: newMain.length + newExtra.length };
+    const done = reviewsToday(state, today);
+    const reviewLeft = ignoreLimits ? Infinity : Math.max(0, (st.dailyReviewLimit ?? Infinity) - done);
+    // Công tắc này tắt thì giữ nguyên thứ tự của 2.13.0 (theo ngày đến hạn), không đẩy thẻ trễ lâu xuống cuối
+    let due = (u.autoPauseNewAt > 0 ? [...recent, ...onTime, ...long] : dueAll).slice(0, reviewLeft);
+    // Ngày nhẹ: nửa số lượt của cả ngày, để số còn lại không co thêm sau mỗi lượt
+    const easy = !ignoreLimits && u.easyDays.includes(new Date(`${today}T12:00:00`).getDay());
+    if (easy) due = due.slice(0, Math.max(0, Math.ceil((due.length + done) / 2) - done));
+
+    const backlog = !ignoreLimits && u.autoPauseNewAt > 0 && overdue > u.autoPauseNewAt;
+    let newLeft = ignoreLimits ? Infinity : Math.max(0, st.dailyNewLimit - introducedToday(state, today));
+    if (backlog || easy) newLeft = 0;
+    let fresh = [...newMain, ...newExtra].slice(0, newLeft);
+
+    const vacation = !ignoreLimits && !force && today <= u.vacationUntil;
+    if (vacation) { due = []; fresh = []; }
+    const hold = vacation ? 'vacation' : backlog ? 'backlog' : easy ? 'easy' : null;
+    return {
+      due, fresh, totalDue: dueAll.length, totalNew: newMain.length + newExtra.length,
+      overdue, late7, late8, buried, hold, tierLeft: 0,
+    };
   }
 
-  /** Ghi một lượt trả lời vào thẻ + nhật ký + tổng hợp theo ngày. opts.kind: loại thẻ ('main' mặc định). */
-  function answer(state, cardId, grade, { today = U.todayISO(), relearn = false, seconds = 0, kind = 'main', practice = false } = {}) {
+  const askOf = (c) => ({ id: c.id, kind: kindOf(c), relearn: false });
+  const needsIntro = (c) => kindOf(c) === 'main' && isNew(c) && !c.introDone && !(TA.vocab && TA.vocab.isMistake(c));
+
+  /**
+   * Biến { due, fresh } thành các mục của lượt ôn, chèn màn làm quen { id, kind, intro: true } cho từ mới chưa xem.
+   * Mảng trả về có thêm .deferredIntro: id các từ chỉ làm quen, chưa hỏi vì lượt không đủ 3 mục xen giữa.
+   */
+  function planRun(q, state) {
+    const due = (q && q.due) || [], fresh = (q && q.fresh) || [];
+    if (!up(state).onboarding15s) return Object.assign([...due, ...fresh].map(askOf), { deferredIntro: [] });
+    const waiting = fresh.filter(needsIntro);
+    const dueAsks = due.map(askOf);
+    const ready = fresh.filter((c) => !needsIntro(c)).map(askOf);
+    const k = waiting.length;
+    const ask = k > 0 && k - 1 + dueAsks.length + ready.length >= INTRO_GAP;
+    // Số mục phải để lại sau các màn làm quen; lấy thẻ đến hạn trước để thẻ đã làm quen vẫn đứng trước
+    const keepBack = ask ? Math.max(0, INTRO_GAP - (k - 1)) : 0;
+    const fromDue = Math.min(keepBack, dueAsks.length);
+    const dueCut = dueAsks.length - fromDue, readyCut = ready.length - (keepBack - fromDue);
+    const items = [
+      ...dueAsks.slice(0, dueCut), ...ready.slice(0, readyCut),
+      ...waiting.map((c) => ({ id: c.id, kind: 'main', intro: true })),
+      ...dueAsks.slice(dueCut), ...ready.slice(readyCut),
+      ...(ask ? waiting.map(askOf) : []),
+    ];
+    return Object.assign(items, { deferredIntro: ask ? [] : waiting.map((c) => c.id) });
+  }
+
+  /** Ôn lọc tạm (không đổi lịch): thẻ đã học, chưa cho nghỉ, khớp mọi bộ lọc; mới ôn gần nhất trước. */
+  function buildFilteredQueue(state, { hard = false, leech = false, wrong = false, sessionId = null, pos = '', tag = '', overdue = false, limit = 20, today = U.todayISO() } = {}) {
+    const ses = sessionId ? (state.sessions || []).find((x) => x.id === sessionId) : null;
+    const posKey = (p) => String(p || '').trim().toLowerCase().replace(/\.$/, '');
+    const pool = state.vocab.filter((c) => !c.suspended && !isNew(c)
+      && (!hard || c.hardFlag)
+      && (!leech || c.leech)
+      && (!wrong || (c.wrongChoices || []).length)
+      && (!sessionId || c.sessionId === sessionId || (!c.sessionId && ses && c.date === ses.date))
+      && (!pos || posKey(c.pos) === posKey(pos))
+      && (!tag || (c.tags || []).includes(tag))
+      && (!overdue || c.srs.due < today));
+    const sorted = overdue ? U.sortBy(pool, (c) => c.srs.due) : U.sortBy(pool, (c) => c.srs.last || '', -1);
+    return sorted.slice(0, limit).map((c) => ({ id: c.id, kind: 'main', relearn: true, practice: true }));
+  }
+
+  /** Gắn nhãn “hay quên” khi số lần quên của một lịch đạt ngưỡng (tăng thêm nửa ngưỡng sau mỗi lần khám). */
+  function flagLeech(state, item, today) {
+    const step = up(state).leechLapses;
+    const prev = item.leech || {};
+    const clinicCount = prev.clinicCount || 0;
+    const lapses = Math.max(0, ...[item.srs, ...Object.values(item.cards || {})].map((s) => (s && s.lapses) || 0));
+    if (lapses < step + clinicCount * Math.ceil(step / 2)) return;
+    item.leech = { flaggedAt: today, note: prev.note || '', clinicCount, paused: true };
+  }
+
+  /** Khám xong một từ hay quên: cho ôn lại, giữ nguyên lịch; null nếu từ không chờ khám. */
+  function endClinic(state, cardId) {
+    const item = state.vocab.find((c) => c.id === cardId);
+    if (!item || !item.leech || !item.leech.paused) return null;
+    item.leech = { ...item.leech, clinicCount: (item.leech.clinicCount || 0) + 1, paused: false };
+    return item;
+  }
+
+  /** Ghi một lượt trả lời vào thẻ + nhật ký + tổng hợp theo ngày; relearn hoặc practice thì không đổi lịch. */
+  function answer(state, cardId, grade, { today = U.todayISO(), relearn = false, seconds = 0, kind = 'main', practice = false, ms = null, m = null } = {}) {
     const item = state.vocab.find((c) => c.id === cardId);
     if (!item) return null;
     const k = EXTRA_KINDS.includes(kind) ? kind : 'main';
@@ -198,9 +340,11 @@
     const ref = { id: item.id, kind: k, srs };
     const wasNew = isNew(ref);
     const prevIvl = srs.interval || 0;
+    const scheduled = !relearn && !practice;
+    const late = scheduled && !wasNew && !!srs.due && U.diffDays(srs.due, today) > LATE_DAYS;
     const F = fsrs();
     let next;
-    if (!relearn) {
+    if (scheduled) {
       const a = algo(state);
       const opts = schedOpts(state);
       const base = F ? F.withMemory(state, ref) : srs;
@@ -218,14 +362,18 @@
     const entry = { t: Date.now(), c: cardId, g: grade, i: next.interval, p: prevIvl, r: relearn ? 1 : 0 };
     if (k !== 'main') entry.k = k;
     if (practice) entry.x = 1;
+    if (ms != null && Number.isFinite(Number(ms))) entry.ms = Math.round(U.clamp(Number(ms), 0, 60000));
+    if (ANSWER_MODES.includes(m)) entry.m = m;
+    if (late) entry.late = 1;
     state.reviewLog.push(entry);
     if (state.reviewLog.length > LOG_CAP) state.reviewLog.splice(0, state.reviewLog.length - LOG_CAP);
 
     const d = state.daily[today] || (state.daily[today] = { rv: 0, ag: 0, nw: 0, sec: 0 });
     d.rv += 1;
     if (grade === 1) d.ag += 1;
-    if (wasNew && !relearn) d.nw += 1;
+    if (wasNew && scheduled) d.nw += 1;
     d.sec += Math.round(seconds);
+    if (scheduled && grade === 1) flagLeech(state, item, today);
     return item;
   }
 
@@ -244,7 +392,9 @@
   function mark(state, cardId, { today = U.todayISO() } = {}) {
     const item = state.vocab.find((c) => c.id === cardId);
     if (!item) return null;
-    return { id: cardId, today, srs: banSao(item.srs), cards: banSao(item.cards), daily: banSao(state.daily[today]), last: khoaLuot(state.reviewLog[luotCuoi(state, cardId)]) };
+    const out = { id: cardId, today, srs: banSao(item.srs), cards: banSao(item.cards), daily: banSao(state.daily[today]), last: khoaLuot(state.reviewLog[luotCuoi(state, cardId)]) };
+    for (const f of MARK_FIELDS) out[f] = banSao(item[f]);
+    return out;
   }
 
   /** Bỏ lượt chấm vừa rồi, trả sổ về lúc mark(). false: đã có lượt chấm khác sau đó, không đổi gì. */
@@ -257,7 +407,7 @@
     if (khoaLuot(state.reviewLog[at]) === m.last || khoaLuot(state.reviewLog[before]) !== m.last) return false;
     state.reviewLog.pop();
     item.srs = banSao(m.srs);
-    if (m.cards === undefined) delete item.cards; else item.cards = banSao(m.cards);
+    for (const f of ['cards', ...MARK_FIELDS]) if (m[f] === undefined) delete item[f]; else item[f] = banSao(m[f]);
     if (m.daily === undefined) delete state.daily[m.today]; else state.daily[m.today] = banSao(m.daily);
     return true;
   }
@@ -272,7 +422,7 @@
       if (k < days) out[k].count += 1;
     };
     for (const c of state.vocab) {
-      if (c.suspended) continue;
+      if (c.suspended || (c.leech && c.leech.paused)) continue;
       if (!isNew(c)) add(c.srs);
       const ex = kind && srsOf(c, kind);
       if (ex && ex.last && TA.vocab && TA.vocab.extraOk(c, kind, env)) add(ex);
@@ -308,5 +458,6 @@
     algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday, reviewsToday,
     gradeButtons, gradeForKey, reinsertAt, kindOf, srsOf, extraKind, extraFor,
     buildQueue, answer, justForgot, mark, undo, forecast, retention, encounters, recall,
+    up, planRun, buildFilteredQueue, endClinic,
   };
 })(window.TA);

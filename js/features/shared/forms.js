@@ -132,6 +132,7 @@
   // ---------- Từ vựng ----------
   /** Trạng thái thẻ thêm của từ (loại đang bật trong Cài đặt) cho khối chi tiết. */
   function extraStatus(state, item, kind, today) {
+    if (item.suspended || (item.leech && item.leech.paused)) return 'tạm dừng cùng thẻ chính';
     if (!TA.vocab.extraOk(item, kind, TA.speech.env())) {
       return kind === 'cloze' ? 'câu ví dụ chưa chứa từ này' : kind === 'forms' ? 'từ chưa có họ từ' : 'chưa dùng được cho từ này';
     }
@@ -143,6 +144,18 @@
     }
     if (ex || (item.srs && item.srs.reps > 0)) return 'vào hàng ôn như thẻ mới';
     return 'mở sau lần đầu bạn nhớ được thẻ chính';
+  }
+
+  /** Các nghĩa (tách bởi ";") tách được thành thẻ riêng; thẻ một nghĩa hoặc thẻ lỗi sai thì rỗng. */
+  function senseParts(item) {
+    if (TA.vocab.isMistake(item)) return [];
+    const parts = String(item.meaning || '').split(';').map((t) => t.trim()).filter(Boolean);
+    return parts.length > 1 ? parts : [];
+  }
+  function splitBlock(item) {
+    const parts = senseParts(item);
+    return parts.length ? html`<ul class="split-senses" aria-label="Tách nghĩa thành thẻ riêng">${parts.map((p, i) => html`<li><span>${p}</span>
+      <button type="button" class="btn btn--sm" data-split-sense="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách nghĩa này thành thẻ riêng</button></li>`)}</ul>` : '';
   }
 
   /** Khối chi tiết của một từ đã có: phát âm, khả năng nhớ, lịch ôn, thẻ thêm, họ từ, từ điển, ảnh (thêm, đổi, bỏ), ghi công. */
@@ -166,6 +179,8 @@
         <li>${V.nextReviewText(item, today)}</li>
         ${kind ? html`<li>Thẻ thêm (${TA.srs.EXTRA_LABELS[kind]}): ${extraStatus(state, item, kind, today)}</li>` : ''}
       </ul>
+      ${item.suspended ? html`<button type="button" class="btn btn--sm" data-resume-card title="Đưa thẻ trở lại lượt ôn, giữ nguyên lịch">${TA.icon('repeat')}Ôn lại</button>` : ''}
+      ${splitBlock(item)}
       ${V.familyTable(item)}
       ${TA.dictView.block(item)}
       <div class="word-detail__image">
@@ -270,6 +285,34 @@
           };
           TA.media.bindPicker({ scope: el, zone: box.querySelector('[data-image-drop]'), input: box.querySelector('[data-image-input]'), onFile });
           TA.media.hydrate(box);
+          // Ô Nghĩa và mốc so sánh đi theo thẻ, không mất phần người học đang gõ dở
+          const syncMeaning = (before) => {
+            const live = TA.store.get().vocab.find((v) => v.id === card.id);
+            if (!live) return;
+            const clean = !dirty();
+            if (form.meaning.value.trim() === before) form.meaning.value = live.meaning;
+            initVals.meaning = live.meaning;
+            card0.meaning = live.meaning;
+            if (clean) resetDirty();
+            draw();
+          };
+          const splitSense = (i) => {
+            const it = TA.store.get().vocab.find((v) => v.id === card.id);
+            const meaning = it && senseParts(it)[i];
+            if (!meaning) return;
+            const before = { meaning: it.meaning, meaningLang: it.meaningLang || '' };
+            let fresh = null;
+            TA.store.update((s) => { fresh = TA.vocab.splitSense(s, card.id, { meaning }); });
+            if (!fresh) return;
+            syncMeaning(before.meaning);
+            form.word.focus();
+            TA.ui.toast(`Đã tách “${meaning}” thành thẻ riêng`, { timeout: 8000, action: { label: 'Hoàn tác', run: () => {
+              const now = TA.store.get().vocab.find((v) => v.id === card.id);
+              const was = now ? now.meaning : '';
+              TA.store.update((s) => { TA.vocab.remove(s, fresh.id); TA.vocab.update(s, card.id, before); });
+              if (box.isConnected) syncMeaning(was);
+            } } });
+          };
           box.addEventListener('click', async (e) => {
             const sp = e.target.closest('[data-action="speak"]');
             if (sp) { TA.ui.speakFrom(sp); return; }
@@ -284,6 +327,17 @@
               return;
             }
             if (e.target.closest('[data-go-credits]')) { api.close(); return; }
+            if (e.target.closest('[data-resume-card]')) {
+              let back = null;
+              TA.store.update((s) => { back = TA.vocab.update(s, card.id, { suspended: false }); });
+              if (!back) return;
+              draw();
+              box.querySelector('.word-detail')?.focus({ preventScroll: true }); // nút vừa bấm không còn
+              TA.ui.toast(back.leech && back.leech.paused ? `Đã bật lại “${back.word}”. Từ này còn chờ khám mới vào lượt ôn.` : `Đã bật lại “${back.word}”`);
+              return;
+            }
+            const split = e.target.closest('[data-split-sense]');
+            if (split) { splitSense(Number(split.dataset.splitSense)); return; }
             if (e.target.closest('[data-image-remove]')) {
               const ok = await TA.ui.confirm({ title: 'Bỏ ảnh của bạn?', message: 'Ảnh bạn đã thêm cho từ này bị xoá khỏi Nhịp. Tệp ảnh gốc của bạn không bị đụng tới.', confirmLabel: 'Bỏ ảnh', danger: true });
               if (!ok) return;
@@ -479,6 +533,14 @@
             return;
           }
           if (t.closest('[data-go-credits]')) { api.close(); return; }
+          const alsoBtn = t.closest('[data-dict-also]');
+          if (alsoBtn) {
+            form.word.value = alsoBtn.dataset.dictAlso;
+            form.word.dispatchEvent(new Event('input', { bubbles: true }));
+            form.word.focus();
+            lookup();
+            return;
+          }
           const tg = t.closest('[data-dict-toggle-ex]');
           if (tg) {
             const wrap = tg.closest('[data-dict-learner-box]');
@@ -750,6 +812,8 @@
           if (dict) v.dict = dict;
           v.date = v.date || c.date;
           v.sessionId = v.sessionId || null;
+          // Ô Nghĩa vẫn là nghĩa tiếng Anh vừa điền từ từ điển: đánh dấu để thẻ ôn hiện đúng tiếng
+          const enMeaning = autoMeaningEn && !!autoMeaning && v.meaning === autoMeaning;
           let saved;
           let patch = v;
           const live0 = isEdit ? TA.store.get().vocab.find((x) => x.id === card.id) || null : null;
@@ -764,6 +828,7 @@
               for (const k of r.conflicts) if (!mine.includes(k)) delete patch[k];
             }
           }
+          if (enMeaning && 'meaning' in patch) patch.meaningLang = 'en';
           TA.store.update((s) => {
             if (isEdit) {
               // ipaSource bỏ đi khi người học sửa phiên âm tay (không còn là bản tự lấy)

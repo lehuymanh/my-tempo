@@ -91,7 +91,11 @@
     </div>`;
   }
 
+  /** Thẻ đang ngoài lượt ôn: 'Đang nghỉ', 'Chờ khám', hoặc ''. */
+  const pausedText = (card) => (card.suspended ? 'Đang nghỉ' : card.leech && card.leech.paused ? 'Chờ khám' : '');
+
   function nextReviewText(card, today = U.todayISO()) {
+    if (pausedText(card)) return pausedText(card);
     if (TA.srs.isNew(card)) return 'Chưa ôn';
     const n = U.diffDays(today, card.srs.due);
     if (n <= 0) return 'Đến hạn ôn';
@@ -272,7 +276,7 @@
         <span class="chip ${st.chip}">${st.label}</span>
         ${levelChip(card)}
         ${encounters(TA.srs.encounters(card))}
-        <span>${nextReviewText(card, today)}</span>
+        ${pausedText(card) ? html`<span class="chip chip--warn">${pausedText(card)}</span>` : html`<span>${nextReviewText(card, today)}</span>`}
         ${(card.tags || []).includes('lỗi sai') ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>` : ''}
         <span class="speak-note" data-speak-note hidden></span>
       </div>

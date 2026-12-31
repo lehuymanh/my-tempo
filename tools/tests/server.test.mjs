@@ -17,7 +17,7 @@ const FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
   'js/core/speech.js',
-  'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
+  'js/domain/known-words.js', 'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js', 'js/domain/seed.js',
 ];
 function loadApp() {
@@ -446,5 +446,211 @@ test('Máy chủ: POST /api/import bỏ qua id tệp không hợp lệ, chỉ nh
     assert.equal(j.files, 1);
     const list = await (await s.req('/api/files')).json();
     assert.deepEqual(list.map((f) => f.id), ['file_ok1']);
+  } finally { await s.close(); }
+});
+
+test('SQLite: knownWords ghi, dựng lại, xoá một từ; CSDL cũ chưa có khoá thì trả {"words":{}}', { skip }, async () => {
+  const TA = loadApp();
+  const dir = tmp();
+  try {
+    const h = await openDb(path.join(dir, 'nhip.db'));
+    const read = () => JSON.parse(db.assembleState(h).body).knownWords;
+    const state = TA.store.migrate(TA.seed.build('2026-09-25'));
+    db.importState(h, plain(state));
+    h.db.exec("DELETE FROM meta WHERE key = 'knownWords'");
+    assert.deepEqual(read(), { words: {} }, 'CSDL của bản cũ');
+    const old = plain(state);
+    delete old.knownWords;
+    db.importState(h, old);
+    assert.deepEqual(read(), { words: {} }, 'nhập trạng thái chưa có vùng này');
+
+    const tracker = TA.remote.makeTracker();
+    const live = TA.store.migrate(plain(state));
+    const sync = () => { db.applyOps(h, plain(tracker.flush(live)), 'test'); return read(); };
+    TA.known.add(tracker.root(live), 'résumé', 'lookup', '2026-09-25');
+    TA.known.add(tracker.root(live), 'resume', 'review', '2026-09-26');
+    assert.deepEqual(sync(), { words: { résumé: { at: '2026-09-25', src: 'lookup' }, resume: { at: '2026-09-26', src: 'review' } } });
+    TA.known.remove(tracker.root(live), 'résumé');
+    assert.deepEqual(sync(), { words: { resume: { at: '2026-09-26', src: 'review' } } });
+    assert.deepEqual(db.exportState(h).data.knownWords, read(), 'bản xuất sao lưu có đủ');
+  } finally { cleanup(dir); }
+});
+
+test('Máy chủ: hai cửa sổ cùng đánh dấu "Đã biết" thì gộp cả hai (merge3 khi gửi lại hộp thư đi)', { skip }, async () => {
+  const s = await startServer();
+  try {
+    const TA = loadApp();
+    const base = plain(TA.store.migrate(TA.seed.build('2026-09-25')));
+    assert.equal((await s.write('/api/import', { app: 'nhip-toeic', data: base })).status, 200);
+    const rev0 = Number((await s.req('/api/state')).headers.get('x-rev'));
+    // Cửa sổ B sửa lúc mất kết nối: thao tác nằm trong hộp thư đi, kèm bản gốc
+    const tracker = TA.remote.makeTracker();
+    const copy = TA.store.migrate(plain(base));
+    TA.known.add(tracker.root(copy), 'resume', 'lookup', '2026-09-25');
+    const ops = tracker.flush(copy);
+    const bases = Object.fromEntries(ops.filter((o) => o.base).map((o) => [`${o.coll}\u0001${o.id}`, o.base]));
+    // Cửa sổ A ghi trước
+    const theirs = { words: { itinerary: { at: '2026-09-25', src: 'review' } } };
+    assert.equal((await s.write('/api/tx', { client: 'tab-a', ops: [{ op: 'put', coll: 'meta', id: 'knownWords', value: theirs }] })).status, 200);
+    // Cửa sổ B mở lại: remote.js đọc hộp thư đi và gộp
+    const mem = new Map([['nhip-toeic:outbox:tab-b', JSON.stringify({ at: '2026-09-25T10:00:00.000Z', baseRev: rev0, ops: plain(ops), bases })]]);
+    const localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k),
+      key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; },
+    };
+    const window = { addEventListener() {}, TA_CONTENT: null };
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; };
+    const ctx = vm.createContext({
+      window, console: { ...console, warn() {} }, Intl, Date, Math, JSON, URL, URLSearchParams, Proxy, WeakMap, Blob: class {}, localStorage, location: { hash: '' },
+      setTimeout: later, clearTimeout, setInterval: () => 0, clearInterval() {},
+      document: { querySelector: (q) => (q === 'meta[name="nhip-server"]' ? { content: '1' } : null), addEventListener() {} },
+      EventSource: function EventSource() { return { addEventListener() {}, close() {} }; },
+      fetch: (url, opts) => s.req(url, opts),
+    });
+    for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    await window.TA.store.init();
+    const after = await (await s.req('/api/state')).json();
+    assert.deepEqual(Object.keys(after.knownWords.words).sort(), ['itinerary', 'resume']);
+    assert.deepEqual(Object.keys(plain(window.TA.store.get().knownWords.words)).sort(), ['itinerary', 'resume']);
+    assert.equal(mem.has('nhip-toeic:outbox:tab-b'), false, 'hộp thư đã gửi xong');
+  } finally { await s.close(); }
+});
+
+test('Máy chủ: tx ghi "Đã biết" với baseRev cũ thì 409 và không ghi gì; phiên tự ghi và thao tác khác thì qua', { skip }, async () => {
+  const s = await startServer();
+  try {
+    const TA = loadApp();
+    const base = plain(TA.store.migrate(TA.seed.build('2026-09-25')));
+    assert.equal((await s.write('/api/import', { app: 'nhip-toeic', data: base })).status, 200);
+    const rev0 = Number((await s.req('/api/state')).headers.get('x-rev'));
+    const kw = (word) => ({ op: 'put', coll: 'meta', id: 'knownWords', value: { words: { [word]: { at: '2026-09-25', src: 'lookup' } } } });
+    const card = { op: 'put', coll: 'vocab', id: base.vocab[0].id, value: { ...base.vocab[0], meaning: 'nghĩa của B' } };
+    const tx = (client, ops, baseRev = rev0) => s.write('/api/tx', { client, baseRev, ops });
+    assert.equal((await tx('tab-a', [kw('itinerary')])).status, 200);
+    const r = await tx('tab-b', [card, kw('resume')]);
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).code, 'knownWords-conflict');
+    let state = await (await s.req('/api/state')).json();
+    assert.deepEqual(Object.keys(state.knownWords.words), ['itinerary']);
+    assert.equal(state.vocab[0].meaning, base.vocab[0].meaning, 'cả gói bị từ chối');
+    assert.equal((await tx('tab-a', [kw('itinerary')])).status, 200, 'phiên tự ghi không tự xung đột');
+    assert.equal((await tx('tab-b', [card])).status, 200, 'gói không ghi "Đã biết" thì không kiểm');
+    state = await (await s.req('/api/state')).json();
+    const rev1 = Number((await s.req('/api/state')).headers.get('x-rev'));
+    assert.equal((await tx('tab-b', [kw('resume')], rev1)).status, 200);
+    // Nhập sao lưu thay cả CSDL cũng tính là đã sửa
+    assert.equal((await s.write('/api/import', { app: 'nhip-toeic', data: state })).status, 200);
+    assert.equal((await tx('tab-b', [kw('resume')], rev1)).status, 409);
+  } finally { await s.close(); }
+});
+
+/** Một cửa sổ chạy remote.js thật trên máy chủ thử; localStorage chung như hai tab cùng địa chỉ. */
+async function openWindow(s, mem, { beforeTx = null } = {}) {
+  const localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k),
+    key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; },
+  };
+  const window = { addEventListener() {}, TA_CONTENT: null };
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; };
+  const posts = [];
+  const ctx = vm.createContext({
+    window, console: { ...console, warn() {}, error() {} }, Intl, Date, Math, JSON, URL, URLSearchParams, Proxy, WeakMap, Blob: class {}, localStorage, location: { hash: '' },
+    setTimeout: later, clearTimeout, setInterval: () => 0, clearInterval() {},
+    document: { querySelector: (q) => (q === 'meta[name="nhip-server"]' ? { content: '1' } : null), addEventListener() {} },
+    EventSource: function EventSource() { return { addEventListener() {}, close() {} }; },
+    fetch: async (url, opts) => {
+      if (url !== '/api/tx') return s.req(url, opts);
+      if (beforeTx) await beforeTx(posts.length);
+      const r = await s.req(url, opts);
+      posts.push(r.status);
+      return r;
+    },
+  });
+  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  await window.TA.store.init();
+  return { TA: window.TA, posts };
+}
+const until = async (ok, what) => {
+  for (let i = 0; i < 200; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 15)); }
+  assert.fail(`chờ quá lâu: ${what}`);
+};
+const serverWords = async (s) => Object.keys((await (await s.req('/api/state')).json()).knownWords.words).sort();
+const mark = (w, word) => { w.TA.store.update((st) => { w.TA.known.add(st, word, 'lookup'); }); w.TA.store.saveNow(); };
+const seedServer = async (s) => {
+  const base = plain(loadApp().store.migrate(loadApp().seed.build('2026-09-25')));
+  assert.equal((await s.write('/api/import', { app: 'nhip-toeic', data: base })).status, 200);
+  return base;
+};
+
+for (const gap of [0, 10, 50]) {
+  test(`Máy chủ: hai cửa sổ trực tuyến cùng đánh dấu "Đã biết" cách nhau ${gap} ms thì giữ cả hai từ`, { skip }, async () => {
+    const s = await startServer();
+    try {
+      await seedServer(s);
+      const mem = new Map();
+      const a = await openWindow(s, mem);
+      const b = await openWindow(s, mem);
+      mark(a, 'itinerary');
+      if (gap) await new Promise((r) => setTimeout(r, gap));
+      mark(b, 'resume');
+      await until(async () => (await serverWords(s)).length === 2, 'đủ hai từ trên máy chủ');
+      assert.deepEqual(await serverWords(s), ['itinerary', 'resume']);
+      assert.equal([...a.posts, ...b.posts].filter((x) => x === 409).length, 1, 'đúng một bên bị 409 rồi gộp');
+      await until(() => Object.keys(b.TA.store.get().knownWords.words).length === 2, 'cửa sổ B nạp lại đủ hai từ');
+      assert.deepEqual([...mem.keys()].filter((k) => k.startsWith('nhip-toeic:outbox')), [], 'không còn gì chờ gửi');
+    } finally { await s.close(); }
+  });
+}
+
+test('remote.js: cửa sổ khác ghi "Đã biết" rồi cửa sổ này sửa thẻ trước khi kịp nạp lại, lượt đánh dấu sau vẫn không đè mất', { skip }, async () => {
+  const s = await startServer();
+  try {
+    const base = await seedServer(s);
+    const mem = new Map();
+    const b = await openWindow(s, mem);
+    let hold = null;
+    const a = await openWindow(s, mem);
+    mark(b, 'resume');
+    await until(async () => (await serverWords(s)).length === 1, 'B ghi xong');
+    // A chấm thẻ (rev của A nhảy qua lần ghi của B) và đánh dấu ngay trước khi nạp lại xong
+    const adopt = a.TA.store.adopt;
+    a.TA.store.adopt = () => false;
+    a.TA.store.update((st) => { a.TA.vocab.update(st, base.vocab[0].id, { meaning: 'nghĩa của A' }); });
+    a.TA.store.saveNow();
+    await until(() => a.posts.length === 1, 'A gửi thẻ');
+    await new Promise((r) => setTimeout(r, 30));
+    a.TA.store.adopt = adopt;
+    mark(a, 'itinerary');
+    await until(async () => (await serverWords(s)).length === 2, 'đủ hai từ');
+    assert.deepEqual(await serverWords(s), ['itinerary', 'resume']);
+    assert.deepEqual(a.posts, [200, 409, 200]);
+  } finally { await s.close(); }
+});
+
+test('remote.js: 409 lặp lại thì gộp lại có giới hạn, không lặp vô hạn, không mất từ', { skip }, async () => {
+  const s = await startServer();
+  try {
+    await seedServer(s);
+    const mem = new Map();
+    let n = 0, storm = 3;
+    const other = () => s.write('/api/tx', { client: 'tab-khac', ops: [{ op: 'put', coll: 'meta', id: 'knownWords', value: { words: { [`khac${n}`]: { at: '2026-09-25', src: 'lookup' } } } }] });
+    const a = await openWindow(s, mem, { beforeTx: async () => { if (n < storm) { n += 1; await other(); } } });
+    // Ba lần liền bị chen: lần thứ tư lọt
+    mark(a, 'itinerary');
+    await until(() => a.posts.includes(200), 'lọt sau ba lần bị chen');
+    assert.deepEqual(a.posts, [409, 409, 409, 200]);
+    assert.deepEqual(await serverWords(s), ['itinerary', 'khac3']);
+    // Bị chen mãi: dừng sau 5 lượt, cất vào hộp thư đi rồi chờ lượt thử lại (lùi dần)
+    await new Promise((r) => setTimeout(r, 100));
+    a.posts.length = 0;
+    storm = Infinity;
+    mark(a, 'resume');
+    await until(() => a.posts.length >= 5, 'đủ 5 lượt');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(a.posts, [409, 409, 409, 409, 409]);
+    assert.ok([...mem.keys()].some((k) => k.startsWith('nhip-toeic:outbox:tab-')), 'phần chưa gửi được cất lại');
+    storm = 0;
+    a.TA.store.saveNow();
+    await until(async () => (await serverWords(s)).includes('resume'), 'hết chen thì gửi được');
   } finally { await s.close(); }
 });

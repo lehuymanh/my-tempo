@@ -6,6 +6,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Tra một chạm và ôn từ (Pha 1)
+- Bôi đen 1–4 từ tiếng Anh hiện một nút **Tra**: ô tra tại chỗ cho nghĩa, phiên âm, lưu bằng `Enter`, đánh dấu "Đã biết" bằng `K`. Tắt ở Cài đặt → Ôn tập → Cách học từ.
+- Từ mới được làm quen trước khi hỏi; mỗi từ một kiểu thẻ mỗi ngày; thẻ trễ nhiều thì tạm dừng thẻ mới và chỉ đưa 20 thẻ trễ lâu mỗi ngày.
+- Thêm Chế độ Nghỉ, Ngày nhẹ, Từ khó (`H`), Cho nghỉ (`N`), Ôn lọc tạm, trang khám từ hay quên, tách nghĩa thành thẻ riêng.
+- **Quay về bản Nhịp cũ:** khôi phục bản sao lưu bằng Nhịp cũ trên máy chủ sẽ **mất danh sách từ "Đã biết"** (`knownWords`). Thẻ và lịch ôn còn nguyên.
+
 ### Cần biết khi cập nhật
 - **Chấm nhầm khi ôn thẻ thì hoàn tác được:** nút Hoàn tác hoặc phím `Z`.
 - **Nhập gói đề, gói sách:** Nhịp nói rõ gói mới, giống hệt, mới hơn hay cũ hơn bản đang có, có thẻ tiến độ ba bước, và xoá được bản cũ trong Cài đặt → Dữ liệu.

@@ -16,6 +16,7 @@
       sessions: [],
       vocab: [],
       exercises: [],
+      knownWords: { words: {} },  // từ "Đã biết" (js/domain/known-words.js)
       dictations: [],  // bài nghe chép chính tả (bản 4): { id, title, sessionId, source, media, segments, overrides, progress, … }
       notes: [],       // ghi chú tự do & nhật ký viết tiếng Anh: { id, kind, date, title, body, tags, targetWords, … }
       reviewLog: [],   // lượt ôn gần nhất, tối đa TA.srs.LOG_CAP: { t, c, g, i, p, r, k?, x? } (xem js/domain/srs.js)
@@ -68,6 +69,20 @@
       exam: { showEstimate: true, scaleTable: 'pltmax-2024', strict: true },
       dict: { online: false, autoLookup: false }, // online: tra Wiktionary, Datamuse (gửi từ ra mạng) chỉ khi bật
       mw: { fab: true, selection: true, site: 'mw' },
+      vocabUpgrade: {
+        onboarding15s: true,    // bước Làm quen
+        burySiblings: true,     // một ngày một mặt
+        autoPauseNewAt: 40,     // 0 = không tự dừng thẻ mới
+        leechLapses: 8,
+        tiersEnabled: true,
+        typingInTier3: true,
+        teachMeHint: true,
+        examBudgetMode: 'auto', // 'auto' | 'off'
+        vacationUntil: '',      // ngày nghỉ cuối cùng, tính cả ngày đó
+        easyDays: [],           // getDay(): 0 = Chủ Nhật … 6 = Thứ Bảy
+        lookupInline: true,
+        slashReading: false,
+      },
       habit: { cue: '', action: '', minMinutes: 5, reason: '' },
       // Đã đồng ý gửi tới Claude: nội dung tệp ("Nhờ AI soạn bài"); phần muốn luyện, mức điểm ("Nhờ AI tìm đề")
       ai: { composeConsent: false, findConsent: false },
@@ -155,6 +170,22 @@
     st.ai = { composeConsent: obj(st.ai).composeConsent === true, findConsent: obj(st.ai).findConsent === true };
     const mw = obj(st.mw);
     st.mw = { fab: bool(mw.fab, d.mw.fab), selection: bool(mw.selection, d.mw.selection), site: MW_SITES.includes(mw.site) ? mw.site : d.mw.site };
+    const vu = obj(st.vocabUpgrade), dv = d.vocabUpgrade;
+    const int = (x, lo, hi, dflt) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : dflt);
+    st.vocabUpgrade = {
+      onboarding15s: bool(vu.onboarding15s, dv.onboarding15s),
+      burySiblings: bool(vu.burySiblings, dv.burySiblings),
+      autoPauseNewAt: int(vu.autoPauseNewAt, 0, 500, dv.autoPauseNewAt),
+      leechLapses: int(vu.leechLapses, 3, 20, dv.leechLapses),
+      tiersEnabled: bool(vu.tiersEnabled, dv.tiersEnabled),
+      typingInTier3: bool(vu.typingInTier3, dv.typingInTier3),
+      teachMeHint: bool(vu.teachMeHint, dv.teachMeHint),
+      examBudgetMode: ['auto', 'off'].includes(vu.examBudgetMode) ? vu.examBudgetMode : dv.examBudgetMode,
+      vacationUntil: typeof vu.vacationUntil === 'string' && TA.util.isISODate(vu.vacationUntil) ? vu.vacationUntil : '',
+      easyDays: Array.isArray(vu.easyDays) ? [...new Set(vu.easyDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))] : [],
+      lookupInline: bool(vu.lookupInline, dv.lookupInline),
+      slashReading: bool(vu.slashReading, dv.slashReading),
+    };
     const hb = obj(st.habit);
     const strCap = (x, max = 160) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
     st.habit = {
@@ -195,6 +226,136 @@
     st.dailyNewLimit = num(st.dailyNewLimit, 0, 1e6, d.dailyNewLimit);
     st.dailyReviewLimit = num(st.dailyReviewLimit, 0, 1e6, d.dailyReviewLimit);
     return st;
+  }
+
+  // ---------- Dữ liệu học từ vựng: knownWords và trường tuỳ chọn trên vocab[] (SCHEMA giữ 4) ----------
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const isDate = (s) => typeof s === 'string' && TA.util.isISODate(s) && TA.util.toISO(TA.util.parseISO(s)) === s;
+  const KNOWN_SOURCES = ['probe', 'lookup', 'review', 'exam'];
+  const KNOWN_MAX = 20000;
+  const known = {
+    MAX: KNOWN_MAX,
+    isDate,
+    /** Cùng luật với coreKey (js/domain/dict.js): chữ thường NFC, giữ dấu. */
+    key: (w) => String(w || '').normalize('NFC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' '),
+    valid: (k) => !!k && k.length <= 60 && !['__proto__', 'constructor', 'prototype'].includes(k),
+    source: (s) => (KNOWN_SOURCES.includes(s) ? s : 'lookup'),
+    /** Bỏ khoá rỗng, dài, nguy hiểm và mục hỏng ngày; giữ KNOWN_MAX mục mới nhất. Khoá khác của vùng được giữ. */
+    clean(x) {
+      const src = isObj(x) ? x : {};
+      const seen = new Map();
+      for (const [raw, v] of Object.entries(isObj(src.words) ? src.words : {})) {
+        const k = known.key(raw);
+        if (!known.valid(k) || !isObj(v) || !isDate(v.at) || (seen.has(k) && seen.get(k).at > v.at)) continue;
+        seen.set(k, { at: v.at, src: known.source(v.src) });
+      }
+      let list = [...seen];
+      if (list.length > KNOWN_MAX) list = list.sort((a, b) => a[1].at.localeCompare(b[1].at)).slice(-KNOWN_MAX);
+      return { ...src, words: Object.fromEntries(list) };
+    },
+  };
+
+  /** Chữ một dòng: bỏ ký tự điều khiển, gộp khoảng trắng, cắt `max`; không phải chuỗi thì ''. */
+  const oneLine = (x, max) => (typeof x === 'string' ? x.normalize('NFC').replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  /** Giữ đúng các khoá có luật, theo thứ tự của bản ghi gốc (bản ghi sạch không đổi byte nào); luật trả undefined thì bỏ khoá. */
+  function pick(x, rules) {
+    const out = {};
+    for (const k of Object.keys(x)) {
+      if (!Object.hasOwn(rules, k)) continue;
+      const v = rules[k](x[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  const textRule = (max) => (v) => oneLine(v, max) || undefined;
+  const idRule = (v) => (Number.isFinite(v) ? v : oneLine(v, 200) || undefined);
+  const numRule = (v) => (Number.isFinite(v) && v >= 0 ? v : undefined);
+  const boolRule = (v) => (typeof v === 'boolean' ? v : undefined);
+  const dateRule = (v) => (isDate(v) ? v : undefined);
+
+  const SOURCE_KINDS = ['session', 'exam', 'dictation', 'lookup', 'user', 'press'];
+  /** Chỉ https; câu lấy tự động (origin 'auto') chỉ từ www.gov.uk. */
+  function cleanUrl(v, auto) {
+    const r = typeof v === 'string' ? TA.util.normalizeLink(v) : { ok: false };
+    if (!r.ok || r.url.length > 2000 || !/^https:\/\/[^\s\u0000-\u001F]+$/i.test(r.url)) return undefined;
+    return auto && !/^https:\/\/www\.gov\.uk(?=[/?#]|$)/i.test(r.url) ? undefined : r.url;
+  }
+  /** contexts[].source (đặc tả Từ điển mục 6.3). */
+  function cleanSource(x) {
+    if (!isObj(x)) return undefined;
+    const auto = x.origin === 'auto';
+    const out = pick(x, {
+      kind: (v) => (SOURCE_KINDS.includes(v) ? v : 'user'),
+      id: idRule, title: textRule(160), part: idRule, qid: idRule, seg: numRule, start: numRule, end: numRule,
+      url: (v) => cleanUrl(v, auto),
+      outlet: textRule(80),
+      published: (v) => (typeof v === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(v) ? v : undefined),
+      license: (v) => (auto && v === 'OGL-3.0' ? v : undefined),
+      origin: (v) => (v === 'auto' || v === 'pasted' ? v : undefined),
+    });
+    if (!out.kind) out.kind = 'user';
+    return out;
+  }
+  const CONTEXT_RULES = {
+    sentence: textRule(260),
+    translation: (v) => (typeof v === 'string' ? oneLine(v, 260) : undefined),
+    source: cleanSource,
+    confirmed: (v) => v === true,
+    at: dateRule,
+  };
+  /** Một câu ngữ cảnh đã làm sạch, hoặc null khi không có câu. */
+  function cleanContext(x) {
+    const out = isObj(x) ? pick(x, CONTEXT_RULES) : {};
+    return out.sentence ? out : null;
+  }
+  /** Bớt cho vừa `max`: câu chưa duyệt cũ nhất trước, rồi mới tới câu đã duyệt cũ nhất. */
+  function capContexts(list, max) {
+    const out = list.slice();
+    const rank = (c) => `${c.confirmed ? 1 : 0}|${c.at || ''}`;
+    while (out.length > max) {
+      let worst = 0;
+      for (let i = 1; i < out.length; i++) if (rank(out[i]) < rank(out[worst])) worst = i;
+      out.splice(worst, 1);
+    }
+    return out;
+  }
+  const WRONG_RULES = { word: textRule(60), part: idRule, qid: idRule, at: dateRule };
+  function cleanWrongChoice(x) {
+    const out = isObj(x) ? pick(x, WRONG_RULES) : {};
+    return out.word ? out : null;
+  }
+  function cleanLeech(x) {
+    if (!isObj(x)) return undefined;
+    const out = pick(x, {
+      flaggedAt: dateRule,
+      // Mẹo nhớ của người học: giữ xuống dòng
+      note: (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').slice(0, 300) : undefined),
+      clinicCount: (v) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0),
+      paused: (v) => v === true,
+    });
+    if (!('clinicCount' in out)) out.clinicCount = 0;
+    if (!('paused' in out)) out.paused = false;
+    return out;
+  }
+  const VOCAB_RULES = {
+    senseTag: textRule(40),
+    meaningLang: (v) => (v === 'en' ? v : undefined),
+    introDone: boolRule,
+    hardFlag: boolRule,
+    leech: cleanLeech,
+    contexts: (v) => (Array.isArray(v) ? capContexts(v.map(cleanContext).filter(Boolean), 5) : undefined),
+    wrongChoices: (v) => (Array.isArray(v) ? v.map(cleanWrongChoice).filter(Boolean).slice(-5) : undefined),
+    tier: (v) => ([1, 2, 3].includes(v) ? v : undefined),
+    badContexts: (v) => (Array.isArray(v) ? v.map((x) => oneLine(x, 260)).filter(Boolean).slice(-20) : undefined),
+  };
+  /** Sửa tại chỗ các trường tuỳ chọn của một thẻ; trường khác (kể cả khoá lạ) để nguyên. */
+  function cleanVocab(card) {
+    for (const k of Object.keys(VOCAB_RULES)) {
+      if (!Object.hasOwn(card, k)) continue;
+      const v = VOCAB_RULES[k](card[k]);
+      if (v === undefined) delete card[k];
+      else card[k] = v;
+    }
   }
 
   /** migrations[n] nâng dữ liệu từ n-1 lên n */
@@ -264,6 +425,8 @@
     if (!out.daily || typeof out.daily !== 'object') out.daily = {};
     if (!Array.isArray(out.contentIgnore)) out.contentIgnore = [];
     if (!out.contentSync || typeof out.contentSync !== 'object') out.contentSync = { hash: null, at: null };
+    out.knownWords = known.clean(out.knownWords);
+    out.vocab.forEach(cleanVocab);
     return out;
   }
 
@@ -471,6 +634,7 @@
 
   TA.store = {
     SCHEMA, DICTATION_MODES, MOTION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
+    known, cleanContext, capContexts, cleanWrongChoice,
     init, get, corrupted, update, replace, reset, track, adopt, settle,
     setTracker: (t) => { tracker = t || null; },
     // Gửi ngay (cũng là lần thử lại sau lỗi: giao diện báo "Đang lưu…" thay cho "Lỗi lưu" trong lúc gửi)

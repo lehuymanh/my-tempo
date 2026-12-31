@@ -157,6 +157,9 @@
         throw new Error(`Bản sao lưu bị hỏng (phần ${label} không hợp lệ). Dữ liệu hiện tại được giữ nguyên.`);
       }
     }
+    if (d.knownWords !== undefined && !isObj(d.knownWords)) {
+      throw new Error('Bản sao lưu bị hỏng (phần từ đã biết không hợp lệ). Dữ liệu hiện tại được giữ nguyên.');
+    }
     return {
       json,
       summary: {
