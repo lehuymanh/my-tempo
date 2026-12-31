@@ -82,7 +82,7 @@ test('W1-V2 Nhập nhiều từ: ô Excel có ngoặc kép bỏ ngoặc ngoài, 
 
 test('W4-V5 Sổ 10.000 từ: wordKeys là chỉ mục từ đã có (không dấu, không hoa thường), kiểm 5.000 dòng nhanh', () => {
   const state = { vocab: [] };
-  for (let i = 0; i < 10000; i++) TA.vocab.add(state, { word: `Wórd${i}`, meaning: 'nghĩa' });
+  for (let i = 0; i < 10000; i++) TA.vocab.add(state, { word: `WORD${i}`, meaning: 'nghĩa' });
   TA.vocab.add(state, { word: '   ', meaning: '' });
   const t0 = Date.now();
   const keys = TA.vocab.wordKeys(state);
@@ -94,6 +94,9 @@ test('W4-V5 Sổ 10.000 từ: wordKeys là chỉ mục từ đã có (không d�
   assert.equal(keys.has(''), false, 'từ rỗng không vào chỉ mục');
   // Cùng kết quả với findDuplicate (cách cũ) trên một mẫu
   for (const r of parsed.slice(0, 50)) assert.equal(keys.has(TA.util.fold(r.word)), !!TA.vocab.findDuplicate(state, r.word));
+  // Khác dấu là khác từ (résumé / resume), dù chỉ mục wordKeys vẫn bỏ dấu
+  assert.equal(TA.vocab.findDuplicate({ vocab: [{ word: 'Wórd0' }] }, 'word0'), null);
+  assert.ok(TA.vocab.wordKeys({ vocab: [{ word: 'Wórd0' }] }).has('word0'));
   assert.ok(ms < 1500, `kiểm trùng 5.000 dòng × 10.000 từ mất ${ms} ms`);
 });
 

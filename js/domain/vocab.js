@@ -20,15 +20,18 @@
     const ipa2 = text(data.ipa2, 80);
     const dict = data.dict ? dictOf({ dict: data.dict }) : null;
     const vdRefs = refsOf(data.vdRefs);
+    const senseTag = String(data.senseTag || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     const card = {
       id: data.id || U.uid('w'),
       word: (data.word || '').trim(),
       meaning: (data.meaning || '').trim(),
+      ...(data.meaningLang === 'en' && (data.meaning || '').trim() ? { meaningLang: 'en' } : {}), // ô Nghĩa đang là tiếng Anh
       ipa: (data.ipa || '').trim(),
       ...(IPA_SOURCES.includes(data.ipaSource) && (data.ipa || '').trim() ? { ipaSource: data.ipaSource } : {}),
       ...(ipa2 ? { ipa2, ...(IPA_SOURCES.includes(data.ipa2Source) ? { ipa2Source: data.ipa2Source } : {}) } : {}),
       ...(dict ? { dict } : {}),
       pos: data.pos || '',
+      ...(senseTag ? { senseTag } : {}),
       example: (data.example || '').trim(),
       collocations: (data.collocations || '').trim(),
       note: (data.note || '').trim(),
@@ -99,7 +102,10 @@
   function update(state, id, patch) {
     const c = state.vocab.find((v) => v.id === id);
     if (!c) return null;
+    const before = c.meaning;
     Object.assign(c, patch);
+    // Ghi nghĩa khác mà không nói là tiếng Anh: nghĩa mới là tiếng Việt
+    if (patch && (('meaningLang' in patch && patch.meaningLang !== 'en') || ('meaning' in patch && patch.meaning !== before && patch.meaningLang !== 'en'))) delete c.meaningLang;
     touch(c);
     // Người học đặt khối dict ("Tra từ điển"): từ đó là dict của người học, không còn của nội dung lớp (content-sync giữ nó khi nguồn không có dict)
     if (patch && patch.dict) delete c.contentDict;
@@ -119,68 +125,64 @@
     return POS.includes(s) ? s : posOf(s);
   }
 
+  const loose = (t) => String(t ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
   /**
-   * Hai mục (chuỗi từ, hoặc { word, pos }) có là CÙNG MỘT TỪ không: U.fold giống hệt (cách cũ), HOẶC wordKey giống nhau
-   * (gạch nối = dấu cách…) VÀ loại từ tương thích (một bên không có loại từ, hoặc hai bên bằng nhau sau chuẩn hoá).
-   * Nhờ vậy "check-in" (n) khác "check in" (v), nhưng "carry-on baggage" (n) = "carry on baggage" (n hoặc không rõ).
+   * Hai mục (chuỗi từ, hoặc { word, pos, senseTag }) có là CÙNG MỘT TỪ không: accentKey giống nhau (gạch nối = dấu cách,
+   * GIỮ dấu nên résumé khác resume), và loại từ cũng như senseTag không chỏi nhau. Một bên bỏ trống thì vẫn trùng,
+   * để không nhân đôi thẻ cũ.
    */
   function sameWord(a, b) {
     const x = typeof a === 'string' ? { word: a } : a || {};
     const y = typeof b === 'string' ? { word: b } : b || {};
-    const fx = U.fold(x.word);
-    if (!fx) return false;
-    if (fx === U.fold(y.word)) return true;
-    const kx = wordKey(x.word);
-    if (!kx || kx !== wordKey(y.word)) return false;
+    const k = accentKey(x.word);
+    if (!k || k !== accentKey(y.word)) return false;
     const px = normPos(x.pos), py = normPos(y.pos);
-    return !px || !py || px === py;
+    if (px && py && px !== py) return false;
+    const sx = loose(x.senseTag), sy = loose(y.senseTag);
+    return !sx || !sy || sx === sy;
+  }
+
+  /** Mục hợp nhất trong các mục cùng từ: thẻ thật trước thẻ mẫu, rồi đúng loại từ, senseTag, cách viết; hoà thì mục đứng trước. */
+  function bestMatch(list, probe) {
+    const pos = normPos(probe.pos), tag = loose(probe.senseTag), spelled = loose(probe.word);
+    let best = null, top = -1;
+    for (const c of list) {
+      if (!sameWord(c, probe)) continue;
+      const n = (c.sample ? 0 : 8) + (normPos(c.pos) === pos ? 4 : 0) + (loose(c.senseTag) === tag ? 2 : 0) + (loose(c.word) === spelled ? 1 : 0);
+      if (n > top) { best = c; top = n; }
+    }
+    return best;
   }
 
   /**
-   * Chỉ mục "từ đã có" theo luật sameWord, để kiểm cả lô mà không quét sổ cho từng dòng: theo U.fold (một mục) và theo
-   * wordKey (mảng nhỏ, rồi kiểm loại từ). find(word, pos) trả mục đã có (ưu tiên mục không phải thẻ mẫu) hoặc null; add(item).
+   * Chỉ mục "từ đã có" theo luật sameWord, để kiểm cả lô mà không quét sổ cho từng dòng: gom theo wordKey rồi chọn bằng
+   * bestMatch. find(word, pos, senseTag) trả mục đã có hoặc null; add(item).
    */
   function wordIndex(list) {
-    const byFold = new Map();
     const byKey = new Map();
-    const better = (cur, c) => !cur || (cur.sample && !c.sample);
+    const keyOf = (w) => wordKey(w) || U.fold(w);
     const idx = {
       add(item) {
-        const f = U.fold(item && item.word);
-        if (!f) return item;
-        if (better(byFold.get(f), item)) byFold.set(f, item);
-        const k = wordKey(item.word);
-        if (k) {
-          if (!byKey.has(k)) byKey.set(k, []);
-          byKey.get(k).push(item);
-        }
+        const k = keyOf(item && item.word);
+        if (!k) return item;
+        if (!byKey.has(k)) byKey.set(k, []);
+        byKey.get(k).push(item);
         return item;
       },
-      find(word, pos) {
-        const f = U.fold(word);
-        if (!f) return null;
-        const hit = byFold.get(f);
-        if (hit && !hit.sample) return hit;
-        const arr = byKey.get(wordKey(word));
-        if (!arr) return hit || null;
-        const p = normPos(pos);
-        let best = null;
-        for (const c of arr) {
-          const cp = normPos(c.pos);
-          if (p && cp && p !== cp) continue;
-          if (better(best, c)) best = c;
-        }
-        return best || hit || null;
+      find(word, pos, senseTag) {
+        const hits = byKey.get(keyOf(word));
+        return hits ? bestMatch(hits, { word, pos, senseTag }) : null;
       },
-      has(word, pos) { return !!idx.find(word, pos); },
+      has(word, pos, senseTag) { return !!idx.find(word, pos, senseTag); },
     };
     for (const v of Array.isArray(list) ? list : []) idx.add(v);
     return idx;
   }
 
-  function findDuplicate(state, word, exceptId, pos) {
+  function findDuplicate(state, word, exceptId, pos, senseTag) {
     if (!U.fold(word)) return null;
-    return state.vocab.find((v) => v.id !== exceptId && sameWord(v, { word, pos })) || null;
+    return bestMatch(state.vocab.filter((v) => v.id !== exceptId), { word, pos, senseTag });
   }
 
   /**
@@ -190,12 +192,17 @@
    * KHÔNG bỏ chữ trong ngoặc hay sau gạch chéo ("(hand)rail", "lofty / towering" vẫn là từ riêng), không đổi số ít/nhiều.
    * Ví dụ: "carry-on baggage" = "Carry on  baggage". U.fold toàn cục giữ nguyên (ô tìm kiếm dùng nó).
    */
-  function wordKey(w) {
-    return U.fold(String(w ?? '').normalize('NFKC').replace(/[\u00AD\u200B-\u200D\uFEFF]/g, ''))
-      .replace(/[’‘`´]/g, "'")
-      .replace(/[‐-―−_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/^[\s★*·•.,;:!?"“”]+|[\s★*·•.,;:!?"“”]+$/g, '');
+  const bare = (w) => String(w ?? '').normalize('NFKC').replace(/[\u00AD\u200B-\u200D\uFEFF]/g, '');
+  const tidy = (s) => s
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[‐-―−_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s★*·•.,;:!?"“”]+|[\s★*·•.,;:!?"“”]+$/g, '');
+  function wordKey(w) { return tidy(U.fold(bare(w))); }
+  /** Như wordKey nhưng GIỮ dấu, dùng cho sameWord. */
+  function accentKey(w) {
+    const s = bare(w).toLowerCase().trim();
+    return tidy(s) || s;
   }
 
   /** Chỉ mục từ đã có trong sổ (wordKey: không dấu, không hoa thường, gạch nối = dấu cách), để kiểm trùng cả lô mà không quét sổ cho từng dòng. */
@@ -631,7 +638,11 @@
       }
       if (mode === 'skip') { skipped += 1; continue; }
       let changed = false;
-      if (!text(existing.meaning) && text(r.meaning)) { existing.meaning = text(r.meaning, 500); changed = true; }
+      if (!text(existing.meaning) && text(r.meaning)) {
+        existing.meaning = text(r.meaning, 500);
+        if (r.meaningLang === 'en') existing.meaningLang = 'en'; else delete existing.meaningLang;
+        changed = true;
+      }
       if (!text(existing.ipa) && text(r.ipa)) {
         existing.ipa = text(r.ipa, 80);
         if (IPA_SOURCES.includes(r.ipaSource)) existing.ipaSource = r.ipaSource;
@@ -850,6 +861,72 @@
     return old;
   }
 
+  // ---------- Ngữ cảnh, lựa chọn sai, tách nghĩa ----------
+  const BIG_STORAGE = 7 * 1024 * 1024;
+  /** Số câu mỗi từ: 5; bộ nhớ trình duyệt (file://) đã quá 7 MB thì 2. */
+  function contextLimit() {
+    try {
+      const m = TA.storage && TA.storage.main;
+      return m && m.name === 'localStorage' && m.bytes() > BIG_STORAGE ? 2 : 5;
+    } catch { return 5; }
+  }
+  /**
+   * Thêm một câu vào item.contexts, trùng câu (chữ thường, gộp khoảng trắng) thì cập nhật. Đầy thì bỏ câu cũ, không bỏ câu
+   * vừa thêm. Trả { added, max } (max 2: nên nhắc người học sao lưu), câu rỗng thì null.
+   */
+  function addContext(item, ctx, opts) {
+    const next = item && ctx && TA.store.cleanContext({ ...ctx, confirmed: ctx.confirmed === true, at: ctx.at || U.todayISO() });
+    if (!next) return null;
+    const list = (Array.isArray(item.contexts) ? item.contexts : []).map(TA.store.cleanContext).filter(Boolean);
+    const i = list.findIndex((c) => loose(c.sentence) === loose(next.sentence));
+    const old = i < 0 ? null : list[i];
+    const merged = old ? { ...old, ...next, confirmed: !!(old.confirmed || next.confirmed) } : next;
+    if (old && !next.translation && old.translation) merged.translation = old.translation;
+    const max = Math.min(contextLimit(), (opts && opts.max) || 5);
+    const kept = TA.store.capContexts(list.filter((_, k) => k !== i), max - 1);
+    kept.splice(old ? Math.min(i, kept.length) : kept.length, 0, merged);
+    item.contexts = kept;
+    touch(item);
+    return { added: !old, max };
+  }
+
+  /** Ghi một lựa chọn đã chọn nhầm { word, part, qid, at? }; giữ 5 lỗi mới nhất. */
+  function addWrongChoice(item, wc) {
+    const next = item && wc && TA.store.cleanWrongChoice({ ...wc, at: wc.at || U.todayISO() });
+    if (!next) return false;
+    const list = (Array.isArray(item.wrongChoices) ? item.wrongChoices : []).map(TA.store.cleanWrongChoice).filter(Boolean);
+    item.wrongChoices = [...list, next].slice(-5);
+    touch(item);
+    return true;
+  }
+
+  /**
+   * Tách một nghĩa { meaning, senseTag?, pos?, example? } thành thẻ riêng (lịch mới). Thẻ cũ giữ lịch; nghĩa đã tách được
+   * gỡ khỏi thẻ cũ nếu nó còn nghĩa khác. Trả thẻ mới, hoặc null.
+   */
+  function splitSense(state, id, newSense) {
+    const card = state.vocab.find((v) => v.id === id);
+    const meaning = text(newSense && newSense.meaning);
+    if (!card || !meaning) return null;
+    const pos = normPos(newSense.pos) || card.pos;
+    // Khác loại từ có thể đọc khác (record n / v): không chép phiên âm
+    const sameSound = normPos(pos) === normPos(card.pos);
+    const fresh = add(state, {
+      word: card.word, meaning, pos,
+      meaningLang: newSense.meaningLang || card.meaningLang,
+      senseTag: newSense.senseTag || meaning,
+      example: newSense.example,
+      ...(sameSound ? { ipa: card.ipa, ipaSource: card.ipaSource, ipa2: card.ipa2, ipa2Source: card.ipa2Source } : {}),
+      tags: (card.tags || []).filter((t) => t !== 'lỗi sai'),
+      sessionId: card.sessionId,
+    });
+    const pieces = String(card.meaning || '').split(';').map((t) => t.trim()).filter(Boolean);
+    const rest = pieces.filter((t) => senseKey(t) !== senseKey(meaning));
+    // Phần còn lại vẫn cùng thứ tiếng với nghĩa cũ
+    if (rest.length && rest.length < pieces.length) update(state, card.id, { meaning: rest.join('; '), meaningLang: card.meaningLang });
+    return fresh;
+  }
+
   // ---------- Loại thẻ ----------
   /** Thẻ tạo từ lỗi sai (câu hỏi ở mặt trước): không có thẻ thêm. */
   const isMistake = (item) => (item.tags || []).includes('lỗi sai') || !!(item.source && item.source.exerciseId);
@@ -915,6 +992,17 @@
     return parts;
   }
 
+  /** Thay mọi dạng của từ đích nằm trong `text` bằng ____ (nghĩa tiếng Anh hay chứa chính từ đó). */
+  function maskWord(sentence, word) {
+    let out = String(sentence || '');
+    // "carry out sth", "lofty / towering": che từng cách viết, bỏ sb/sth
+    for (const w of String(word || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\b(sb|sth|somebody|something|someone|one's)\b/gi, ' ').split(/[/;,]/)) {
+      const parts = clozeParts(out, w.replace(/\s+/g, ' ').trim());
+      if (parts) out = parts.map((p, i) => (i % 2 ? '____' : p)).join('');
+    }
+    return out;
+  }
+
   /**
    * Từ này có dùng được loại thẻ thêm `kind` không. env: { localVoice } (máy có giọng tiếng Anh).
    *  - rev (Việt → Anh): từ có nghĩa;  - listen (nghe → nghĩa): có bản ghi, hoặc máy có giọng tiếng Anh;
@@ -937,8 +1025,9 @@
 
   TA.vocab = {
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
-    add, update, remove, hasSense, addSense, refsOf, findDuplicate, sameWord, wordIndex, normPos, wordKey, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
+    add, update, remove, hasSense, addSense, refsOf, findDuplicate, sameWord, wordIndex, normPos, wordKey, accentKey, wordKeys,
+    addContext, addWrongChoice, splitSense, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
-    isMistake, inflections, clozeRe, cloze, clozeParts, extraOk,
+    isMistake, inflections, clozeRe, cloze, clozeParts, maskWord, extraOk,
   };
 })(window.TA);

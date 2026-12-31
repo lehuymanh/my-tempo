@@ -10,6 +10,51 @@
   const F = () => TA.forms.field;
 
   const DAYS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
+  const VACATION_DAYS = [3, 7, 14];
+  const VACATION_MAX = 60;
+
+  /** Nhóm "Cách học từ" (settings.vocabUpgrade): đổi là lưu ngay. */
+  function learnGroup(state) {
+    const u = TA.srs.up(state);
+    const today = U.todayISO();
+    const resting = u.vacationUntil >= today;
+    const check = (key, label, hint) => html`<div class="vu-row"><label class="check"><input type="checkbox" data-vu="${key}" aria-describedby="vu-${key}"${attr('checked', u[key])}> ${label}</label>
+      <p class="field__hint" id="vu-${key}">${hint}</p></div>`;
+    const num = (key, label, min, max, hint) => html`<div class="vu-row"><label class="vu-inline"><span>${label}</span><input class="input vu-num" type="number" inputmode="numeric" data-vu="${key}" min="${min}" max="${max}" value="${u[key]}" aria-describedby="vu-${key}"></label>
+      <p class="field__hint" id="vu-${key}">${hint}</p></div>`;
+    return html`<h3 class="section-title">Cách học từ</h3>
+      ${check('onboarding15s', 'Làm quen từ mới trước khi hỏi', 'Xem từ, nghĩa và ví dụ một lượt, rồi mới hỏi sau ít nhất 3 thẻ khác.')}
+      ${check('burySiblings', 'Một ngày một mặt', 'Mỗi từ chỉ hỏi một kiểu thẻ trong ngày; kiểu còn lại để hôm sau.')}
+      ${check('lookupInline', 'Ô tra tại chỗ', 'Bôi đen chữ tiếng Anh thì hiện một nút “Tra”. Tắt đi thì về nút “+ Thẻ” và biểu tượng Merriam-Webster.')}
+      ${num('autoPauseNewAt', 'Tạm dừng thẻ mới khi số thẻ trễ vượt', 0, 500, 'Đặt 0 để tắt, tắt luôn cả mức 20 thẻ trễ lâu mỗi ngày.')}
+      ${num('leechLapses', 'Số lần quên để đưa từ đi khám', 3, 20, 'Từ quên đủ số lần này tạm rời lượt ôn cho tới khi bạn sửa thẻ.')}
+      <div class="vu-row" role="group" aria-labelledby="vu-vacation-label">
+        <span class="field__label" id="vu-vacation-label">Chế độ Nghỉ</span>
+        <p class="small" role="status">${resting ? html`Đang nghỉ tới hết ngày <b>${U.fmtDate(u.vacationUntil, 'numeric')}</b>.` : 'Đang không nghỉ.'}</p>
+        <div class="vu-inline">
+          ${VACATION_DAYS.map((n) => html`<button type="button" class="toggle" data-vu-days="${n}" aria-pressed="${resting && u.vacationUntil === U.addDays(today, n - 1)}">${n} ngày</button>`)}
+          <label class="vu-inline"><span>hoặc tới hết ngày</span><input class="input" type="date" data-vu-date min="${today}" max="${U.addDays(today, VACATION_MAX - 1)}" value="${resting ? u.vacationUntil : ''}"></label>
+          ${resting ? html`<button type="button" class="btn btn--sm" data-vu-off>Tắt nghỉ</button>` : ''}
+        </div>
+        <p class="field__hint">Nghỉ tối đa ${VACATION_MAX} ngày. Lịch ôn không bị dời; hết nghỉ thì thẻ trễ được xếp dần.</p>
+      </div>
+      <div class="vu-row" role="group" aria-labelledby="vu-easy-label">
+        <span class="field__label" id="vu-easy-label">Ngày nhẹ</span>
+        <div class="toggle-set">${DAYS.map(([d, lb]) => html`<button type="button" class="toggle" data-vu-easy="${d}" aria-pressed="${u.easyDays.includes(d)}">${lb}</button>`)}</div>
+        <p class="field__hint">Ngày được chọn: không thêm thẻ mới và chỉ ôn một nửa.</p>
+      </div>`;
+  }
+
+  /** Lưu một phần cài đặt học từ rồi vẽ lại riêng nhóm đó, giữ tiêu điểm. */
+  function saveLearn(root, patch) {
+    TA.store.update((s) => { s.settings.vocabUpgrade = { ...TA.srs.up(s), ...patch }; }, { quiet: true });
+    const box = root.querySelector('[data-vu-box]');
+    if (!box) return;
+    const a = document.activeElement;
+    const key = a && box.contains(a) && [...a.attributes].find((x) => x.name.startsWith('data-vu'));
+    box.innerHTML = String(learnGroup(TA.store.get()));
+    if (key) box.querySelector(key.value ? `[${key.name}="${key.value}"]` : `[${key.name}]`)?.focus({ preventScroll: true });
+  }
   const RETENTIONS = [0.85, 0.88, 0.9, 0.92, 0.95];
   const EXTRA_OPTIONS = [
     ['none', 'Không có thẻ thêm'],
@@ -535,6 +580,7 @@
 
         <section class="settings-section" id="on-tap">
           <div><h2>Ôn tập</h2><p class="muted">FSRS-6 ước lượng khả năng nhớ của từng thẻ và hẹn ôn khi khả năng nhớ giảm tới mục tiêu. Giới hạn thẻ mới mỗi ngày giúp khối lượng ôn không dồn lên quá sức.</p></div>
+          <div class="stack">
           <form class="form-grid" data-form="review" novalidate>
             ${field('Thẻ mới mỗi ngày', html`<input class="input" type="number" name="dailyNewLimit" min="0" max="200" value="${st.dailyNewLimit}">`, { hint: 'Tính cả thẻ thêm (Việt → Anh, nghe…).' })}
             ${field('Lượt ôn tối đa mỗi ngày', html`<input class="input" type="number" name="dailyReviewLimit" min="10" max="2000" value="${st.dailyReviewLimit}">`)}
@@ -544,6 +590,8 @@
             ${field('Thẻ thêm cho mỗi từ', html`<select class="input" name="extraCard">${EXTRA_OPTIONS.map(([v, l]) => html`<option value="${v}"${attr('selected', st.extraCard === v)}>${l}</option>`)}</select>`, { hint: 'Mỗi từ tối đa 2 thẻ: thẻ chính Anh → Việt và thẻ thêm này, có lịch riêng. Thẻ thêm vào hàng ôn từ hôm sau lần đầu bạn nhớ được thẻ chính.' })}
             <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
           </form>
+          <div class="vu-group" data-vu-box>${learnGroup(state)}</div>
+          </div>
         </section>
 
         <section class="settings-section" id="phat-am">
@@ -874,6 +922,27 @@
       ctx.cleanup(TA.bus.on('speech:voices', redrawSpeech));
 
       // Từ điển: bật tắt là lưu ngay, không vẽ lại trang
+      ctx.on('change', '[data-vu]', (e, el) => {
+        const key = el.dataset.vu;
+        if (el.type === 'checkbox') { saveLearn(root, { [key]: el.checked }); return; }
+        const n = el.value.trim() === '' ? NaN : Math.round(Number(el.value));
+        const value = Number.isFinite(n) ? U.clamp(n, Number(el.min), Number(el.max)) : TA.srs.up(TA.store.get())[key];
+        el.value = value;
+        saveLearn(root, { [key]: value });
+        TA.ui.toast('Đã lưu');
+      });
+      ctx.on('click', '[data-vu-days]', (e, b) => saveLearn(root, { vacationUntil: U.addDays(U.todayISO(), Number(b.dataset.vuDays) - 1) }));
+      ctx.on('change', '[data-vu-date]', (e, el) => {
+        const today = U.todayISO(), max = U.addDays(today, VACATION_MAX - 1);
+        const v = U.isISODate(el.value) ? el.value : '';
+        saveLearn(root, { vacationUntil: v && v >= today ? (v > max ? max : v) : '' });
+      });
+      ctx.on('click', '[data-vu-off]', () => saveLearn(root, { vacationUntil: '' }));
+      ctx.on('click', '[data-vu-easy]', (e, b) => {
+        const day = Number(b.dataset.vuEasy);
+        const days = TA.srs.up(TA.store.get()).easyDays;
+        saveLearn(root, { easyDays: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] });
+      });
       ctx.on('change', '[data-dict-opt]', (e, el) => TA.store.update((s) => {
         s.settings.dict = { ...(s.settings.dict || {}), [el.dataset.dictOpt]: el.checked };
       }, { quiet: true }));

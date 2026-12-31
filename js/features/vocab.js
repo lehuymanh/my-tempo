@@ -13,6 +13,7 @@
     { id: 'learning', label: 'Đang nhớ' },
     { id: 'relearn', label: 'Học lại' },
     { id: 'mature', label: 'Vững' },
+    { id: 'rest', label: 'Đang nghỉ' },
   ];
   const PAGE = 200;   // số thẻ vẽ mỗi lần; “Xem thêm” tăng thêm PAGE
 
@@ -25,6 +26,8 @@
       const f = ctx.query.status || '';
       const q = ctx.query.q || '';
       const all = state.vocab;
+      // Cùng luật với hàng ôn (TA.srs.buildQueue): thẻ đang nghỉ, từ chờ khám không tính là đến hạn
+      const dueNow = (c) => !c.suspended && !(c.leech && c.leech.paused) && TA.srs.isDue(c, today);
       const vocabNoteWords = new Set(
         (state.notes || [])
           .filter((n) => TA.notes && TA.notes.isVocabNote && TA.notes.isVocabNote(n))
@@ -36,10 +39,11 @@
         // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hôm nay đếm ít hơn: ghi rõ
         newNoMeaning: all.filter((c) => TA.srs.isNew(c) && !String(c.meaning || '').trim()).length,
         mature: all.filter(TA.srs.isMature).length,
-        due: all.filter((c) => !c.suspended && TA.srs.isDue(c, today)).length,
+        due: all.filter(dueNow).length,
       };
       let list = TA.vocab.search(all, q);
-      if (f === 'due') list = list.filter((c) => !c.suspended && TA.srs.isDue(c, today));
+      if (f === 'due') list = list.filter(dueNow);
+      else if (f === 'rest') list = list.filter((c) => c.suspended);
       else if (f) list = list.filter((c) => TA.srs.status(c).id === f);
       const limit = Math.max(PAGE, Number(ctx.query.n) || PAGE);
       const sorted = U.sortBy(list, (v) => `${v.date}|${v.createdAt}`, -1);

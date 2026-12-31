@@ -8,10 +8,11 @@
 
   // Nguồn của từ điển, cùng danh sách với data/tu-dien-loi.NOTICE.md (tools/dict-build.mjs) và tools/lib/dict-online.mjs
   const DICT_CORE = [
-    { name: 'Open English WordNet 2024', url: 'https://en-word.net/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', use: 'nghĩa tiếng Anh, ví dụ, họ từ, đồng nghĩa, trái nghĩa' },
+    { name: 'Open English WordNet 2026', url: 'https://en-word.net/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', use: 'nghĩa tiếng Anh, ví dụ, họ từ, đồng nghĩa, trái nghĩa' },
     { name: '2of12id, AGID (Alan Beale, Kevin Atkinson)', url: 'http://wordlist.aspell.net/', license: 'tự do, giữ thông báo bản quyền', use: 'dạng từ: số nhiều, quá khứ, phân từ, so sánh' },
     { name: 'CMU Pronouncing Dictionary', url: 'https://github.com/cmusphinx/cmudict', license: 'BSD 2 điều khoản', use: 'phiên âm giọng Mỹ để kiểm chéo' },
     { name: 'Britfone (Jose Llarena)', url: 'https://github.com/JoseLlarena/Britfone', license: 'MIT', use: 'phiên âm giọng Anh để kiểm chéo' },
+    { name: 'WikiPron (người đóng góp Wiktionary)', url: 'https://github.com/CUNY-CL/wikipron', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'phiên âm giọng Anh, không ghi trọng âm, cho từ Britfone không có' },
     { name: 'CEFR-J Wordlist 1.5 (Tono Laboratory, TUFS)', url: 'https://github.com/openlanguageprofiles/olp-en-cefrj', license: 'dùng tự do, ghi trích dẫn', use: 'mức CEFR A1–B2' },
     { name: 'Octanove Vocabulary Profile C1/C2', url: 'https://github.com/openlanguageprofiles/olp-en-cefrj', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'mức CEFR C1–C2' },
     { name: 'Google Books Ngram (danh sách 1-gram của orgtre)', url: 'https://github.com/orgtre/google-books-ngram-frequency', license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', use: 'hạng tần suất trong tiếng Anh viết' },

@@ -138,13 +138,19 @@ test('B-08: còn thẻ mới chờ vì giới hạn ngày thì nói rõ, và cho
   await p.waitForSelector('[data-action="start"]');
   assert.match(await p.textContent('.review-start'), /2 thẻ mới \(còn 18 thẻ chờ, mỗi ngày 2 thẻ\)/);
   await p.click('[data-action="start"]');
+  // Chỉ có 2 từ mới, không đủ 3 thẻ xen giữa: lượt này chỉ làm quen, hỏi ở lượt sau
+  for (let i = 0; i < 2; i++) { await p.waitForSelector('[data-action="intro-ok"]'); await p.keyboard.press('Enter'); }
+  await p.waitForSelector('[data-action="continue"]');
+  assert.match(await p.textContent('.review-shell'), /2 từ vừa làm quen sẽ được hỏi ở lượt sau/);
+  await p.click('[data-action="continue"]');
+  await p.click('[data-action="start"]');
   for (let i = 0; i < 2; i++) { await p.waitForSelector('[data-action="flip"]'); await lat(p); await p.keyboard.press('2'); }
   await p.waitForSelector('[data-action="more-new"]');
   assert.match(await p.textContent('.review-shell'), /Còn 18 thẻ mới đang chờ/);
   assert.match(await p.textContent('[data-action="more-new"]'), /Học thêm 5 thẻ mới/);
   await p.click('[data-action="more-new"]');
-  await p.waitForSelector('[data-action="flip"]');
-  assert.match(await p.textContent('.review-counts'), /Còn 5/);
+  await p.waitForSelector('[data-action="intro-ok"]');
+  assert.match(await p.textContent('.review-counts'), /Còn 10/, '5 màn làm quen và 5 lượt hỏi');
   await xong(p);
 });
 
@@ -234,7 +240,13 @@ test('B-04: tạo thẻ từ câu đề còn ___ thì ô Ví dụ để trống 
     getSelection().removeAllRanges(); getSelection().addRange(r);
   });
   await p.waitForSelector('.sel-card-btn:not([hidden])');
+  assert.match(await p.textContent('.sel-card-btn'), /Tra/);
   await p.evaluate(() => document.querySelector('.sel-card-btn').click());
+  await p.waitForSelector('.lk [data-lk-edit]');
+  await p.waitForFunction(() => !/Đang tra/.test(document.querySelector('.lk').textContent));
+  assert.match(await p.textContent('.lk'), /còn chỗ trống \(___\)/);
+  assert.equal(await p.$('.lk__ex'), null, 'câu còn ___ không thành ví dụ trần');
+  await p.click('[data-lk-edit]');
   await p.waitForSelector('#vocab-form');
   assert.equal(await p.inputValue('#vocab-form [name=word]'), 'quarterly');
   assert.equal(await p.inputValue('#vocab-form [name=example]'), '');
@@ -567,8 +579,8 @@ test('C-04: màn "Xong lượt ôn" để qua nửa đêm thì trang tự về l
   await p.waitForSelector('#app-main .page');
   await p.evaluate(() => TA.store.update((s) => {
     s.vocab = []; s.settings.dailyNewLimit = 1; s.settings.extraCard = 'none'; s.settings.notices = [];
-    TA.vocab.add(s, { word: 'one', meaning: 'một', date: '2026-12-20' });
-    TA.vocab.add(s, { word: 'two', meaning: 'hai', date: '2026-12-20' });
+    TA.vocab.add(s, { word: 'one', meaning: 'một', date: '2026-12-20' }).introDone = true;
+    TA.vocab.add(s, { word: 'two', meaning: 'hai', date: '2026-12-20' }).introDone = true;
   }));
   await vaoOn(p);
   await lat(p);

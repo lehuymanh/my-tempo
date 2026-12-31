@@ -95,8 +95,22 @@
   // ---------- Tra lõi (như tools/lib/dict-core.mjs; lõi là tham số cuối, mặc định lõi đã nạp) ----------
   /** Khoá tra: chữ thường, bỏ khoảng trắng thừa, nháy cong → nháy thẳng. */
   const coreKey = (w) => String(w || '').normalize('NFC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+  const stripMarks = (w) => String(w || '').normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
   const arr = (x) => (Array.isArray(x) ? x : x == null || x === '' ? [] : [x]);
   const FORM_SLOTS = ['pl', 's', 'pa', 'pp', 'ing', 'cmp', 'sup'];
+
+  const ACCENTS = new WeakMap();
+  /** Dạng bỏ dấu → [khoá có dấu] (resume → ["résumé"]); dựng một lần cho mỗi lõi. */
+  function accentIndex(core) {
+    if (ACCENTS.has(core)) return ACCENTS.get(core);
+    const m = new Map();
+    for (const k of Object.keys(core.w)) {
+      const bare = stripMarks(k);
+      if (bare !== k) m.set(bare, [...(m.get(bare) || []), k]);
+    }
+    ACCENTS.set(core, m);
+    return m;
+  }
 
   const INDEX = new WeakMap();
   /** Dạng biến đổi → [lemma] (went → ["go"], analyses → ["analysis"]); dựng một lần cho mỗi lõi. */
@@ -131,14 +145,19 @@
     return null;
   }
 
-  /** Mục từ của một từ: chính nó, không có thì lemma của dạng biến đổi. { key, entry, via: 'lemma' | 'form' } | null. */
+  /**
+   * Mục từ của một từ: chính nó, không có thì lemma của dạng biến đổi, rồi khoá có dấu (entree → entrée).
+   * { key, entry, via: 'lemma' | 'form' | 'accent', also?: [khoá có dấu khác để gợi ý] } | null.
+   */
   function entryOf(word, core = current()) {
     if (!core || !core.w) return null;
     const key = coreKey(word);
     if (!key) return null;
     const own = Object.prototype.hasOwnProperty.call(core.w, key) ? core.w[key] : null;
-    if (own) return { key, entry: own, via: 'lemma' };
-    return formEntry(word, core);
+    let hit = own ? { key, entry: own, via: 'lemma' } : formEntry(word, core);
+    const also = (accentIndex(core).get(key) || []).filter((k) => !hit || k !== hit.key);
+    if (!hit && also.length) { const k = also.shift(); hit = { key: k, entry: core.w[k], via: 'accent' }; }
+    return hit && also.length ? { ...hit, also } : hit;
   }
 
   /**
@@ -187,8 +206,9 @@
   }
 
   /**
-   * Mọi thứ lõi biết về một từ: { word, lemma, via, pos: [...], senses: [{ pos, en }], forms, family, synonyms, antonyms,
-   * examples, level, pron: { us, uk } } | null. pos (tuỳ chọn): nghĩa của từ loại này lên đầu.
+   * Mọi thứ lõi biết về một từ: { word, lemma, via, also?, pos: [...], senses: [{ pos, en }], forms, family, synonyms,
+   * antonyms, examples, level, pron: { us, uk, ukw? } } | null. pos (tuỳ chọn): nghĩa của từ loại này lên đầu. pron.ukw:
+   * giọng Anh không ghi trọng âm (WikiPron), chỉ có khi không có uk và chỉ để hiển thị.
    */
   function lookupCore(word, pos = '', core = current()) {
     const hit = entryOf(word, core);
@@ -197,14 +217,15 @@
     const g = e.g && typeof e.g === 'object' ? e.g : {};
     let senses = Object.entries(g).flatMap(([p, list]) => arr(list).map((en) => ({ pos: p, en })));
     if (pos) senses = [...senses.filter((s) => s.pos === pos), ...senses.filter((s) => s.pos !== pos)];
+    const ukw = arr(e.pr && e.pr.ukw).map((x) => `/${x}/`);
     return {
-      word: String(word || '').trim(), lemma: hit.key, via: hit.via,
+      word: String(word || '').trim(), lemma: hit.key, via: hit.via, ...(hit.also ? { also: hit.also } : {}),
       pos: arr(e.p), senses,
       forms: formsOf(hit.key, core),
       family: familyOf(hit.key, core),
       synonyms: arr(e.sy), antonyms: arr(e.an), examples: arr(e.x),
       level: levelOf(hit.key, core),
-      pron: { us: pronOf(hit.key, 'us', core), uk: pronOf(hit.key, 'uk', core) },
+      pron: { us: pronOf(hit.key, 'us', core), uk: pronOf(hit.key, 'uk', core), ...(ukw.length ? { ukw } : {}) },
     };
   }
 
@@ -312,7 +333,8 @@
       for (const f of TA.vocab.inflections(word)) formSet.add(coreKey(f));
     }
     const forms = [...formSet].filter(Boolean);
-    const matchRe = new RegExp(`\\b(?:${forms.map(escRe).join('|')})\\b`, 'i');
+    // \b chỉ hiểu A–Z nên trượt với résumé, café: biên là chữ cái và số Unicode
+    const matchRe = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${forms.map(escRe).join('|')})(?![\\p{L}\\p{N}_])`, 'iu');
     const cands = [];
     const seen = new Set();
     const pushSent = (rawText, from) => {

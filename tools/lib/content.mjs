@@ -995,14 +995,20 @@ export function check(entries, { root = ROOT } = {}) {
       }
     };
 
-    const seenWords = new Set();
+    const seenWords = new Map();
     const filled = filledBlanks(j);
     (j.vocab || []).forEach((v, i) => {
       const k = fold(v.word);
-      if (seenWords.has(k)) E(`từ "${v.word}" bị lặp trong buổi`, `/vocab/${i}`);
-      seenWords.add(k);
-      if (allWords.has(k) && allWords.get(k) !== e.id) W(`từ "${v.word}" đã có ở buổi ${allWords.get(k)} — ứng dụng sẽ bỏ qua bản trùng`, `/vocab/${i}`);
-      else allWords.set(k, e.id);
+      // Đồng tự là hai từ (cùng luật TA.vocab.sameWord): address (n)/(v), résumé/resume. Thiếu loại từ ở một bên thì vẫn là trùng.
+      const me = { id: e.id, spelled: String(v.word || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim(), pos: v.pos || '' };
+      const isSame = (o) => o.spelled === me.spelled && (!o.pos || !me.pos || o.pos === me.pos);
+      const here = seenWords.get(k) || [];
+      if (here.some(isSame)) E(`từ "${v.word}" bị lặp trong buổi`, `/vocab/${i}`);
+      seenWords.set(k, [...here, me]);
+      const before = allWords.get(k) || [];
+      const prior = before.find((o) => o.id !== e.id && isSame(o));
+      if (prior) W(`từ "${v.word}" đã có ở buổi ${prior.id} — ứng dụng sẽ bỏ qua bản trùng`, `/vocab/${i}`);
+      else allWords.set(k, [...before, me]);
       const wp = wordProblem(v.word);
       if (wp) W(`từ "${v.word}" ${wp}: sửa "word" trước khi người học ôn (word là khoá đồng bộ)`, `/vocab/${i}`);
       // Câu ví dụ nên chứa từ (chấp nhận biến thể: so khớp 4 ký tự đầu của bất kỳ từ ≥ 3 ký tự trong cụm)

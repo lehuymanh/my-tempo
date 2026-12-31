@@ -145,7 +145,7 @@
    * thay cho tìm tuyến tính từng từ. Cùng một từ: ưu tiên thẻ thật hơn thẻ mẫu.
    */
   function vocabIndex(state) {
-    // byWord: chỉ mục "người học đã có từ này" theo luật chung TA.vocab.sameWord (U.fold giống hệt, hoặc cùng wordKey và loại từ tương thích);
+    // byWord: chỉ mục "người học đã có từ này" theo luật chung TA.vocab.sameWord (cùng chữ giữ dấu, loại từ và senseTag không chỏi nhau);
     // khoá nhận diện thẻ lớp vẫn là contentKey (byKey), không đổi
     const idx = { byKey: new Map(), byWord: TA.vocab.wordIndex([]) };
     for (const c of state.vocab) idxAdd(idx, c);
@@ -157,9 +157,49 @@
     idx.byWord.add(c);
   }
 
-  function syncVocab(state, cs, s, report, idx) {
-    for (const v of cs.vocab || []) {
-      const key = `v:${cs.id}:${U.fold(v.word)}`;
+  /**
+   * Khoá nội dung của từng mục từ, theo buổi: "v:<buổi>:<từ bỏ dấu>". Mục cùng khoá với mục khác (address n / v,
+   * résumé / resume) thêm đuôi "#<loại từ>". Thẻ đã có giữ đúng khoá của nó khi buổi thêm đồng tự hay đổi thứ tự,
+   * nên khoá đã phát hành không đổi và lịch ôn không bị chuyển sang nghĩa khác.
+   */
+  function vocabKeys(state, content) {
+    const family = new Map();   // khoá không đuôi → các thẻ đang giữ khoá đó
+    for (const c of state.vocab) {
+      if (!c.contentKey) continue;
+      const base = c.contentKey.replace(/#(?:n|v|adj|adv|prep|conj|phr|x)\d*$/, '');
+      if (!family.has(base)) family.set(base, []);
+      family.get(base).push(c);
+    }
+    const ident = (x) => `${TA.vocab.accentKey(x.word)}|${TA.vocab.normPos(x.pos)}`;
+    // Lượt 1: đúng nội dung đã đồng bộ; lượt 2: đúng chữ (giữ dấu) và loại từ
+    const matches = [(c, v) => !!v.hash && c.contentHash === v.hash, (c, v) => ident(c) === ident(v)];
+    return new Map(content.sessions.map((cs) => {
+      const list = cs.vocab || [];
+      const bases = list.map((v) => `v:${cs.id}:${U.fold(v.word)}`);
+      const keys = new Array(list.length);
+      const used = new Set();
+      const take = (i, k) => { keys[i] = k; used.add(k); };
+      for (const match of matches) {
+        list.forEach((v, i) => {
+          if (keys[i]) return;
+          const hit = (family.get(bases[i]) || []).find((c) => !used.has(c.contentKey) && match(c, v));
+          if (hit) take(i, hit.contentKey);
+        });
+      }
+      list.forEach((v, i) => {
+        if (keys[i]) return;
+        const suffix = `${bases[i]}#${TA.vocab.normPos(v.pos) || 'x'}`;
+        let k = bases[i];
+        for (let n = 1; used.has(k); n++) k = n === 1 ? suffix : `${suffix}${n}`;
+        take(i, k);
+      });
+      return [cs, keys];
+    }));
+  }
+
+  function syncVocab(state, cs, s, report, idx, keys) {
+    for (const [i, v] of (cs.vocab || []).entries()) {
+      const key = keys[i];
       if (ignored(state, key)) continue;
       const fields = {
         word: v.word, meaning: v.meaning || '', ipa: v.ipa || '', pos: v.pos || '',
@@ -174,6 +214,7 @@
           const mine = existing.dict && !existing.contentDict ? existing.dict : null;
           // `note` (mẹo nhớ) chỉ ghi khi nội dung có, để không xoá mẹo người học tự viết
           Object.assign(existing, fields, v.note ? { note: v.note } : {}, { contentHash: v.hash, updatedAt: new Date().toISOString() });
+          delete existing.meaningLang; // nghĩa của nội dung lớp là tiếng Việt
           TA.vocab.applyMedia(existing, media);
           if (media.dict) existing.contentDict = true;
           else { delete existing.contentDict; if (mine) existing.dict = mine; }
@@ -315,11 +356,11 @@
    * bài chưa làm, bài chép chính tả chưa chép câu nào và chưa sửa mốc. Buổi bị xoá khỏi content/
    * thì giữ nguyên. Chạy trước vòng đồng bộ để từ chuyển sang buổi khác không bị coi là trùng rồi mất.
    */
-  function prune(state, content, report) {
+  function prune(state, content, report, keys) {
     const ids = new Set(content.sessions.map((c) => c.id));
     const live = new Set();
     for (const c of content.sessions) {
-      for (const v of c.vocab || []) live.add(`v:${c.id}:${U.fold(v.word)}`);
+      for (const k of keys.get(c)) live.add(k);
       for (const e of c.exercises || []) live.add(`e:${c.id}:${e.id}`);
       for (const d of c.dictations || []) if (d && d.id) live.add(`d:${c.id}:${d.id}`);
     }
@@ -354,12 +395,14 @@
     if (!content || !Array.isArray(content.sessions)) return report;
     if (!force && state.contentSync.hash === content.hash) return report;
 
-    prune(state, content, report);
+    // Tính một lần trước khi gỡ, để gỡ và đồng bộ dùng cùng một bộ khoá
+    const keys = vocabKeys(state, content);
+    prune(state, content, report, keys);
     const idx = vocabIndex(state);
     for (const cs of content.sessions) {
       // s = null khi người học đã xoá buổi: từ, bài và bài chép chính tả còn giữ vẫn được cập nhật
       const s = syncSession(state, cs, report);
-      syncVocab(state, cs, s, report, idx);
+      syncVocab(state, cs, s, report, idx, keys.get(cs));
       syncExercises(state, cs, s, report);
       syncDictations(state, cs, s, report);
     }

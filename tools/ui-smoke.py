@@ -28,6 +28,7 @@ DEFAULT_ROUTES = [
     "#/practice",  # tên cũ, vẫn mở Đề & sách
     "#/calendar",
     "#/review",
+    "#/kham-tu",
     "#/settings",
     "#/sw",
     "#/visual-dict",

@@ -21,7 +21,8 @@
 
   const MAX_LEN = 60;
   const MAX_WORDS = 4;
-  const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
+  // Chữ Latin có dấu của từ mượn (résumé, café); đ, ơ, ạ của tiếng Việt vẫn bị loại
+  const WORD_RE = /^[A-Za-zéèêàâçîïôûüñ]+(?:['\- ][A-Za-zéèêàâçîïôûüñ]+)*$/;
   const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
   const REF_KINDS = new Set(['quiz', 'exam', 'dictation', 'sw-speaking', 'sw-writing', 'mistake']);
   const PAPERS = new Set(['lined', 'dot', 'cornell', 'plain']);
@@ -309,7 +310,7 @@
     if (!full || !sel || full.length <= sel.length + 2) return '';
     const chunks = full.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
     const re = !sel.includes(' ')
-      ? new RegExp(`(?:^|[^A-Za-z0-9'])${escRe(sel)}(?=$|[^A-Za-z0-9'])`, 'i')
+      ? new RegExp(`(?:^|[^\\p{L}\\p{N}'])${escRe(sel)}(?=$|[^\\p{L}\\p{N}'])`, 'iu')
       : new RegExp(escRe(sel).replace(/\s+/g, '\\s+'), 'i');
     // Câu đề còn chỗ trống ("(131) ___", "-------") không làm ví dụ được: tìm câu khác, không có thì để trống
     const hit = chunks.find((c) => re.test(c) && !/_{2,}|-{4,}/.test(c));

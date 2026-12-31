@@ -18,6 +18,7 @@
     'mot-nguon': { label: 'một nguồn', chip: 'chip--outline', icon: 'info' },
     'xem-lai': { label: 'xem lại', chip: 'chip--warn', icon: 'alert' },
   };
+  const UKW_LABEL = 'WikiPron · không ghi trọng âm';
   // Các ô chọn nghĩa nằm trong <form> của panel nhưng gắn vào một form không có thật: không lọt vào TA.ui.formValues
   const NO_FORM = 'nhip-dict-khong-luu';
 
@@ -214,9 +215,17 @@
   /** Phiên âm đối chiếu của lõi (không lưu vào thẻ): "Mỹ /…/ (CMUdict) · Anh /…/ (Britfone)". */
   function pronLine(core) {
     const pr = core && core.pron;
-    if (!pr || (!pr.us.length && !pr.uk.length)) return '';
+    const ukw = (pr && !pr.uk.length && pr.ukw) || [];
+    if (!pr || (!pr.us.length && !pr.uk.length && !ukw.length)) return '';
     const part = (list, name, src) => (list.length ? html`<span>${name} <span lang="en">${list.slice(0, 2).join(', ')}</span> ${srcTag(src)}</span>` : '');
-    return html`<p class="dict-aside">Phiên âm đối chiếu: ${part(pr.us, 'Mỹ', 'cmudict')}${pr.us.length && pr.uk.length ? ' · ' : ''}${part(pr.uk, 'Anh', 'britfone')}</p>`;
+    const loose = ukw.length ? html`<span>Anh <span lang="en">${ukw.slice(0, 2).join(', ')}</span> <span class="dict-src">${UKW_LABEL}</span></span>` : '';
+    return html`<p class="dict-aside">Phiên âm đối chiếu: ${part(pr.us, 'Mỹ', 'cmudict')}${pr.us.length && (pr.uk.length || ukw.length) ? ' · ' : ''}${part(pr.uk, 'Anh', 'britfone')}${loose}</p>`;
+  }
+
+  /** Gợi ý từ cùng chữ khác dấu (resume → résumé). */
+  function alsoLine(core) {
+    const also = (core && core.also) || [];
+    return also.length ? html`<p class="small" data-dict-also-line>Có thể bạn muốn: ${also.map((w, i) => html`${i ? ', ' : ''}<button type="button" class="link-btn" data-dict-also="${w}" lang="en">${w}</button>`)}</p>` : '';
   }
 
   /** Thẻ kết quả tra từ điển (TA.wordTools.dict); forms.js gắn sự kiện data-dict-*. */
@@ -237,6 +246,7 @@
       </div>`;
     if (!d && !learner && !sessionEx.length) {
       return html`<section class="dict-entry" aria-label="Kết quả tra từ điển">${head}
+        ${alsoLine(core)}
         ${visualStrip(word, { actions: true })}
         <p class="small muted">Từ điển trên máy chưa có “<span lang="en">${word}</span>”${online ? '. Bấm “Tra trực tuyến” để tìm trên Wiktionary.' : '.'}</p>
         ${extBar(word)}</section>`;
@@ -251,6 +261,7 @@
         </label>`)}
       </fieldset>` : '';
     return html`<section class="dict-entry" aria-label="Kết quả tra từ điển cho “${word}”">${head}
+      ${alsoLine(core)}
       ${visualStrip(word, { actions: true })}
       ${learnerSection(learner, { actions: true })}
       ${sessionExSection(sessionEx, { actions: true })}

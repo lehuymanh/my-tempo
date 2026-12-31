@@ -29,8 +29,8 @@
   const MSG_EMPTY = 'Gõ một từ tiếng Anh để tra.';
   const MSG_BAD = 'Chỉ tra được từ hoặc cụm từ tiếng Anh: chữ cái, dấu cách, dấu nháy và gạch nối, tối đa 60 ký tự.';
 
-  // Từ tra: chữ cái tiếng Anh, giữa các cụm chữ có đúng một dấu cách, dấu nháy hoặc gạch nối
-  const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
+  // Từ tra: chữ cái tiếng Anh (kể cả dấu của từ mượn: résumé), giữa các cụm chữ đúng một dấu cách, dấu nháy hoặc gạch nối
+  const WORD_RE = /^[A-Za-zéèêàâçîïôûüñ]+(?:['\- ][A-Za-zéèêàâçîïôûüñ]+)*$/;
   // Dấu câu, ký hiệu và khoảng trắng ở hai đầu vùng bôi đen ("reimburse," → reimburse); chữ có dấu (tiếng Việt) giữ nguyên
   const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
 
@@ -118,6 +118,11 @@
     try { const st = TA.store.get(); m = st && st.settings && st.settings.mw; } catch { /* kho chưa nạp */ }
     m = m && typeof m === 'object' ? m : {};
     return { fab: m.fab !== false, selection: m.selection !== false, site: SITE_KEYS.includes(m.site) ? m.site : 'mw' };
+  }
+
+  /** Ô tra tại chỗ đang bật: nút "Tra" thay cho biểu tượng cạnh chữ bôi đen. */
+  function inlineLookup() {
+    try { return !!(TA.lookup && TA.srs.up(TA.store.get()).lookupInline); } catch { return false; }
   }
 
   /** Đang ở phòng thi ở chế độ Thi thật hoặc phòng luyện Speaking/Writing (giữ yên tĩnh, không tra từ điển). */
@@ -604,7 +609,7 @@
   }
 
   function updateSel() {
-    if (!settings().selection || locked() || !document.body) { hideSel(); return; }
+    if (!settings().selection || inlineLookup() || locked() || !document.body) { hideSel(); return; }
     const sel = window.getSelection && window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount || selInForbidden(sel)) { hideSel(); return; }
     const word = fromSelection(sel.toString());

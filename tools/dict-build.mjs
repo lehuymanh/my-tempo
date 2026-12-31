@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { createClient, NetError } from './lib/wikimedia.mjs';
 import { readZip } from './lib/zip.mjs';
 import { xlsxToMarkdown } from './lib/xlsx.mjs';
-import { fromArpabet, fromBritfone, validateIpa } from './lib/ipa.mjs';
-import { serializeCore, CORE_VERSION } from './lib/dict-core.mjs';
+import { fromArpabet, fromBritfone, normalizeIpa, validateIpa } from './lib/ipa.mjs';
+import { serializeCore, stripMarks, CORE_VERSION } from './lib/dict-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,12 +23,20 @@ export const SOURCE_HOSTS = ['github.com', 'objects.githubusercontent.com', 'rel
 const NGSL_SITE = 'https://www.newgeneralservicelist.com';
 /**
  * Nguồn: need = tệp cần (tên có thể gặp trong thư mục nguồn, theo thứ tự); download = tải gì, lưu tên gì.
- * optional: thiếu vẫn dựng được (chỉ thiếu trường tương ứng).
+ * optional: thiếu vẫn dựng được (chỉ thiếu trường tương ứng). extra: nguồn bổ sung, báo thiếu riêng (missingExtra).
  */
 export const SOURCES = [
   {
-    id: 'oewn', name: 'Open English WordNet 2024 (WNDB)', version: '2024', license: 'CC BY 4.0', home: 'https://github.com/globalwordnet/english-wordnet',
-    need: [{ key: 'dir', dir: true, probe: 'data.noun', find: ['oewn2024', 'oewn/oewn2024', 'english-wordnet-2024/oewn2024'] }],
+    id: 'oewn', name: 'Open English WordNet 2026 (WNDB)', version: '2026', license: 'CC BY 4.0', home: 'https://github.com/globalwordnet/english-wordnet',
+    // Có bản cũ vẫn tải bản 2026; không tải được thì dựng bằng bản 2024 (phiên bản ghi theo tên thư mục)
+    prefer: /2026$/,
+    need: [{ key: 'dir', dir: true, probe: 'data.noun', find: ['oewn2026', 'oewn/oewn2026', 'english-wordnet-2026/oewn2026', 'oewn2024', 'oewn/oewn2024', 'english-wordnet-2024/oewn2024'] }],
+    download: [{ url: 'https://github.com/globalwordnet/english-wordnet/releases/download/2026-edition/english-wordnet-2026.zip', save: 'english-wordnet-2026.zip', unzip: true }],
+  },
+  {
+    id: 'oewn-cnt', name: 'Open English WordNet 2024, tệp cntlist (số lần gắn nghĩa; gói 2026 không kèm)', version: '2024', license: 'CC BY 4.0', home: 'https://github.com/globalwordnet/english-wordnet',
+    optional: true, extra: true,
+    need: [{ key: 'cntlist', find: ['oewn2024/cntlist', 'oewn/oewn2024/cntlist', 'english-wordnet-2024/oewn2024/cntlist', 'cntlist'] }],
     download: [{ url: 'https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.zip', save: 'english-wordnet-2024.zip', unzip: true }],
   },
   {
@@ -59,6 +67,12 @@ export const SOURCES = [
       { url: 'https://raw.githubusercontent.com/JoseLlarena/Britfone/master/britfone.main.3.0.1.csv', save: 'britfone.main.3.0.1.csv' },
       { url: 'https://raw.githubusercontent.com/JoseLlarena/Britfone/master/README.md', save: 'britfone-README.md' },
     ],
+  },
+  {
+    id: 'wikipron', name: 'WikiPron, tiếng Anh–Anh (broad), trích từ Wiktionary', version: 'CUNY-CL/wikipron master', license: 'CC BY-SA 4.0', home: 'https://github.com/CUNY-CL/wikipron',
+    optional: true, extra: true,
+    need: [{ key: 'tsv', find: ['eng_latn_uk_broad.tsv', 'wikipron/eng_latn_uk_broad.tsv'] }],
+    download: [{ url: 'https://raw.githubusercontent.com/CUNY-CL/wikipron/master/data/scrape/tsv/eng_latn_uk_broad.tsv', save: 'eng_latn_uk_broad.tsv' }],
   },
   {
     id: 'cefrj', name: 'CEFR-J Wordlist (Tono Laboratory, TUFS; qua Open Language Profiles)', version: '1.5', license: 'dùng tự do (cả thương mại), phải trích dẫn', home: 'https://github.com/openlanguageprofiles/olp-en-cefrj',
@@ -168,10 +182,10 @@ export function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
-/** Khoá lemma: chữ thường, nháy thẳng, một dấu cách; chỉ chữ cái, nháy, gạch nối, dấu cách. Không hợp lệ → ''. */
+/** Khoá lemma: chữ thường, nháy thẳng, một dấu cách; chỉ chữ Latin (kể cả có dấu), nháy, gạch nối, dấu cách. Không hợp lệ → ''. */
 export function lemmaKey(w) {
   const k = String(w || '').normalize('NFC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
-  return /^[a-z](?:[a-z' -]*[a-z])?$/.test(k) ? k : '';
+  return /^\p{Script=Latin}(?:[\p{Script=Latin}' -]*\p{Script=Latin})?$/u.test(k) ? k : '';
 }
 
 const APP_POS = ['n', 'v', 'adj', 'adv', 'prep', 'conj'];
@@ -213,13 +227,18 @@ export function parseGoogleBooks(text) {
   return out;
 }
 
+/** Tệp văn bản UTF-8; không phải UTF-8 hợp lệ thì đọc windows-1252 (TSL gốc ghi é là byte 0xE9). */
+function decodeText(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+
 /** Danh sách từ TSL, NGSL, BSL, NAWL (.csv hoặc .xlsx): cột lemma/word/headword; hạng = cột rank hoặc thứ tự hàng. */
 export function parseWordList(buf, name) {
   let rows;
   if (/\.xlsx$/i.test(name)) {
     const x = xlsxToMarkdown(buf);
     rows = ((x.sheets.find((s) => !s.hidden) || x.sheets[0] || {}).rows || []).map((r) => r.map((c) => (c ? String(c.text || '') : '')));
-  } else rows = parseCsv(buf.toString('utf8'));
+  } else rows = parseCsv(decodeText(buf));
   // Hàng tiêu đề: có ô đúng là Lemma, Word, Headword (dòng tên danh sách như "TSL 1.2" ở trên thì bỏ qua)
   const isHead = (c) => /^(lemma|word|headword)s?$/i.test(String(c).trim());
   const hi = rows.findIndex((r) => r.some(isHead));
@@ -355,8 +374,11 @@ const PTR_FILE = { n: 'n', v: 'v', a: 'a', s: 'a', r: 'r' };
 const SENSE_TYPE = { 1: 'n', 2: 'v', 3: 'a', 4: 'r', 5: 'a' };
 const cleanWord = (w) => w.replace(/\([a-z]+\)$/, '').replace(/_/g, ' ').toLowerCase();
 
-/** Đọc thư mục WNDB: { synsets: Map(filePos+offset → synset), index: { n|v|a|r: Map(lemma → [offset…]) }, count(lemma, key), exc }. */
-export function loadWordNet(dir) {
+/**
+ * Đọc thư mục WNDB: { synsets: Map(filePos+offset → synset), index: { n|v|a|r: Map(lemma → [offset…]) }, count(lemma, key), exc }.
+ * cntlist: tệp số lần gắn nghĩa dùng khi thư mục không kèm (OEWN 2026).
+ */
+export function loadWordNet(dir, { cntlist = '' } = {}) {
   const synsets = new Map();
   for (const [name, fp] of Object.entries(FILE_POS)) {
     for (const line of fs.readFileSync(path.join(dir, `data.${name}`), 'utf8').split('\n')) {
@@ -369,9 +391,7 @@ export function loadWordNet(dir) {
       const raw = [];
       for (let k = 0; k < wCnt; k++, i += 2) raw.push(head[i].replace(/\([a-z]+\)$/, ''));
       const words = raw.map(cleanWord);
-      // OEWN 2024 (WNDB): số thứ tự từ trong con trỏ từ vựng (+, !, \) đếm theo các thành viên SẮP XẾP theo mã ký tự của
-      // lemma gốc, không theo thứ tự trên dòng (đo trên 74.646 liên kết phái sinh: 99,2% nối hai từ cùng gốc, so với 61%)
-      const ptrWords = raw.slice().sort().map(cleanWord);
+      const sortedWords = raw.slice().sort().map(cleanWord);
       const pCnt = parseInt(head[i], 10);
       i++;
       const ptrs = [];
@@ -379,9 +399,22 @@ export function loadWordNet(dir) {
         const st = head[i + 3] || '0000';
         ptrs.push({ sym: head[i], key: `${PTR_FILE[head[i + 2]]}${head[i + 1]}`, src: parseInt(st.slice(0, 2), 16), tgt: parseInt(st.slice(2), 16) });
       }
-      synsets.set(`${fp}${head[0]}`, { key: `${fp}${head[0]}`, type: head[2], words, ptrWords, ptrs, gloss });
+      synsets.set(`${fp}${head[0]}`, { key: `${fp}${head[0]}`, type: head[2], words, sortedWords, ptrs, gloss });
     }
   }
+  // Số thứ tự từ trong con trỏ từ vựng (+, !, \) đếm theo thứ tự trên dòng (OEWN 2026) hoặc theo lemma gốc đã sắp theo mã ký
+  // tự (OEWN 2024): chọn cách nối được nhiều cặp phái sinh cùng gốc hơn (đo: 96% so với 58% ở cả hai bản)
+  let bySort = 0, byLine = 0;
+  for (const s of synsets.values()) {
+    for (const p of s.ptrs) {
+      const t = p.sym === '+' && p.src && p.tgt ? synsets.get(p.key) : null;
+      if (!t) continue;
+      const fits = (k) => { const a = s[k][p.src - 1], b = t[k][p.tgt - 1]; return a && b && sameFamily(a, b) ? 1 : 0; };
+      bySort += fits('sortedWords');
+      byLine += fits('words');
+    }
+  }
+  for (const s of synsets.values()) s.ptrWords = bySort > byLine ? s.sortedWords : s.words;
   const index = {};
   for (const [name, fp] of Object.entries(FILE_POS)) {
     const m = new Map();
@@ -395,8 +428,10 @@ export function loadWordNet(dir) {
   }
   // Số lần gắn nghĩa: cntlist theo khoá nghĩa (index.sense nối khoá nghĩa với synset)
   const cnt = new Map();
-  if (exists(path.join(dir, 'cntlist'))) {
-    for (const line of fs.readFileSync(path.join(dir, 'cntlist'), 'utf8').split('\n')) {
+  const own = path.join(dir, 'cntlist');
+  const cntFile = exists(own) ? own : cntlist;
+  if (cntFile) {
+    for (const line of fs.readFileSync(cntFile, 'utf8').split('\n')) {
       const p = line.trim().split(' ');
       if (p.length >= 2 && /^\d+$/.test(p[0])) cnt.set(p[1], Number(p[0]));
     }
@@ -456,17 +491,17 @@ const POS_ORDER = (p) => (APP_POS.indexOf(p) < 0 ? 9 : APP_POS.indexOf(p));
 const cut = (s, n) => { const t = s.replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n - 1); return `${c.slice(0, Math.max(c.lastIndexOf(' '), n - 20)).replace(/[,;:\s]+$/, '')}…`; };
 
 /** Giới hạn của lõi (để tệp nằm trong 2–5 MB). */
-export const LIMITS = { family: 8, synonyms: 8, antonyms: 6, gloss: 120, sensesFirst: 2, sensesOther: 1, posWithGloss: 3, examples: 2, example: 90 };
+export const LIMITS = { family: 8, synonyms: 8, antonyms: 6, gloss: 120, sensesFirst: 2, sensesOther: 1, posWithGloss: 3, examples: 2, example: 90, pronW: 2 };
 
 /**
- * Dựng đối tượng lõi từ các nguồn đã đọc. s: { wn?, two?, agid?, cmu?, brit?, cefr?, gb?, lists?: { tsl, ngsl, bsl, nawl },
+ * Dựng đối tượng lõi từ các nguồn đã đọc. s: { wn?, two?, agid?, cmu?, brit?, wiki?, cefr?, gb?, lists?: { tsl, ngsl, bsl, nawl },
  * content?: [từ…] }. Trả { core, stats }.
  */
 export function buildCore(s, { sources = {} } = {}) {
   const wn = s.wn || null;
   const two = s.two || new Map(), agid = s.agid || new Map(), cefr = s.cefr || new Map(), gb = s.gb || new Map();
   const lists = s.lists || {};
-  const cmu = s.cmu || new Map(), brit = s.brit || new Map();
+  const cmu = s.cmu || new Map(), brit = s.brit || new Map(), wiki = s.wiki || new Map();
   const isOewn = (w) => !!(wn && ['n', 'v', 'a', 'r'].some((p) => wn.index[p].has(w)));
   const english = (w) => isOewn(w) || two.has(w) || cefr.has(w) || cmu.has(w);
   // Từ thông dụng (2of12id: có trong ít nhất 2/12 từ điển; CEFR; Google Books 10.000): lọc đồng nghĩa, họ từ hiếm
@@ -504,18 +539,21 @@ export function buildCore(s, { sources = {} } = {}) {
     for (const k of [w, formOf.get(w)].filter(Boolean)) if (!gbBest.has(k) || gbBest.get(k) > r) gbBest.set(k, r);
   }
 
-  const stats = { lemmas: 0, pos: 0, forms: 0, uncountable: 0, family: 0, synonyms: 0, antonyms: 0, glosses: 0, examples: 0, cefr: 0, gb: 0, us: 0, uk: 0, fromContent };
+  const stats = { lemmas: 0, pos: 0, forms: 0, uncountable: 0, family: 0, synonyms: 0, antonyms: 0, glosses: 0, examples: 0, cefr: 0, gb: 0, us: 0, uk: 0, ukw: 0, fromContent };
   const listKey = { tsl: 't', ngsl: 'ng', bsl: 'b', nawl: 'nw' };
   const w = {};
   for (const k of [...lemmas.keys()].sort()) {
     const e = {};
+    // Mục có dấu (résumé) mà WordNet chỉ ghi dạng không dấu: tra theo dạng đó, chỉ lấy danh từ ("resume" động từ là từ khác)
+    const nounOnly = !!wn && !isOewn(k) && stripMarks(k) !== k;
+    const wk = nounOnly ? stripMarks(k) : k;
     // Từ loại: WordNet (xếp theo số lần gắn nghĩa), CEFR, 2of12id/AGID
     const score = new Map();
     if (wn) {
       for (const [fp, p] of [['n', 'n'], ['v', 'v'], ['a', 'adj'], ['r', 'adv']]) {
-        const keys = wn.index[fp].get(k);
+        const keys = nounOnly && p !== 'n' ? null : wn.index[fp].get(wk);
         if (!keys) continue;
-        score.set(p, (score.get(p) || 0) + 1 + keys.reduce((a, key) => a + wn.count(k, key), 0));
+        score.set(p, (score.get(p) || 0) + 1 + keys.reduce((a, key) => a + wn.count(wk, key), 0));
       }
     }
     // Từ loại có trong CEFR-J/Octanove lên trước (despite: giới từ, dù WordNet chỉ có danh từ)
@@ -527,15 +565,17 @@ export function buildCore(s, { sources = {} } = {}) {
     // Dạng biến đổi: 2of12id → AGID → WordNet .exc (chỉ dạng bất quy tắc, làm biến thể)
     let f = coreForms(two.get(k) || agid.get(k), k);
     if (!f && wn && wn.exc.has(k)) f = { x: [...wn.exc.get(k)].sort() };
+    if (!f && nounOnly && (coreForms(two.get(wk) || agid.get(wk), wk) || {}).pl === `${wk}s`) f = { pl: `${k}s` };
     if (f && f.u && pos[0] !== 'n') { delete f.u; if (!Object.keys(f).length) f = null; } // "không đếm được" chỉ cho từ chính là danh từ
     if (f) { e.f = f; stats.forms++; if (f.u) stats.uncountable++; }
     const inflected = new Set([k, ...Object.values(f || {}).flat().filter((x) => typeof x === 'string')]);
+    if (nounOnly) [...inflected].forEach((x) => inflected.add(stripMarks(x)));
     // Từ chức năng (CEFR chỉ ghi mạo từ, đại từ, số từ, trợ động từ…): nghĩa WordNet của chúng là nghĩa khác hẳn
     // (a = angstrom, it = công nghệ thông tin) nên không lấy
     const functionWord = cefr.has(k) && !cefr.get(k).pos.size;
     if (wn && !functionWord) {
       // Synset của từng từ loại: nghĩa nhiều lần gắn (cntlist) trước, cùng số lần thì theo thứ tự của index
-      const sensesOf = (fp) => (wn.index[fp].get(k) || []).map((key, i) => ({ key, i, c: wn.count(k, key) })).sort((a, b) => b.c - a.c || a.i - b.i);
+      const sensesOf = (fp) => (wn.index[fp].get(wk) || []).map((key, i) => ({ key, i, c: wn.count(wk, key) })).sort((a, b) => b.c - a.c || a.i - b.i);
       // Họ từ: liên kết trực tiếp, rồi liên kết của các từ đó khi chung gốc ≥ 5 chữ
       const fam = new Map();
       const direct = [...(wn.links.get(k) || new Map()).values()];
@@ -544,6 +584,7 @@ export function buildCore(s, { sources = {} } = {}) {
       const family = [...fam.values()]
         .filter(([x, p]) => x !== k && !/[ -]/.test(x) && sameFamily(k, x) && (!inflected.has(x) || p === 'n') && APP_POS.includes(p) && common(x))
         .sort((a, b) => POS_ORDER(a[1]) - POS_ORDER(b[1]) || (gbBest.get(a[0]) || 1e9) - (gbBest.get(b[0]) || 1e9) || a[0].localeCompare(b[0]))
+        .filter(([x], i, all) => all.findIndex(([y]) => y === x) === i) // một từ một lần, giữ từ loại đứng đầu
         .slice(0, LIMITS.family);
       if (family.length) { e.fa = family; stats.family++; }
       // Đồng nghĩa: các từ cùng synset, nghĩa thường gặp trước; trong một nghĩa theo số lần gắn nghĩa (cntlist). Chỉ lấy
@@ -551,7 +592,7 @@ export function buildCore(s, { sources = {} } = {}) {
       const cands = [];
       for (const p of pos) {
         const fp = { n: 'n', v: 'v', adj: 'a', adv: 'r' }[p];
-        if (!fp) continue;
+        if (!fp || (nounOnly && p !== 'n')) continue;
         sensesOf(fp).slice(0, 4).forEach(({ key, c }, r) => {
           const syn = wn.synsets.get(key);
           if (!syn || (r > 0 && !c)) return;
@@ -574,7 +615,7 @@ export function buildCore(s, { sources = {} } = {}) {
       const g = {};
       const examples = [];
       const hasWord = (t) => [...inflected].some((x) => new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(t));
-      pos.filter((p) => ['n', 'v', 'adj', 'adv'].includes(p)).slice(0, LIMITS.posWithGloss).forEach((p, pi) => {
+      pos.filter((p) => (nounOnly ? p === 'n' : ['n', 'v', 'adj', 'adv'].includes(p))).slice(0, LIMITS.posWithGloss).forEach((p, pi) => {
         const fp = { n: 'n', v: 'v', adj: 'a', adv: 'r' }[p];
         const defs = [];
         sensesOf(fp).map((x) => x.key).slice(0, 3).forEach((key, r) => {
@@ -605,6 +646,12 @@ export function buildCore(s, { sources = {} } = {}) {
     const uk = conv(brit.get(k), fromBritfone, 'uk');
     if (us.length) { pr.us = us; stats.us++; }
     if (uk.length) { pr.uk = uk; stats.uk++; }
+    else {
+      // WikiPron không ghi trọng âm: để riêng ở pr.ukw, chỉ hiển thị, không làm nhân chứng kiểm chéo hay điền vào thẻ
+      const joined = (p) => normalizeIpa(p.replace(/\s+/g, ''), { accent: 'uk' });
+      const ukw = conv(wiki.get(k), joined, 'uk').slice(0, LIMITS.pronW);
+      if (ukw.length) { pr.ukw = ukw; stats.ukw++; }
+    }
     if (Object.keys(pr).length) e.pr = pr;
     if (!Object.keys(e).length) continue;
     w[k] = e;
@@ -612,7 +659,7 @@ export function buildCore(s, { sources = {} } = {}) {
   }
   const src = {};
   for (const [id, v] of Object.entries(sources)) if (v) src[id] = v;
-  const core = { v: CORE_VERSION, src, n: { lemmas: stats.lemmas, forms: stats.forms, family: stats.family, synonyms: stats.synonyms, glosses: stats.glosses, cefr: stats.cefr, gb: stats.gb, us: stats.us, uk: stats.uk }, w };
+  const core = { v: CORE_VERSION, src, n: { lemmas: stats.lemmas, forms: stats.forms, family: stats.family, synonyms: stats.synonyms, glosses: stats.glosses, cefr: stats.cefr, gb: stats.gb, us: stats.us, uk: stats.uk, ukw: stats.ukw }, w };
   return { core, stats };
 }
 
@@ -636,6 +683,17 @@ export function parseBritfone(text) {
     if (!m || m[1].includes('_')) continue;
     const k = m[1].toLowerCase();
     out.set(k, [...(out.get(k) || []), m[2].trim()]);
+  }
+  return out;
+}
+
+/** WikiPron TSV ("word<tab>p l a ʊ"): Map từ → [phiên âm…]; bỏ mục viết hoa (tên riêng). */
+export function parseWikipron(text) {
+  const out = new Map();
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const [w, p] = line.split('\t');
+    if (!p || lemmaKey(w) !== w) continue;
+    out.set(w, [...(out.get(w) || []), p.trim()]);
   }
   return out;
 }
@@ -669,9 +727,12 @@ const section = (text, from, to) => {
   return t.slice(a, b < 0 ? undefined : b).trim();
 };
 
-export function noticeText({ found, files, stats, missing, sessionsIncluded }) {
+export function noticeText({ found, files, stats, missing, sessionsIncluded, oewn = '2026' }) {
   const hash = (id) => (files[id] || []).map(([name, sha]) => `\`${name}\` SHA-256 \`${sha}\``).join('; ');
-  const src = (id) => SOURCES.find((s) => s.id === id);
+  const src = (id) => {
+    const s = SOURCES.find((x) => x.id === id);
+    return id === 'oewn' ? { ...s, name: s.name.replace(s.version, oewn), version: oewn } : s;
+  };
   const line = (id, extra = '') => {
     const s = src(id);
     return found[id] ? `- **${s.name}** ${s.version}. Giấy phép: ${s.license}. ${s.home}${extra ? `. ${extra}` : ''}. Tệp: ${hash(id)}.` : '';
@@ -687,7 +748,7 @@ export function noticeText({ found, files, stats, missing, sessionsIncluded }) {
 
 Tệp \`data/tu-dien-loi.js\` do \`tools/dict-build.mjs\` dựng từ các nguồn mở dưới đây (đã chỉnh sửa: lọc theo danh sách
 lemma, rút gọn định nghĩa, đổi phiên âm sang quy ước kiểu Oxford Learner's). Hình dữ liệu: \`tools/lib/dict-core.mjs\`.
-Vì có phần lấy từ Octanove (CC BY-SA 4.0), tệp dữ liệu này phân phối theo **CC BY-SA 4.0**
+Vì có phần lấy từ Octanove và WikiPron (CC BY-SA 4.0), tệp dữ liệu này phân phối theo **CC BY-SA 4.0**
 (https://creativecommons.org/licenses/by-sa/4.0/), kèm các thông báo của từng nguồn bên dưới. Mã của Nhịp giữ giấy phép
 riêng của nó. Dữ liệu chỉ là lớp tham khảo: nghĩa, ví dụ của giáo viên vẫn là của tài liệu lớp.
 
@@ -697,19 +758,24 @@ riêng của nó. Dữ liệu chỉ là lớp tham khảo: nghĩa, ví dụ củ
 - Có từ loại: ${stats.pos} · dạng biến đổi: ${stats.forms} (không đếm được: ${stats.uncountable}) · họ từ: ${stats.family}
 - Đồng nghĩa: ${stats.synonyms} · trái nghĩa: ${stats.antonyms} · định nghĩa: ${stats.glosses} · ví dụ: ${stats.examples}
 - Mức CEFR: ${stats.cefr} · hạng Google Books: ${stats.gb} · phiên âm Mỹ (CMUdict): ${stats.us} · phiên âm Anh (Britfone): ${stats.uk}
+- Phiên âm Anh không ghi trọng âm (WikiPron, chỉ khi Britfone không có; chỉ để hiển thị): ${stats.ukw}
 
 ## Nguồn
 
-${['oewn', '2of12id', 'agid', 'cmudict', 'britfone', 'cefrj', 'octanove', 'gb', 'tsl', 'ngsl', 'bsl', 'nawl'].map((id) => line(id)).filter(Boolean).join('\n')}
+${['oewn', 'oewn-cnt', '2of12id', 'agid', 'cmudict', 'britfone', 'wikipron', 'cefrj', 'octanove', 'gb', 'tsl', 'ngsl', 'bsl', 'nawl'].map((id) => line(id)).filter(Boolean).join('\n')}
 ${missing.length ? `\n**Không có trong bản dựng này** (thiếu tệp nguồn; các trường tương ứng để trống): ${missing.map((id) => `${src(id).name} (${src(id).home})`).join('; ')}.
 ${missing.some((id) => ['tsl', 'ngsl', 'bsl', 'nawl'].includes(id)) ? 'Hạng `level.tsl`, `level.ngsl`, `level.bsl`, `level.nawl` vì thế không có. Muốn có: tải tệp .csv hoặc .xlsx của danh sách từ trang trên vào thư mục nguồn (mặc định `.tmp/dict-src/`) rồi chạy lại `node tools/dict-build.mjs`.\n' : ''}` : ''}
 ## Trích dẫn và thông báo bắt buộc
 
 **Open English WordNet** (CC BY 4.0): McCrae, J. P., Rademaker, A., Bond, F., Rudnicka, E., Fellbaum, C. (2019).
-English WordNet 2019 – An Open-Source WordNet for English. Bản 2024, https://en-word.net/. Dựa trên Princeton WordNet 3.0
+English WordNet 2019 – An Open-Source WordNet for English. Bản ${oewn}, https://en-word.net/. Dựa trên Princeton WordNet 3.0
 (© Princeton University). Đã chỉnh sửa: chọn lọc, rút gọn định nghĩa và ví dụ.
 
-**CEFR-J Wordlist**: The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.
+${found.wikipron ? `**WikiPron** (dữ liệu CC BY-SA 4.0, người đóng góp Wiktionary): Lee, J. L., Ashby, L. F. E., Garza, M. E., Lee-Sikka, Y.,
+Miller, S., Wong, A., McCarthy, A. D., Gorman, K. (2020). Massively multilingual pronunciation modeling with WikiPron.
+Proceedings of LREC 2020. https://github.com/CUNY-CL/wikipron. Đã chỉnh sửa: chọn lọc, đổi sang quy ước phiên âm của Nhịp.
+
+` : ''}**CEFR-J Wordlist**: The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.
 Retrieved from http://www.cefr-j.org/download.html (qua https://github.com/openlanguageprofiles/olp-en-cefrj).
 
 **Octanove Vocabulary Profile C1/C2** 1.0, Octanove Labs, CC BY-SA 4.0.
@@ -756,12 +822,12 @@ async function ask(question) {
 }
 
 /**
- * Dựng lõi từ thư mục nguồn src (tải phần thiếu khi được phép). Trả { file, notice, bytes, stats, missing }.
+ * Dựng lõi từ thư mục nguồn src (tải phần thiếu khi được phép). Trả { file, notice, bytes, stats, missing, missingExtra }.
  * Dùng trong test với thư mục nguồn nhỏ (download: false).
  */
 export async function build({ src, out = path.join(ROOT, 'data', 'tu-dien-loi.js'), root = ROOT, download: allow = 'ask', withSessions = true, client = null, log = console.log } = {}) {
   let found = Object.fromEntries(SOURCES.map((s) => [s.id, locate(src, s)]));
-  const missing = SOURCES.filter((s) => !found[s.id]);
+  const missing = SOURCES.filter((s) => !found[s.id] || (s.prefer && !s.prefer.test(found[s.id].dir)));
   if (missing.length && allow !== false) {
     const ok = allow === true || await ask(`Thiếu ${missing.length} nguồn (${missing.map((s) => s.id).join(', ')}). Tải vào ${src} (khoảng 25 MB, từ GitHub và newgeneralservicelist.com)? [c/k] `);
     if (ok) {
@@ -783,7 +849,13 @@ export async function build({ src, out = path.join(ROOT, 'data', 'tu-dien-loi.js
   };
   log(`Đọc nguồn trong ${src}…`);
   const wnDir = found.oewn.dir;
-  const wn = loadWordNet(wnDir);
+  const oewn = (/(\d{4})$/.exec(path.basename(wnDir)) || [])[1] || '2026';
+  if (oewn !== '2026') log(`▲ không thấy OEWN 2026 trong ${src}: dựng bằng bản ${oewn}`);
+  const ownCnt = exists(path.join(wnDir, 'cntlist'));
+  const cntlist = ownCnt || !found['oewn-cnt'] ? '' : found['oewn-cnt'].cntlist;
+  if (cntlist) read('oewn-cnt', 'cntlist', null);
+  else if (!ownCnt) log('▲ thiếu cntlist: từ loại chính và đồng nghĩa xếp theo thứ tự của WordNet, kém chính xác hơn');
+  const wn = loadWordNet(wnDir, { cntlist });
   for (const f of ['data.noun', 'data.verb', 'data.adj', 'data.adv', 'index.sense', 'cntlist']) {
     if (exists(path.join(wnDir, f))) (files.oewn ||= []).push([f, sha256(fs.readFileSync(path.join(wnDir, f)))]);
   }
@@ -791,6 +863,7 @@ export async function build({ src, out = path.join(ROOT, 'data', 'tu-dien-loi.js
   const agid = found.agid ? parseAgid(read('agid', 'infl')) : new Map();
   const cmu = found.cmudict ? parseCmudict(read('cmudict', 'dict')) : new Map();
   const brit = found.britfone ? parseBritfone(read('britfone', 'csv')) : new Map();
+  const wiki = found.wikipron ? parseWikipron(read('wikipron', 'tsv')) : new Map();
   const cefr = new Map();
   if (found.cefrj) parseCefr(read('cefrj', 'csv'), cefr);
   if (found.octanove) parseCefr(read('octanove', 'csv'), cefr);
@@ -802,17 +875,19 @@ export async function build({ src, out = path.join(ROOT, 'data', 'tu-dien-loi.js
     lists[id] = parseWordList(buf, found[id].file);
   }
   const content = contentWords(root, { withSessions });
-  const versions = Object.fromEntries(SOURCES.filter((s) => found[s.id]).map((s) => [s.id, s.version]));
-  const { core, stats } = buildCore({ wn, two, agid, cmu, brit, cefr, gb, lists, content: content.words }, { sources: versions });
+  const used = { ...found, 'oewn-cnt': cntlist ? found['oewn-cnt'] : null };
+  const versions = Object.fromEntries(SOURCES.filter((s) => used[s.id]).map((s) => [s.id, s.id === 'oewn' ? oewn : s.version]));
+  const { core, stats } = buildCore({ wn, two, agid, cmu, brit, wiki, cefr, gb, lists, content: content.words }, { sources: versions });
   const header = '/* TỰ SINH bởi tools/dict-build.mjs — KHÔNG SỬA TAY. Lõi từ điển offline của Nhịp (docs/ke-hoach-v3.md §A1).\n'
     + ' * Hình dữ liệu: tools/lib/dict-core.mjs. Nguồn, giấy phép (CC BY-SA 4.0 cho tệp dữ liệu): data/tu-dien-loi.NOTICE.md. */\n';
   const text = serializeCore(core, header);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, text);
   const noticeFile = out.replace(/\.js$/, '.NOTICE.md');
-  const missingIds = SOURCES.filter((s) => !found[s.id]).map((s) => s.id);
-  fs.writeFileSync(noticeFile, noticeText({ found, files, stats, missing: missingIds, sessionsIncluded: withSessions && content.sessions > 0 }));
-  return { file: out, notice: noticeFile, bytes: Buffer.byteLength(text), stats, missing: missingIds, sessionWords: content.sessions };
+  const gone = SOURCES.filter((s) => !found[s.id] && !(s.id === 'oewn-cnt' && ownCnt));
+  fs.writeFileSync(noticeFile, noticeText({ found: used, files, stats, oewn, missing: gone.map((s) => s.id), sessionsIncluded: withSessions && content.sessions > 0 }));
+  return { file: out, notice: noticeFile, bytes: Buffer.byteLength(text), stats, missing: gone.filter((s) => !s.extra).map((s) => s.id),
+    missingExtra: gone.filter((s) => s.extra).map((s) => s.id), sessionWords: content.sessions };
 }
 
 async function main() {
@@ -828,9 +903,10 @@ async function main() {
     const r = await build({ src, out, download: a['no-download'] ? false : a.yes ? true : 'ask', withSessions: !a['khong-bai-hoc'] });
     const mb = (r.bytes / 1048576).toFixed(2);
     console.log(`✔ ${path.relative(ROOT, r.file) || r.file} · ${mb} MB · ${r.stats.lemmas} lemma · ${Math.round((Date.now() - t0) / 1000)} giây`);
-    console.log(`  từ loại ${r.stats.pos} · dạng biến đổi ${r.stats.forms} · họ từ ${r.stats.family} · đồng nghĩa ${r.stats.synonyms} · định nghĩa ${r.stats.glosses} · CEFR ${r.stats.cefr} · Google Books ${r.stats.gb} · phiên âm Mỹ ${r.stats.us}, Anh ${r.stats.uk}`);
+    console.log(`  từ loại ${r.stats.pos} · dạng biến đổi ${r.stats.forms} · họ từ ${r.stats.family} · đồng nghĩa ${r.stats.synonyms} · định nghĩa ${r.stats.glosses} · CEFR ${r.stats.cefr} · Google Books ${r.stats.gb} · phiên âm Mỹ ${r.stats.us}, Anh ${r.stats.uk} (+${r.stats.ukw} không trọng âm)`);
     console.log(`  ${path.relative(ROOT, r.notice) || r.notice}`);
-    if (r.missing.length) console.log(`▲ Không có nguồn: ${r.missing.join(', ')} (trường tương ứng để trống; xem NOTICE)`);
+    const gone = [...r.missing, ...r.missingExtra];
+    if (gone.length) console.log(`▲ Không có nguồn: ${gone.join(', ')} (trường tương ứng để trống; xem NOTICE)`);
     if (r.sessionWords) console.log(`▲ Lõi có từ của content/sessions/ (${r.sessionWords} mục): bài học riêng của máy này. Dựng bản chia sẻ được: --khong-bai-hoc`);
   } catch (e) {
     console.error(`✖ ${e.message}`);

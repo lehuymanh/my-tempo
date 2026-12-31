@@ -222,7 +222,10 @@ test('Dashboard, Ôn nhanh 5 phút (review.js) và thanh nhóm Luyện: Đề & 
   assert.match(reviewHtml, /Nhịp nhanh 5 phút \(15 thẻ\)/);
 
   TA.__review.start({ state: s, query: {}, rerender() {} }, { limit: 15 });
-  assert.equal(TA.__review.getRun().items.length, 15);
+  // 15 thẻ được hỏi; từ mới có thêm màn làm quen đứng trước
+  const items = TA.__review.getRun().items;
+  assert.equal(items.filter((x) => !x.intro).length, 15);
+  assert.equal(items.filter((x) => x.intro).length, 15);
   assert.equal(TA.__review.getRun().quick, true);
 
   const page = (id) => TA.registry.pages().find((p) => p.id === id);

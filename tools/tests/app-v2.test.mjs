@@ -609,6 +609,7 @@ test('Thẻ thêm Việt → Anh: vào hàng đợi sau lần nhớ được đ�
   const s = TA.store.defaults();
   s.settings.extraCard = 'rev';
   s.settings.dailyNewLimit = 3;
+  s.settings.vocabUpgrade = { ...TA.srs.up(s), burySiblings: false }; // ca này kiểm hai mặt của một từ cùng ngày
   const a = learned(s, 'agenda');
   learned(s, 'venue', { last: today, due: '2026-03-12' });                // vừa nhớ hôm nay: thẻ thêm chờ hôm sau
   learned(s, 'invoice', { reps: 0, last: '2026-03-09', due: today });    // đang học lại: chưa mở thẻ thêm

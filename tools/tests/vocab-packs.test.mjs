@@ -256,7 +256,7 @@ test('sameWord: check-in (n) khác check in (v) nhưng carry-on baggage (n) = ca
   assert.equal(same({ word: 'carry-on baggage', pos: 'n' }, { word: 'carry on baggage', pos: 'n' }), true);
   assert.equal(same({ word: 'carry-on baggage', pos: 'n' }, { word: 'carry on baggage' }), true);
   assert.equal(same({ word: 'carry-on baggage' }, { word: 'carry on baggage', pos: 'v' }), true);
-  assert.equal(same({ word: 'Check in', pos: 'n' }, { word: 'check in', pos: 'v' }), true, 'U.fold giống hệt: cách cũ, luôn trùng');
+  assert.equal(same({ word: 'Check in', pos: 'n' }, { word: 'check in', pos: 'v' }), false, 'khác loại từ: khác từ, kể cả chữ giống hệt');
   assert.equal(same('follow-up', 'follow up'), true);
   assert.equal(same('', ''), false);
 });

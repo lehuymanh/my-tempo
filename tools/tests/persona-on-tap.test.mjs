@@ -24,7 +24,7 @@ const DOMAIN = [
 ];
 const FEATURES = ['js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/review.js'];
 const INJECT = {
-  'js/features/review.js': '  TA.__review = { start, grade, getRun: () => run, setRun: (r) => { run = r; } };',
+  'js/features/review.js': '  TA.__review = { start, grade, introOk, getRun: () => run, setRun: (r) => { run = r; } };',
 };
 
 function load(extra = FEATURES) {
@@ -60,6 +60,8 @@ function load(extra = FEATURES) {
 function backlog(TA, { overdue = 450, fresh = 20 } = {}) {
   const s = TA.store.defaults();
   s.settings.extraCard = null;
+  // Các ca W2 đo giới hạn ngày trên 450 thẻ trễ: tắt tự dừng khi trễ (kéo theo hạn 20 thẻ trễ lâu)
+  s.settings.vocabUpgrade = { ...TA.srs.up(s), autoPauseNewAt: 0 };
   TA.store.get = () => s;
   TA.store.update = (fn) => { fn(s); };
   const today = TA.util.todayISO();
@@ -141,7 +143,11 @@ test('W2-V2 Xong lượt ôn: dừng sớm thì mời ôn tiếp; ôn hết gi�
   TA.__review.setRun(null);
   TA.__review.start(ctx);
   run = TA.__review.getRun();
-  while (!run.done) { run.flipped = true; TA.__review.grade(ctx, 3); }
+  while (!run.done) {
+    if (run.items[run.idx].intro) { TA.__review.introOk(ctx); continue; } // màn làm quen: "Đã rõ, tiếp"
+    run.flipped = true;
+    TA.__review.grade(ctx, 3);
+  }
   out = text(page.render(ctx));
   assert.match(out, /Ngày mai có khoảng 200 thẻ đến hạn \(còn 2\d\d thẻ tồn đọng, mỗi ngày ôn tối đa 200 lượt\)\./, out.slice(0, 600));
   assert.ok(!/Ôn tiếp/.test(out));

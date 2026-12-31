@@ -227,10 +227,10 @@ test('clean: cắt khoảng trắng, dấu nháy cong thành thẳng, bỏ ký t
   for (const [raw, want] of [
     ['agenda', 'agenda'], ['  take   off ', 'take off'], ['don\u2019t', 'don\'t'], ['mother-in-law', 'mother-in-law'], ['Paris', 'Paris'],
     ['\uFB01nance', 'finance'], ['take\u00A0off', 'take off'], ['ag\u200Benda', 'agenda'], ['agen\u00ADda', 'agenda'], ['foo\nbar', 'foo bar'],
-    ['well\u2011known', 'well-known'], ['a'.repeat(60), 'a'.repeat(60)],
+    ['well\u2011known', 'well-known'], ['a'.repeat(60), 'a'.repeat(60)], ['café', 'café'], ['résumé', 'résumé'],
   ]) assert.equal(c(raw), want, JSON.stringify(raw));
   for (const raw of [
-    '', '   ', null, undefined, 'a'.repeat(61), 'café', 'buổi học', 'agenda1', '5', 'rock & roll', '\'til', 'don\'t\'', 'a--b', 'well - known', 'a  -b',
+    '', '   ', null, undefined, 'a'.repeat(61), 'đơn', 'buổi học', 'agenda1', '5', 'rock & roll', '\'til', 'don\'t\'', 'a--b', 'well - known', 'a  -b',
     '<b>x</b>', '<script>alert(1)</script>', 'https://evil.example/', 'agenda/../x', 'a.b', 'e.g.', 'hello, world', '\u00BD', '\u{1f600}',
   ]) assert.equal(c(raw), '', JSON.stringify(raw));
   assert.equal(c(12345), '', 'số không phải từ');
@@ -258,17 +258,17 @@ test('urlFor: gốc cố định cộng encodeURIComponent của từ đã làm 
   }
 });
 
-test('fromSelection: 1–4 từ tiếng Anh, bỏ dấu câu ở hai đầu; chữ có dấu, số, dấu câu ở giữa, vùng chọn dài đều bị loại', () => {
+test('fromSelection: 1–4 từ tiếng Anh, bỏ dấu câu ở hai đầu; chữ Việt có dấu, số, dấu câu ở giữa, vùng chọn dài đều bị loại', () => {
   const { TA } = load();
   const f = TA.mw.fromSelection;
   for (const [raw, want] of [
     ['reimburse', 'reimburse'], [' reimburse, ', 'reimburse'], ['“reimburse”', 'reimburse'], ['(take off)', 'take off'],
     ['take off the hook', 'take off the hook'], ['e-mail.', 'e-mail'], ['don\'t.', 'don\'t'], ['—schedule—', 'schedule'],
     ['\uFB01nance', 'finance'], ['take\noff', 'take off'], ['students\'', 'students'], ['  Please   reimburse  ', 'Please reimburse'],
-    ['"mother-in-law"', 'mother-in-law'], ['TOEIC', 'TOEIC'], ['It\u2019s', 'It\'s'],
+    ['"mother-in-law"', 'mother-in-law'], ['TOEIC', 'TOEIC'], ['It\u2019s', 'It\'s'], ['café.', 'café'],
   ]) assert.equal(f(raw), want, JSON.stringify(raw));
   for (const raw of [
-    '', ' ', null, undefined, 'a', 'one two three four five', 'however, the', 'Part 5', '5', '3 days', 'Ôn tập', 'buổi học', 'café',
+    '', ' ', null, undefined, 'a', 'one two three four five', 'however, the', 'Part 5', '5', '3 days', 'Ôn tập', 'buổi học', 'đơn',
     'x'.repeat(401), 'a'.repeat(61), '- -', '...', 'e.g.', 'a b c d e', 'https://x.y', '<b>x</b>',
   ]) assert.equal(f(raw), '', JSON.stringify(raw));
   assert.equal(f('one two three four'), 'one two three four', 'bốn từ là tối đa');

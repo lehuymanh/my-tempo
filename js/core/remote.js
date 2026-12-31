@@ -219,6 +219,12 @@
   const SKIPPED = `${OUTBOX}-bo-qua`;          // phần không gửi được, cất lại để khôi phục
   const OWN_BOX = `${OUTBOX}:${api.client}`;   // mỗi cửa sổ một khoá: ghi hay xoá hộp của mình không động tới hộp cửa sổ khác
   let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false, queuedFull = 0;
+  // rev mà dữ liệu trong trang đã phản ánh đủ: đứng yên khi cửa sổ khác ghi xen mà trang chưa nạp (rev thì vẫn tiến)
+  let freshRev = 0;
+  let rejected = false;  // máy chủ vừa trả 409: chắc chắn chưa ghi gì của gói đang chờ
+  const CONFLICT = 'knownWords-conflict'; // KNOWN_CONFLICT của tools/lib/db.mjs
+  const CONFLICT_TRIES = 4;               // gộp lại tối đa bấy nhiêu lần trong một lượt gửi, quá thì lùi dần như lỗi khác
+  const isKnown = (o) => !!o && o.coll === 'meta' && o.id === 'knownWords';
   let started = false;   // sau ready(): SSE mới được nạp lại trạng thái
   let stale = false;     // có thay đổi của nơi khác chưa nạp (bỏ qua lúc còn thao tác chờ gửi)
   let resync = false;    // trạng thái trong trang thiếu thao tác gửi muộn từ hộp thư đi: nạp lại sau khi gửi xong
@@ -232,7 +238,9 @@
     const e = new Error(`${what}: HTTP ${r.status}${detail ? ` (${detail})` : ''}`);
     e.status = r.status;
     const why = detail ? ` (máy chủ báo: ${detail})` : '';
-    e.userMessage = r.status === 401
+    e.userMessage = r.status === 409
+      ? 'Một cửa sổ khác đang ghi liên tục nên chưa lưu được. Thay đổi đang chờ được giữ lại và tự gửi lại.'
+      : r.status === 401
       ? 'Trang này mất mã kết nối với máy chủ Nhịp (cookie bị xoá, hoặc một Nhịp khác vừa mở trên máy). Thay đổi chưa lưu đã được cất trong trình duyệt và tự gửi lại sau khi bạn tải lại trang (F5).'
       : r.status === 413 ? 'Thay đổi quá lớn nên máy chủ Nhịp không nhận. Hãy xuất sao lưu ngay.'
         : r.status >= 500 && write ? `Nhịp vẫn đang chạy nhưng không ghi được dữ liệu${why}. Thường do tệp du-lieu/nhip.db đang ở chế độ chỉ đọc, bị chương trình khác khoá, hoặc ổ đĩa đầy. Thay đổi đang chờ được giữ lại và tự gửi lại; lỗi kéo dài thì hãy xuất sao lưu.`
@@ -240,9 +248,10 @@
             : `Máy chủ Nhịp không nhận yêu cầu (HTTP ${r.status})${why}. Hãy xuất sao lưu ngay.`;
     return e;
   }
-  async function errorDetail(r) {
-    try { const j = await r.json(); return j && typeof j.error === 'string' ? j.error.slice(0, 160) : ''; } catch { return ''; }
+  async function errorBody(r) {
+    try { const j = await r.json(); return j && typeof j === 'object' ? j : {}; } catch { return {}; }
   }
+  const errorText = (j) => (typeof j.error === 'string' ? j.error.slice(0, 160) : '');
   /** Lỗi cho thao tác một lần (nhập/xoá): không hứa tự gửi lại khi kết nối lại. */
   function bulkError(err, verb) {
     if (!err || typeof err !== 'object') return err;
@@ -267,7 +276,10 @@
       throw e;
     }
     if (r.status === 401 && !retried && await reauth()) return post(url, body, true);
-    if (!r.ok) throw httpError(r, url, await errorDetail(r), true);
+    if (!r.ok) {
+      const body = await errorBody(r);
+      throw Object.assign(httpError(r, url, errorText(body), true), { code: body.code });
+    }
     offline = false;
     return r.json();
   }
@@ -295,7 +307,7 @@
     async load() {
       await replayOutbox();
       const s = await fetchState();
-      rev = s.rev;
+      rev = freshRev = s.rev;
       lastChars = s.chars;
       return s.data && s.data.empty ? null : s.data;
     },
@@ -330,7 +342,7 @@
         tracker.reset();
         unacked = [];
         dropOutbox(true);
-        rev = j.rev;
+        rev = freshRev = j.rev;
         stale = false;
         resync = false;
         seen.clear();
@@ -346,7 +358,7 @@
         tracker.reset();
         unacked = [];
         dropOutbox(true);
-        rev = j.rev;
+        rev = freshRev = j.rev;
         stale = false;
         resync = false;
         seen.clear();
@@ -382,7 +394,7 @@
   }
   function writeOutbox() {
     if (boxGone()) taken = true;
-    const baseRev = Number.isFinite(outboxBaseRev) ? outboxBaseRev : rev;
+    const baseRev = Number.isFinite(outboxBaseRev) ? outboxBaseRev : freshRev;
     const box = { at: new Date().toISOString(), baseRev, ops: unacked };
     const put = (v) => { try { localStorage.setItem(OWN_BOX, JSON.stringify(v)); return true; } catch { return false; } };
     // Bộ nhớ trình duyệt gần đầy: thà cất không kèm bản gốc còn hơn mất phần sửa
@@ -517,14 +529,14 @@
   }
 
   function reportConflicts(ctx) {
-    const { conflicts, skipped } = ctx;
+    const { conflicts, skipped, rejected: online } = ctx;
     if (!conflicts.length && !skipped) return;
     // Không bỏ lặng lẽ: cất phần bị thay (khôi phục được) và báo người học
     if (conflicts.length) keepSkipped({ trung: conflicts });
     const n = new Set(conflicts.map((c) => `${c.coll}:${c.id}`)).size + skipped;
     const msg = conflicts.length
-      ? `Lúc mất kết nối, ${n} mục được sửa ở hai nơi, cùng một chỗ. Nhịp giữ bản đã có trên máy chủ; phần sửa kia đã được cất lại. Bạn kiểm tra các mục vừa sửa nhé.`
-      : `Có ${n} thay đổi ở lần mở trước chưa kịp lưu. Dữ liệu đã được sửa mới hơn ở cửa sổ khác nên Nhịp giữ bản mới hơn; bạn kiểm tra lại phần vừa sửa nhé.`;
+      ? `${online ? 'Hai cửa sổ cùng sửa:' : 'Lúc mất kết nối,'} ${n} mục được sửa ở hai nơi, cùng một chỗ. Nhịp giữ bản đã có trên máy chủ; phần sửa kia đã được cất lại. Bạn kiểm tra các mục vừa sửa nhé.`
+      : `Có ${n} thay đổi ${online ? 'ở cửa sổ này' : 'ở lần mở trước'} chưa kịp lưu. Dữ liệu đã được sửa mới hơn ở cửa sổ khác nên Nhịp giữ bản mới hơn; bạn kiểm tra lại phần vừa sửa nhé.`;
     setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(msg, { type: 'info', timeout: 12000 }); } catch { /* chưa có giao diện */ } }, 0);
   }
 
@@ -543,7 +555,7 @@
         // Trang đóng khi yêu cầu lưu đang bay: máy chủ đã nhận nhưng trang không kịp biết. Mỗi thao tác tăng rev đúng 1, nên
         // rev tăng đúng bằng phần đầu của hộp thư và phần đó đã nằm trong dữ liệu nghĩa là không ai khác ghi xen: gửi nốt phần sau.
         const n = serverRev - baseRev;
-        if (!ctx.applied && n <= box.ops.length && !notApplied(box.ops.slice(0, n), now).length) {
+        if (!ctx.applied && !ctx.rejected && n <= box.ops.length && !notApplied(box.ops.slice(0, n), now).length) {
           retryOps = box.ops.slice(n);
           await send(retryOps, serverRev);
           return { failed: false };
@@ -562,6 +574,9 @@
           if (same(cur, o.value)) continue;
           const k = `${o.coll}\u0001${o.id}`;
           let before; try { before = typeof bases[k] === 'string' ? JSON.parse(bases[k]) : undefined; } catch { before = undefined; }
+          if (ctx.rejected && isKnown(o) && !before) before = { words: {} };   // không rõ gốc: lấy hợp hai bên, không mất từ
+          // Đang trực tuyến mà không rõ gốc: ghi như lượt gửi thường
+          if (ctx.rejected && before === undefined) { out.push(o); continue; }
           if (before === undefined || before === null) {            // không rõ gốc, hoặc bản ghi mới của hộp
             if (before === null && cur === undefined) out.push(o); else unsaved.push(o);
             continue;
@@ -571,7 +586,8 @@
           const lost = [];
           const value = merge3(before, o.value, cur, [`${o.coll}:${o.id}`], lost);
           if (!same(value, cur)) out.push({ ...o, value });
-          for (const c of lost) ctx.conflicts.push({ coll: o.coll, id: o.id, ...c });
+          // Cả hai cửa sổ cùng đánh dấu một từ (chỉ khác ngày, nguồn) thì không có gì mất để báo
+          if (!isKnown(o)) for (const c of lost) ctx.conflicts.push({ coll: o.coll, id: o.id, ...c });
         }
         if (lastSetLog) {
           const live = new Set((now.vocab || []).filter((v) => v && v.id != null).map((v) => String(v.id)));
@@ -580,8 +596,10 @@
           out.push({ op: 'setLog', coll: 'reviewLog', values });
         }
         out.push(...appends);
-        // Xoá (del) khi máy chủ đã có thay đổi khác: không rõ bản ghi có được sửa ở nơi khác không nên không xoá; còn bản ghi thì cất lại
-        for (const o of box.ops) if (o && o.op === 'del' && lastOf.get(`${o.coll}\u0001${o.id}`) === o && find(o) !== undefined) unsaved.push(o);
+        // Xoá (del) khi máy chủ đã có thay đổi khác: không rõ bản ghi có được sửa ở nơi khác không nên không xoá; còn bản ghi thì
+        // cất lại. Riêng gói vừa bị 409 là thao tác người học đang làm lúc trực tuyến: xoá như thường, xếp trước như flush.
+        const dels = box.ops.filter((o) => o && o.op === 'del' && o.coll !== 'reviewLog' && lastOf.get(`${o.coll}\u0001${o.id}`) === o && find(o) !== undefined);
+        if (ctx.rejected) out.unshift(...dels); else unsaved.push(...dels);
         if (unsaved.length) {
           ctx.skipped += unsaved.length;
           keepSkipped({ baseRev, serverRev, ops: unsaved });
@@ -602,8 +620,8 @@
   /** Gộp phần chờ gửi qua replayBox khi hộp bị lấy đi hoặc sau lỗi mạng, rồi nạp lại trạng thái. */
   async function sendMerged() {
     const batch = unacked.slice();
-    const ctx = { applied: 0, conflicts: [], skipped: 0, strict: true };
-    const r = await replayBox({ ops: batch, bases: basesOf(batch) }, Number.isFinite(outboxBaseRev) ? outboxBaseRev : rev, ctx);
+    const ctx = { applied: 0, conflicts: [], skipped: 0, strict: true, rejected };
+    const r = await replayBox({ ops: batch, bases: basesOf(batch) }, Number.isFinite(outboxBaseRev) ? outboxBaseRev : freshRev, ctx);
     if (r.failed) throw r.err;
     const done = new Set(batch);
     unacked = unacked.filter((o) => !done.has(o));
@@ -619,9 +637,9 @@
     if (!unacked.length) return;
     if (boxGone()) taken = true;
     try {
-      if (taken) await sendMerged(); else await send(unacked.slice());
+      await push();
     } catch (err) {
-      if (!Number.isFinite(outboxBaseRev)) outboxBaseRev = rev;
+      if (!Number.isFinite(outboxBaseRev)) outboxBaseRev = freshRev;
       taken = true;
       writeOutbox();
       scheduleRetry();
@@ -635,11 +653,26 @@
     if ((stale || resync) && !queuedFull) catchUp();
   }
 
+  /** Gửi phần chờ. Bị 409 (cửa sổ khác vừa ghi "Đã biết") thì gộp 3 chiều với dữ liệu máy chủ rồi gửi lại. */
+  async function push() {
+    for (let i = 0; ; i++) {
+      try {
+        if (taken) await sendMerged(); else await send(unacked.slice());
+        rejected = false;
+        return;
+      } catch (err) {
+        rejected = err.code === CONFLICT;
+        if (!rejected || i >= CONFLICT_TRIES) throw err;
+        taken = true;
+      }
+    }
+  }
+
   async function send(ops) {
     const base = rev;
     let j;
     try {
-      j = await post('/api/tx', { client: api.client, baseRev: base, ops });
+      j = await post('/api/tx', { client: api.client, baseRev: ops.some(isKnown) ? freshRev : base, ops });
     } catch (err) {
       // Quá cỡ một yêu cầu: gửi từng nửa (mỗi thao tác độc lập, thứ tự giữ nguyên)
       if (err.status === 413 && ops.length > 1) {
@@ -652,6 +685,7 @@
     }
     // Mỗi thao tác tăng rev đúng 1: tăng hơn nghĩa là tab khác (hoặc trợ lý AI) vừa ghi xen giữa → nạp lại sau khi gửi xong
     if (Number(j.rev) !== base + ops.length) stale = true;
+    else if (freshRev === base) freshRev = Number(j.rev);
     rev = Number(j.rev) || rev;
     sends += 1;
     const sent = new Set(ops);
@@ -689,7 +723,7 @@
       rev = s.rev;
       lastChars = s.chars;
       resync = false;
-      TA.store.adopt(s.data, 'external');
+      if (TA.store.adopt(s.data, 'external') !== false) freshRev = s.rev;
       seen.clear();
     } catch {
       stale = true; // thử lại khi có sự kiện tiếp theo hoặc sau lần gửi kế
@@ -856,7 +890,7 @@
   async function fileReq(url, opts, what, write = false, retried = false) {
     const r = await fetch(url, { credentials: 'same-origin', ...opts });
     if (r.status === 401 && !retried && await reauth()) return fileReq(url, opts, what, write, true);
-    if (!r.ok) throw httpError(r, what, await errorDetail(r), write);
+    if (!r.ok) throw httpError(r, what, errorText(await errorBody(r)), write);
     return r;
   }
   const files = {
