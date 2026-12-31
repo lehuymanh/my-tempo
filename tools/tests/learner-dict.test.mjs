@@ -21,7 +21,7 @@ const FILES = [
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/dict.js', 'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js',
+  'js/domain/seed.js', 'js/domain/dict.js', 'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/domain/dict-rank.js', 'js/features/shared/dict-engine.js',
 ];
 
 function loadUi({ locked = false, withMw = true } = {}) {
@@ -38,6 +38,7 @@ function loadUi({ locked = false, withMw = true } = {}) {
   if (withMw) {
     TA.mw = {
       locked: () => locked,
+      urlFor: (w) => `https://www.merriam-webster.com/dictionary/${w}`,
       button: (w) => TA.h.html`<button type="button" data-mw-word="${w}">Merriam-Webster</button>`,
       row: (w) => TA.h.html`<div class="mw-row"><button type="button" data-mw-word="${w}">Merriam-Webster</button></div>`,
     };
@@ -97,7 +98,7 @@ test('Vá parser en.wiktionary: đọc ví dụ sub-sense (##:) và vớt {{ux}}
     '#: {{ux|en|This venue accommodates three hundred people.}}',
   ].join('\n');
   const parsed = parseWiktionaryEntry(wiki, 'accommodate');
-  assert.equal(parsed.senses.length, 4, 'vẫn giữ tối đa 4 nghĩa mỗi từ loại');
+  assert.equal(parsed.senses.length, 6, 'đọc mọi nghĩa "#" và "##", không còn trần khi đọc');
   const allEx = parsed.senses.flatMap((s) => s.examples);
   assert.ok(allEx.includes('The hotel can accommodate fifty conference guests.'), 'đọc được sub-sense ##:');
   assert.ok(allEx.includes('This venue accommodates three hundred people.'), 'vớt được {{ux}} sau SENSE_MAX');
@@ -175,7 +176,7 @@ test('Kho từ điển học tập thật (data/tu-dien-hoc-tap.js): tồn tại
   }
 });
 
-test('Ứng dụng: TA.dict.lookupLearner tra qua cả dạng biến đổi, TA.dict.sessionExamples trích câu thật từ bài học, dict-view vẽ khối cấu trúc + extBar ẩn khi Thi thật', () => {
+test('Ứng dụng: TA.dict.lookupLearner tra qua cả dạng biến đổi, TA.dict.sessionExamples trích câu thật từ bài học, thẻ từ điển và khối chi tiết vẽ cấu trúc + extBar ẩn khi Thi thật', () => {
   const { TA, window, st } = loadUi({ locked: false, withMw: true });
   const core = loadCore();
   const learner = loadLearner(LEARNER_FILE);
@@ -196,16 +197,24 @@ test('Ứng dụng: TA.dict.lookupLearner tra qua cả dạng biến đổi, TA.
   assert.equal(sessEx[0].source, 'tai-lieu');
   assert.match(sessEx[0].en, /reimburse your travel expenses/);
 
-  // Giao diện dict-view.results vẽ khối cấu trúc TOEIC + nút Ẩn ví dụ + Từ chính bài học + thanh Tra thêm hợp pháp
-  const htmlOut = String(TA.dictView.results({ word: 'reimburse', core: TA.dict.lookupCore('reimburse'), merged: TA.dict.fromCore('reimburse'), learner: hit, sessionEx: sessEx }, { canOnline: false }));
-  assert.match(htmlOut, /data-dict-learner-box/);
-  assert.match(htmlOut, /data-dict-toggle-ex[^>]*aria-pressed="false">Ẩn ví dụ</);
-  assert.match(htmlOut, /Cụm từ &amp; cấu trúc TOEIC/);
-  assert.match(htmlOut, /Lưu ý sử dụng:/);
-  assert.match(htmlOut, /Từ chính bài học của bạn/);
+  // Thẻ bốn tầng: nghĩa Nhịp TOEIC, cụm từ, lưu ý, câu từ bài học và liên kết ngoài ở "Mở rộng"
+  const E = TA.dictEngine;
+  const panel = E.panel({ mode: 'dialog' });
+  panel.set(E.build(null, 'reimburse', { core: TA.dict.lookupCore('reimburse'), learner: hit, sessionEx: sessEx }));
+  const htmlOut = String(E.entry(panel));
+  assert.match(htmlOut, /Nhịp TOEIC/);
+  assert.match(htmlOut, /<dt>Cụm từ<\/dt>/);
+  assert.match(htmlOut, /<dt>Lưu ý sử dụng<\/dt>/);
+  assert.match(htmlOut, /Từ bài học của bạn/);
   assert.match(htmlOut, /https:\/\/dictionary\.cambridge\.org\/dictionary\/english-vietnamese\/reimburse/);
   assert.match(htmlOut, /https:\/\/www\.oxfordlearnersdictionaries\.com\/definition\/english\/reimburse/);
   assert.match(htmlOut, /https:\/\/youglish\.com\/pronounce\/reimburse\/english/);
+  // Chi tiết từ vẫn có khối cấu trúc TOEIC + nút Ẩn ví dụ
+  const blk = String(TA.dictView.block({ word: 'reimburse', pos: 'v' }));
+  assert.match(blk, /data-dict-learner-box/);
+  assert.match(blk, /data-dict-toggle-ex[^>]*aria-pressed="false">Ẩn ví dụ</);
+  assert.match(blk, /Cụm từ &amp; cấu trúc TOEIC/);
+  assert.match(blk, /Lưu ý sử dụng:/);
 
   // extUrl từ chối đầu vào độc hại / không phải tiếng Anh
   assert.equal(TA.dictView.extUrl('../../etc/passwd', 'cambridge'), '');

@@ -10,7 +10,7 @@
 
   // Thời gian chờ tối đa (ms). Tra mạng qua máy chủ (10 yêu cầu/phút, mỗi yêu cầu tới 30 giây, thử lại khi quá tải) có thể
   // rất lâu: quá hạn thì thôi chờ, nút "Đang tìm…" trở lại và báo lỗi thay vì treo mãi (máy chủ vẫn đệm kết quả cho lần sau).
-  const LIMIT = { spell: 20000, net: 90000 };
+  const LIMIT = { spell: 20000, net: 90000, dict: 15000 }; // dict: tra từ điển, người học còn nút Huỷ
   async function get(url, ms = LIMIT.net, stop) {
     const late = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
     // `stop`: người học bấm Huỷ. Thiếu AbortSignal.any thì không có hạn chờ
@@ -62,7 +62,7 @@
   /** Cho phép tra trực tuyến tự động (Cài đặt → Từ điển; chỉ khi mở bằng Nhip.cmd). */
   const onlineAllowed = () => available() && !!(TA.store.get().settings.dict || {}).online;
 
-  /** Tra từ điển → { word, core, merged, online, cached }; mặc định lõi offline, online=true gọi máy chủ. */
+  /** Tra từ điển → { word, core, view, online, cached }; mặc định lõi offline, online=true gọi máy chủ. view chỉ để hiển thị. */
   async function dict(word, pos = '', { online = false, signal } = {}) {
     const w = String(word || '').trim();
     if (!w) return null;
@@ -77,13 +77,15 @@
         await learnerP;
         return { ...dictCache.get(key), ...extra() };
       }
-      const [j] = await Promise.all([get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`, LIMIT.net, signal), learnerP]);
-      const r = { word: w, core: j.core || null, merged: TA.vocab.dictOf({ dict: j.merged }), online: !!j.online, cached: !!j.cached, ...extra() };
-      dictCache.set(key, r);
+      const [j] = await Promise.all([get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`, LIMIT.dict, signal), learnerP, TA.dict.ensureCore().catch(() => null)]);
+      const view = j.view || null;
+      const r = { word: w, core: TA.dict.lookupCore(w, pos), view, online: true, cached: !!j.cached, ...extra() };
+      // Lượt thiếu nguồn không đệm: lần sau tự tra lại
+      if (view && !(view.status && (view.status.missing || []).length)) dictCache.set(key, r);
       return r;
     }
     await Promise.all([TA.dict.ensureCore(), learnerP]);
-    return { word: w, core: TA.dict.lookupCore(w, pos), merged: TA.dict.fromCore(w, pos, { today: TA.util.todayISO() }), online: false, cached: false, ...extra() };
+    return { word: w, core: TA.dict.lookupCore(w, pos), view: null, online: false, cached: false, ...extra() };
   }
 
   /** Dòng gợi ý chính tả (SafeHTML) cho các lỗi của text. */

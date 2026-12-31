@@ -13,7 +13,7 @@
   const POPUP = { width: 520, height: 720 };
   const SITES = {
     mw: { name: 'Merriam-Webster', base: 'https://www.merriam-webster.com/dictionary/' },
-    learners: { name: 'Merriam-Webster Learner\'s', base: 'https://www.learnersdictionary.com/definition/' },
+    learners: { name: 'Merriam-Webster Learner\'s', base: 'https://www.britannica.com/dictionary/' },
   };
   const SITE_KEYS = Object.keys(SITES);
   const MAX_LEN = 60;          // số ký tự tối đa của từ hoặc cụm từ tra
@@ -642,6 +642,9 @@
     if (document.querySelector('.palette, dialog[open]')) return;
     e.preventDefault();
     if (e.repeat) return;
+    // Ô tra tại chỗ đang bật và có chữ bôi đen: mở ô tra cho chữ đó
+    const picked = !isOpen() && inlineLookup() && TA.selCard && TA.selCard.selected ? TA.selCard.selected() : null;
+    if (picked) { hideSel(); TA.selCard.hide(); TA.lookup.open(picked); return; }
     // Ô đang mở: tiêu điểm trong ô thì đóng, ở ngoài thì đưa tiêu điểm vào ô (giữ chữ đã gõ); chưa mở thì mở
     if (!isOpen()) openBox();
     else if (ui.pop.contains(document.activeElement)) closeBox();

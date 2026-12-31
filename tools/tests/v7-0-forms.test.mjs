@@ -13,9 +13,9 @@ const FILES = [
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js',
-  'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js',
-  'js/features/shared/forms.js', 'js/features/upload-ai.js', 'js/features/upload-find.js', 'js/features/upload.js',
+  'js/domain/seed.js', 'js/domain/dict.js', 'js/domain/dict-rank.js', 'js/domain/vocab-packs.js',
+  'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js',
+  'js/features/shared/forms.js','js/features/upload-ai.js', 'js/features/upload-find.js', 'js/features/upload.js',
 ];
 
 /** Ứng dụng trong vm, chế độ máy chủ (có "Tìm ảnh", tra trực tuyến, gửi tệp); kho giả; TA.ui ghi lại panel, toast, hỏi. */

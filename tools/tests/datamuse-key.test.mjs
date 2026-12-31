@@ -47,7 +47,7 @@ test('Khoá Datamuse: tên tệp mặc định là du-lieu/.datamuse-key của d
 
 test('Khoá Datamuse: đọc tệp (fs giả): một dòng là khoá, "tên=khoá", bỏ ghi chú, dòng trống, BOM, CRLF; sai dạng thì không gửi và không lộ nội dung tệp', () => {
   const ok = { param: DATAMUSE_KEY_PARAM, value: KEY };
-  assert.equal(readDatamuseKey(fakeFs({}), FILE), null, 'không có tệp: không gửi khoá (Datamuse không cần khoá tới hết 2026)');
+  assert.equal(readDatamuseKey(fakeFs({}), FILE), null, 'không có tệp: không gửi khoá (trước 1/2/2027 Datamuse chưa bắt buộc khoá)');
   assert.equal(read(''), null);
   assert.equal(read('\n   \n# chỉ có ghi chú\n'), null);
   assert.deepEqual(read(KEY), ok);
@@ -116,8 +116,7 @@ test('Khoá Datamuse: lookupOnline chỉ gửi khoá tới Datamuse (Wiktionary 
   current = null;
   await lookupOnline(clients, [{ word: 'agenda', pos: 'n' }]);
   const second = f.calls.slice(before).map((u) => new URL(u)).filter((u) => u.hostname === 'api.datamuse.com');
-  assert.equal(second.length, 4);
-  assert.ok(second.every((u) => !u.searchParams.has(DATAMUSE_KEY_PARAM)));
+  assert.equal(second.length, 0, 'không có khoá thì không gọi Datamuse');
   current = { param: 'key', value: KEY };
   const mid = f.calls.length;
   await lookupOnline(clients, [{ word: 'agenda2', pos: 'v' }]);
@@ -127,11 +126,11 @@ test('Khoá Datamuse: lookupOnline chỉ gửi khoá tới Datamuse (Wiktionary 
   current = { bad: 'sai dạng' };
   const last = f.calls.length;
   await lookupOnline(clients, [{ word: 'agenda3', pos: 'v' }]);
-  assert.ok(f.calls.slice(last).map((u) => new URL(u)).filter((u) => u.hostname === 'api.datamuse.com').every((u) => !u.search.includes('sai')));
-  // Bộ máy khách không có khoá (mặc định): như trước
+  assert.equal(f.calls.slice(last).filter((u) => hostOf(u) === 'api.datamuse.com').length, 0);
+  // Bộ máy khách không có khoá (mặc định): không gọi Datamuse
   const plain = fixtureFetch({ en: { record: WIKI }, vi: {}, datamuse: {} });
   await lookupOnline(onlineClients({ fetch: plain, minIntervalMs: 0 }), [{ word: 'record', pos: 'n' }]);
-  assert.ok(plain.calls.filter((u) => hostOf(u) === 'api.datamuse.com').every((u) => !new URL(u).searchParams.has(DATAMUSE_KEY_PARAM)));
+  assert.equal(plain.calls.filter((u) => hostOf(u) === 'api.datamuse.com').length, 0);
 });
 
 test('Khoá Datamuse: lỗi mạng, lỗi HTTP và URL hỏng không đưa khoá vào lời nhắn', async () => {
@@ -154,21 +153,26 @@ test('Khoá Datamuse: lỗi mạng, lỗi HTTP và URL hỏng không đưa khoá
   assert.deepEqual(seen.map(hostOf), ['api.datamuse.com'], 'chỉ một yêu cầu, tới Datamuse');
 });
 
-test('Khoá Datamuse: Datamuse trả 401 hoặc 403 (từ 2027 thiếu khoá, khoá sai hoặc sai tên tham số) thì lời nhắn chỉ cách sửa, không có khoá', async () => {
-  const deny = (status) => async (url) => (hostOf(String(url)) === 'api.datamuse.com' ? new Response('', { status }) : fixtureFetch({ en: { record: WIKI }, vi: {}, datamuse: {} })(url));
-  for (const status of [401, 403]) {
-    // Có khoá: nhắc kiểm tra khoá và tên tham số (cách ghi "tên=khoá")
-    const withKey = onlineClients({ fetch: deny(status), minIntervalMs: 0, datamuseKey: { param: DATAMUSE_KEY_PARAM, value: KEY } });
-    await assert.rejects(lookupOnline(withKey, [{ word: 'record', pos: 'n' }]), (e) => e instanceof NetError && e.status === status
-      && /api\.datamuse\.com trả HTTP \d+: Datamuse từ chối yêu cầu \(từ 2027 cần khoá API\); kiểm tra khoá trong du-lieu\/\.datamuse-key và tên tham số theo tài liệu Datamuse \(ghi "tên-tham-số=khoá" trong tệp\)$/.test(e.message)
-      && !e.message.includes(KEY), String(status));
-    // Chưa có khoá: nhắc tạo khoá
-    const noKey = onlineClients({ fetch: deny(status), minIntervalMs: 0 });
-    await assert.rejects(lookupOnline(noKey, [{ word: 'record', pos: 'n' }]), (e) => e instanceof NetError && /tạo khoá rồi lưu vào du-lieu\/\.datamuse-key$/.test(e.message), `không khoá ${status}`);
+test('Khoá Datamuse: Datamuse lỗi (401, 403, 500) thì bỏ phần đó, không ném, không đệm; không có khoá thì không gọi', async () => {
+  for (const status of [401, 403, 500]) {
+    const calls = [];
+    const fetch = async (url) => {
+      calls.push(String(url));
+      return hostOf(String(url)) === 'api.datamuse.com' ? new Response('', { status }) : fixtureFetch({ en: { record: WIKI }, vi: {} })(url);
+    };
+    const saved = [];
+    const cache = { get: () => undefined, set: (k) => saved.push(k) };
+    const withKey = onlineClients({ fetch, minIntervalMs: 0, datamuseKey: { param: DATAMUSE_KEY_PARAM, value: KEY } });
+    const res = await lookupOnline(withKey, [{ word: 'record', pos: 'n' }], { cache });
+    const data = res.get('record');
+    assert.ok(data.wikt.senses.length, String(status));
+    assert.deepEqual(data.datamuse, { syn: [], ant: [], colloc: [] });
+    assert.deepEqual(saved, [], 'thiếu nguồn thì không đệm');
+    assert.ok(!JSON.stringify([...res]).includes(KEY));
+    const before = calls.length;
+    await lookupOnline(onlineClients({ fetch, minIntervalMs: 0 }), [{ word: 'record', pos: 'n' }]);
+    assert.equal(calls.slice(before).filter((u) => hostOf(u) === 'api.datamuse.com').length, 0);
   }
-  // Lỗi khác (500) giữ nguyên lời nhắn gốc
-  const boom = onlineClients({ fetch: deny(500), minIntervalMs: 0, datamuseKey: { value: KEY } });
-  await assert.rejects(lookupOnline(boom, [{ word: 'record', pos: 'n' }]), (e) => e instanceof NetError && e.status === 500 && !/khoá/.test(e.message));
 });
 
 test('Khoá Datamuse: clientsFromEnv đọc tệp (fs giả) mỗi lần tra; sai dạng thì báo không in; chế độ giả vẫn không ra mạng', async () => {
@@ -199,7 +203,7 @@ test('Khoá Datamuse: clientsFromEnv đọc tệp (fs giả) mỗi lần tra; sa
   assert.equal(c.requests(), c.calls().length);
 });
 
-test('Khoá Datamuse: máy chủ /api/dict?online=1 gửi khoá từ <thư mục dữ liệu>/.datamuse-key (đọc lại mỗi lần tra), không lộ khoá trong phản hồi, bộ đệm SQLite hay tệp khác', { skip, timeout: 60000 }, async () => {
+test('Khoá Datamuse: máy chủ /api/dict?online=1 không gọi Datamuse dù có <thư mục dữ liệu>/.datamuse-key, không lộ khoá trong phản hồi, bộ đệm SQLite hay tệp khác', { skip, timeout: 60000 }, async () => {
   const srv = await import('../server.mjs');
   const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nhip-dm-srv-'));
   const root = path.join(dir, 'app');
@@ -217,29 +221,22 @@ test('Khoá Datamuse: máy chủ /api/dict?online=1 gửi khoá từ <thư mục
     const cookie = (page.headers.get('set-cookie') || '').split(';')[0];
     const req = (p) => fetch(base + p, { headers: { Cookie: cookie } });
     const datamuseCalls = (from) => f.calls.slice(from).map((u) => new URL(u)).filter((u) => u.hostname === 'api.datamuse.com');
-    // Chưa có tệp khoá: Datamuse không nhận tham số khoá (tới hết 2026 chưa bắt buộc)
+    // Chưa có tệp khoá
     let res = await req('/api/dict?w=record&pos=n&online=1');
     assert.equal(res.status, 200, await res.clone().text());
-    assert.deepEqual([datamuseCalls(0).length, datamuseCalls(0).some((u) => u.searchParams.has(DATAMUSE_KEY_PARAM))], [4, false]);
-    // Người học tạo tệp khoá khi máy chủ đang chạy: lần tra sau (từ khác) gửi khoá
+    assert.equal(datamuseCalls(0).length, 0);
+    // Có tệp khoá: máy chủ vẫn không gọi Datamuse, khoá không đi đâu cả
     fs.writeFileSync(path.join(dataDir, '.datamuse-key'), `# khoá của tôi\n${KEY}\n`);
     const before = f.calls.length;
     res = await req('/api/dict?w=agenda&pos=n&online=1');
     const body = await res.text();
     assert.equal(res.status, 200, body);
-    const sent = datamuseCalls(before);
-    assert.ok(sent.length === 4 && sent.every((u) => u.searchParams.get(DATAMUSE_KEY_PARAM) === KEY), 'Datamuse nhận khoá');
-    assert.ok(f.calls.slice(before).filter((u) => hostOf(u) !== 'api.datamuse.com').every((u) => !u.includes(KEY)), 'Wiktionary không nhận khoá');
+    assert.equal(datamuseCalls(before).length, 0);
+    assert.ok(f.calls.every((u) => !u.includes(KEY)), 'không yêu cầu nào mang khoá');
     assert.ok(!body.includes(KEY) && !JSON.stringify([...res.headers]).includes(KEY), 'phản hồi không lộ khoá');
     const rows = app.db.db.prepare('SELECT word, pos, json FROM dict_cache').all();
     assert.deepEqual(rows.map((r) => r.word).sort(), ['agenda', 'record']);
     assert.ok(!JSON.stringify(rows.map((r) => ({ ...r }))).includes(KEY), 'bộ đệm SQLite không chứa khoá');
-    // Tệp sai dạng: không gửi
-    fs.writeFileSync(path.join(dataDir, '.datamuse-key'), `${SECRET} có dấu cách\n`);
-    const again = f.calls.length;
-    res = await req('/api/dict?w=schedule&pos=n&online=1');
-    assert.equal(res.status, 200);
-    assert.ok(datamuseCalls(again).every((u) => !u.search.includes(SECRET) && !u.searchParams.has(DATAMUSE_KEY_PARAM)));
     // Khoá không nằm ở nơi nào khác trong thư mục dữ liệu ngoài chính tệp khoá
     for (const name of fs.readdirSync(dataDir)) {
       if (name === '.datamuse-key') continue;

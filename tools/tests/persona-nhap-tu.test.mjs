@@ -112,7 +112,7 @@ test('W4-V5 Nhập nhiều từ (form): xem trước, xem trước CSV và lưu 
 
 test('W3-V5 / W3-V7 / W3-V4 (canh mã nguồn): Enter khi đang gõ IME không lưu; tìm từ không vẽ lại giữa lúc gõ; sửa từ đã bị xoá không báo đã lưu', () => {
   const forms = read('js/features/shared/forms.js');
-  assert.ok(/e\.key === 'Enter' && !e\.isComposing && e\.keyCode !== 229 && e\.target\.tagName === 'INPUT'/.test(forms), 'Enter của form từ vựng phải bỏ qua lúc đang gõ IME');
+  assert.ok(/if \(e\.isComposing \|\| e\.keyCode === 229 \|\| e\.defaultPrevented\) return;[\s\S]{0,200}if \(e\.key === 'Enter'\)/.test(forms), 'Enter của form từ vựng phải bỏ qua lúc đang gõ IME');
   assert.ok(/Từ này đã bị xoá ở nơi khác/.test(forms), '/Từ này đã bị xoá ở nơi khác/');
   assert.ok(/Bài tập này đã bị xoá ở nơi khác/.test(forms), '/Bài tập này đã bị xoá ở nơi khác/');
   const page = read('js/features/vocab.js');

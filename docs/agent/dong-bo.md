@@ -82,3 +82,11 @@ Xoá buổi, từ hoặc bài trong ứng dụng ghi khoá vào `state.contentIg
 
 - Hàm `sync(state, content)` thuần theo `state`, kiểm thử được ngoài trình duyệt; mọi thay đổi cần test trong `tools/test.mjs` (xem các test "Đồng bộ: …").
 - Không bao giờ ghi đè trường người học sở hữu; không gỡ mục người học đã đụng tới.
+
+## Từ điển khi chạy
+
+- `GET /api/dict` trả `{ word, cached, view }`, cả phản hồi ≤ 8 KB. `view` chỉ để hiển thị, không ghi thẳng vào thẻ: thẻ chỉ nhận `dict` dựng từ nghĩa người học chọn (`TA.dictEngine.cardDict` → `TA.vocab.dictOf`).
+- Luật xếp hạng, ngân sách và lọc câu nằm ở một chỗ: `js/domain/dict-rank.js` (`TA.dictRank`); Node nạp cùng tệp qua `tools/lib/domain-loader.mjs`.
+- Câu dán và câu GOV.UK đã chọn nằm ở `contexts[]` của thẻ (`kind: 'press'`, `origin: 'pasted' | 'auto'`).
+- Chữ của Merriam-Webster chỉ ở RAM: không ghi đĩa, SQLite, thẻ, sao lưu hay log.
+

@@ -149,17 +149,29 @@
     return !!blk && /_{2,}|-{4,}/.test(cleanBlockText(blk));
   }
 
-  function update() {
-    if (typeof document === 'undefined' || !document.body) { hide(); return; }
-    if (isLocked()) { hide(); return; }
+  /** Từ, câu, buổi học và vị trí của đoạn đang bôi đen; không tra được thì null. */
+  function selected() {
+    if (typeof document === 'undefined' || !document.body || isLocked()) return null;
     const sel = typeof window !== 'undefined' && window.getSelection && window.getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount || selForbidden(sel)) { hide(); return; }
+    if (!sel || sel.isCollapsed || !sel.rangeCount || selForbidden(sel)) return null;
     const word = TA.notes && TA.notes.cleanSelection ? TA.notes.cleanSelection(sel.toString()) : '';
-    if (!word) { hide(); return; }
+    if (!word) return null;
     const range = sel.getRangeAt(0);
     const rects = range.getClientRects ? range.getClientRects() : [];
     const rect = (rects && rects.length ? rects[rects.length - 1] : null) || range.getBoundingClientRect();
-    if (!rect || (!rect.width && !rect.height)) { hide(); return; }
+    if (!rect || (!rect.width && !rect.height)) return null;
+    const st = TA.store && TA.store.get ? TA.store.get() : null;
+    const sentence = contextText(range, word);
+    return {
+      word, sentence, sessionId: resolveSessionId(TA.router && TA.router.current, st), blank: !sentence && blankContext(range),
+      rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+    };
+  }
+
+  function update() {
+    const got = selected();
+    if (!got) { hide(); return; }
+    const { word, rect } = got;
     ensureBtn();
     if (!btn) return;
     const touch = coarse();
@@ -168,12 +180,7 @@
     const look = inline();
     const mwOn = !look && !!(TA.mw && TA.mw.settings && TA.mw.settings().selection);
     const at = placePill(rect, mwOn, pillW, pillH, num(window.innerWidth, 1024), num(window.innerHeight, 768), touch);
-    const cur = TA.router && TA.router.current;
-    const st = TA.store && TA.store.get ? TA.store.get() : null;
-    const sessionId = resolveSessionId(cur, st);
-    const sentence = contextText(range, word);
-    const blank = !sentence && blankContext(range);
-    current = { word, sentence, sessionId, blank, rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } };
+    current = got;
     btn.style.left = `${at.x}px`;
     btn.style.top = `${at.y}px`;
     const label = look ? `Tra “${word}”` : `Tạo thẻ từ vựng cho “${word}”`;
@@ -201,5 +208,5 @@
   }
   if (TA.bus && TA.bus.on) TA.bus.on('route:change', hide);
 
-  TA.selCard = { placePill, hide, resolveSessionId, contextText };
+  TA.selCard = { placePill, hide, resolveSessionId, contextText, selected };
 })(window.TA);

@@ -14,7 +14,8 @@ const FILES = [
   'js/core/registry.js', 'js/core/router.js', 'js/core/ui.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js',
   'js/domain/vocab.js', 'js/domain/known-words.js', 'js/domain/exercises.js',
-  'js/domain/dictations.js', 'js/domain/notes.js', 'js/domain/dict.js',
+  'js/domain/dictations.js', 'js/domain/notes.js', 'js/domain/dict.js', 'js/domain/dict-rank.js',
+  'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js',
   'js/features/shared/selection-card.js', 'js/features/shared/lookup-card.js',
 ];
 
@@ -184,6 +185,11 @@ test('ô đang mở: Enter lưu rồi Enter lần nữa bỏ lưu; cú bấm th�
   assert.match(box.innerHTML, /an itemized bill/);
   assert.match(box.innerHTML, /Nghĩa tiếng Việt/);
 
+  // Chỉ có nghĩa OEWN: không chọn sẵn, Enter chưa lưu cho tới khi người học chọn
+  assert.match(box.innerHTML, /data-lk-sense="0" aria-pressed="false"/);
+  box.handlers.keydown(key({}));
+  assert.equal(state.vocab.length, 0);
+  box.handlers.keydown(key({ key: '1' }));
   box.handlers.keydown(key({ isComposing: true }));
   assert.equal(state.vocab.length, 0);
   box.handlers.keydown(key({}));
@@ -216,6 +222,7 @@ test('câu còn chỗ trống không thành ví dụ và ô tra nói lý do', as
   const box = await openBox(env, { word: 'invoice', sentence: 'Please send the ___ today.' });
   assert.match(box.innerHTML, /còn chỗ trống/);
   assert.doesNotMatch(box.innerHTML, /lk__ex/);
+  box.handlers.keydown(key({ key: '1' }));
   box.handlers.keydown(key({}));
   const [card] = env.state.vocab;
   assert.equal(card.example || '', '');
@@ -256,6 +263,7 @@ function withAddressNoun(vi = true) {
   card.srs = { ...card.srs, reps: 3, interval: 9, last: '2026-12-20', due: '2026-12-29', stability: 9, difficulty: 5 };
   return { ...env, card };
 }
+const pickTab = (p) => ({ detail: 1, target: { dataset: { deTab: p }, closest(sel) { return sel === '[data-de-tab]' ? this : null; } } });
 const pickSense = (i) => ({ detail: 1, target: { dataset: { lkSense: String(i) }, closest(sel) { return sel === '[data-lk-sense]' ? this : null; } } });
 
 for (const vi of [true, false]) {
@@ -266,9 +274,10 @@ for (const vi of [true, false]) {
     const data = gatherFor(env.TA, state, 'address');
     assert.deepEqual(Array.from(data.senses, (s) => `${s.pos}:${s.vi || s.en}`), ['n:địa chỉ', vi ? 'v:giải quyết' : 'v:deal with a problem']);
     const box = await openBox(env, { word: 'address', sentence: 'We must address the issue.' });
-    assert.match(box.innerHTML, /data-lk-have>Đã có n\.</);
+    assert.match(box.innerHTML, /data-lk-have>Đã có · n\.</);
     assert.match(box.innerHTML, /Đã có trong sổ/);
-    box.handlers.keydown(key({ key: '2' }));
+    box.handlers.click(pickTab('v'));
+    box.handlers.keydown(key({ key: '1' }));
     assert.doesNotMatch(box.innerHTML, /Đã có trong sổ/);
     assert.match(box.innerHTML, />Lưu <kbd>/);
     box.handlers.keydown(key({}));
@@ -288,7 +297,7 @@ test('thẻ trùng tìm theo nghĩa đang chọn: có đủ n. và v. thì mỗi
   const opened = [];
   TA.forms = { vocab: ({ card }) => opened.push(card.pos) };
   let box = await openBox(env, { word: 'address' });
-  assert.match(box.innerHTML, /data-lk-have>Đã có n\., v\.</);
+  assert.match(box.innerHTML, /data-lk-have>Đã có · n\., v\.</);
   box.handlers.click(pickSense(1));
   box.handlers.keydown(key({}));
   box = await openBox(env, { word: 'address' });
@@ -325,4 +334,48 @@ test('mở ô tra thì gắn lk-open lên body, đóng thì gỡ; thông báo m�
   assert.match([...shown][0], /đã biết/);
   env.TA.lookup.close();
   assert.equal(classes.has('lk-open'), false);
+});
+
+test('P1-1 bấm vào chữ trong ô tra rồi nhấn 3: chọn nghĩa 3, phím không lọt xuống màn ôn, tiêu điểm ở lại ô', async () => {
+  const env = load();
+  const { TA, state, document, window } = env;
+  window.TA_DICT_CORE.w.charge = { p: ['n'], g: {} };
+  window.TA_DICT_LEARNER.w.charge = { s: ['phí', 'khoản nợ', 'lời buộc tội'].map((v) => ({ p: 'n', t: '', v, x: [] })) };
+  const under = TA.vocab.add(state, { word: 'refund', meaning: 'hoàn tiền' }); // thẻ đang ôn phía dưới
+  const box = await openBox(env, { word: 'charge' });
+  assert.equal(box.tabIndex, -1, 'không có tabindex thì bấm vào chữ đưa tiêu điểm ra BODY');
+  let moved = 0;
+  box.contains = (el) => el === box;
+  box.querySelector = (sel) => (sel === '[data-lk-none]' ? null : { focus: () => { moved++; } });
+  document.activeElement = box;
+  // Trình duyệt: phím đi từ phần tử đang có tiêu điểm nổi lên trang; màn ôn chấm thẻ nếu phím tới được
+  let stopped = false;
+  box.handlers.keydown(key({ key: '3', stopPropagation() { stopped = true; } }));
+  if (!stopped) TA.srs.answer(state, under.id, 3, { today: TA.util.todayISO() });
+  assert.equal(state.reviewLog.length, 0);
+  assert.match(box.innerHTML, /data-lk-sense="2" aria-pressed="true"/);
+  assert.equal(moved, 0, 'vẽ lại không được giật tiêu điểm khỏi chỗ người học vừa bấm');
+  env.TA.lookup.close();
+});
+
+test('P2-8 tắt tra trực tuyến tự động: ô tra có nút "Tra trực tuyến", bấm một lần thì hỏi mạng', async () => {
+  const env = load();
+  const calls = [];
+  env.TA.wordTools = {
+    available: () => true, onlineAllowed: () => false,
+    dict: async (word, pos, opts) => { calls.push([word, opts.online]); return { word, view: null, online: true }; },
+  };
+  const box = await openBox(env, { word: 'invoice' });
+  assert.match(box.innerHTML, /data-lk-online[^>]*>Tra trực tuyến</);
+  assert.equal(calls.length, 0, 'chưa bấm thì không gửi gì ra mạng');
+  box.handlers.click(clickOn('[data-lk-online]'));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls, [['invoice', true]]);
+  assert.doesNotMatch(box.innerHTML, /data-lk-online|Đang tra trực tuyến/);
+  env.TA.lookup.close();
+
+  env.TA.wordTools.available = () => false;
+  const offline = await openBox(env, { word: 'invoice' });
+  assert.doesNotMatch(offline.innerHTML, /data-lk-online/);
+  env.TA.lookup.close();
 });

@@ -6,6 +6,14 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Từ điển và Thêm từ làm lại
+- Kết quả tra chia bốn tầng: đầu thẻ, tối đa 3 nghĩa (mở tới 6), câu trích, phần Mở rộng. Công tắc **Việt / Anh** chọn thứ tiếng điền vào ô Nghĩa.
+- Chọn nghĩa thì điền cả Ví dụ và phiên âm; ô bạn tự gõ được hỏi một lần (**Thay hết / Chỉ điền ô trống / Huỷ**), Hoàn tác trong 8 giây.
+- Dán câu và link từ báo; thêm câu trích GOV.UK (OGL v3.0). Có khoá riêng thì xem thẻ Merriam-Webster (chỉ xem, không lưu).
+- **Đổi phím ở hộp Thêm từ:** `Enter` giờ lưu rồi đóng; `Ctrl+Enter` lưu rồi thêm từ khác.
+- Chi tiết từ gọn lại; bỏ nút Merriam-Webster và dải liên kết lặp, bỏ nút "Thêm vào ghi chú".
+- Bản Learner's của Merriam-Webster chuyển sang `britannica.com/dictionary/`.
+
 ### Tra một chạm và ôn từ (Pha 1)
 - Bôi đen 1–4 từ tiếng Anh hiện một nút **Tra**: ô tra tại chỗ cho nghĩa, phiên âm, lưu bằng `Enter`, đánh dấu "Đã biết" bằng `K`. Tắt ở Cài đặt → Ôn tập → Cách học từ.
 - Từ mới được làm quen trước khi hỏi; mỗi từ một kiểu thẻ mỗi ngày; thẻ trễ nhiều thì tạm dừng thẻ mới và chỉ đưa 20 thẻ trễ lâu mỗi ngày.

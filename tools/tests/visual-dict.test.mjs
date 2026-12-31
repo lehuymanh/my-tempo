@@ -38,12 +38,22 @@ function loadDomain({ catalog = null } = {}) {
     'js/domain/srs.js',
     'js/domain/vocab.js',
     'js/domain/visual-dict.js',
+    'js/domain/dict-rank.js',
     'js/features/shared/views.js',
     'js/features/shared/dict-view.js',
+    'js/features/shared/dict-engine.js',
   ]) {
     vm.runInContext(read(f), ctx, { filename: f });
   }
   return { TA: window.TA, window };
+}
+
+/** Thẻ kết quả của hộp Thêm/Sửa cho một từ, chỉ có phần trên máy. */
+function entryHtml(TA, word) {
+  const E = TA.dictEngine;
+  const p = E.panel({ mode: 'dialog' });
+  p.set(E.build(null, word, { vd: TA.visualDict.findWord(word) }));
+  return String(E.entry(p));
 }
 
 const SAMPLE_CATALOG = {
@@ -200,8 +210,8 @@ test('V.cardImage & TA.dictView: tự gắn tranh cắt 4800 Visual TOEIC theo �
   assert.match(htmlBook, /tai-lieu\/visual-toeic\/crops\/s01_p003_inter\.webp/);
   assert.match(htmlBook, /#\/visual-dict\?page=3&amp;word=p003_w01/);
 
-  // dictView.results cũng hiển thị dải minh hoạ cục bộ
-  const htmlDict = String(TA.dictView.results({ word: 'curb', merged: null }));
+  // Thẻ từ điển cũng hiển thị dải minh hoạ cục bộ
+  const htmlDict = entryHtml(TA, 'curb');
   assert.match(htmlDict, /dict-visual/);
   assert.match(htmlDict, /lề đường/);
 
@@ -263,13 +273,13 @@ test('scoreExample & rankExamples: ưu tiên câu TOEIC thực tế hoàn chỉn
   assert.deepEqual([...rankedApp], rankedNode);
 });
 
-test('dictView.results: hiển thị nút dùng ví dụ TOEIC & cụm từ từ 4800 Visual TOEIC khi có sẵn', () => {
+test('Thẻ từ điển: ví dụ TOEIC & cụm từ của 4800 Visual TOEIC hiện kèm nút dùng khi có sẵn', () => {
   const richCat = JSON.parse(JSON.stringify(SAMPLE_CATALOG));
   richCat.words[0].collocation = 'park along the curb';
   richCat.words[0].example = 'Please wait by the curb until the airport shuttle arrives.';
   richCat.words[0].exampleVi = 'Vui lòng chờ ở lề đường cho đến khi xe trung chuyển sân bay tới.';
   const { TA } = loadDomain({ catalog: richCat });
-  const out = String(TA.dictView.results({ word: 'curb', merged: null }));
+  const out = entryHtml(TA, 'curb');
   assert.match(out, /data-dict-vd-example="p003_w01"/);
   assert.match(out, /data-dict-vd-colloc="p003_w01"/);
   assert.match(out, /airport shuttle arrives/);

@@ -51,9 +51,9 @@
           "meaning": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Nghĩa tiếng Việt." },
           "pos": { "enum": ["", "n", "v", "adj", "adv", "prep", "conj", "phr"] },
           "ipa": { "type": "string", "maxLength": 80 },
-          "ipaSource": { "enum": ["wiktionary"], "description": "Nguồn của \"ipa\" khi không lấy từ tài liệu lớp: \"wiktionary\" (lệnh ipa hoặc nút Tìm phiên âm tự lấy từ Wiktionary, CC BY-SA 4.0). Không có trường này: phiên âm của tài liệu/giáo viên." },
+          "ipaSource": { "enum": ["wiktionary", "cmudict", "britfone"], "description": "Nguồn của \"ipa\" khi không lấy từ tài liệu lớp: \"wiktionary\" (lệnh ipa hoặc nút Tìm phiên âm tự lấy từ Wiktionary, CC BY-SA 4.0), \"cmudict\" hoặc \"britfone\" (từ điển trên máy). Không có trường này: phiên âm của tài liệu/giáo viên." },
           "ipa2": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Tuỳ chọn: phiên âm giọng còn lại (\"ipa\" là giọng chính, thường Mỹ; \"ipa2\" là giọng kia, thường Anh). Mỗi trường một giọng, không gộp hai giọng vào một chuỗi. Chỉ ghi khi chắc chắn đúng (tài liệu, hoặc tra Wiktionary)." },
-          "ipa2Source": { "enum": ["wiktionary"], "description": "Nguồn của \"ipa2\" khi không lấy từ tài liệu lớp: \"wiktionary\". Không có trường này: phiên âm của tài liệu/giáo viên." },
+          "ipa2Source": { "enum": ["wiktionary", "cmudict", "britfone"], "description": "Nguồn của \"ipa2\" khi không lấy từ tài liệu lớp: \"wiktionary\", \"cmudict\" hoặc \"britfone\". Không có trường này: phiên âm của tài liệu/giáo viên." },
           "example": { "type": "string", "maxLength": 300, "description": "Câu ví dụ tiếng Anh, ưu tiên câu trong tài liệu lớp." },
           "collocations": { "type": "string", "maxLength": 200 },
           "note": { "type": "string", "maxLength": 200 },
@@ -91,7 +91,7 @@
           "dict": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Tuỳ chọn: khối tra từ điển (ADR-005 §1.3). Là lớp tham khảo có nhãn nguồn, không thay nghĩa của giáo viên: \"meaning\", \"example\", \"family\" vẫn là của tài liệu; người học chọn rồi mới điền sang. Mỗi mục ghi \"source\": oewn (Open English WordNet), wiktionary, vi-wiktionary, datamuse, tatoeba, tai-lieu (tài liệu lớp), tro-ly (trợ lý viết khi nguồn mở không có); dạng biến đổi có thêm agid. Không tra được thì bỏ mục, không bịa.",
+            "description": "Tuỳ chọn: khối tra từ điển (ADR-005 §1.3). Là lớp tham khảo có nhãn nguồn, không thay nghĩa của giáo viên: \"meaning\", \"example\", \"family\" vẫn là của tài liệu; người học chọn rồi mới điền sang. Mỗi mục ghi \"source\": oewn (Open English WordNet), wiktionary, vi-wiktionary, datamuse, tatoeba, tai-lieu (tài liệu lớp), tro-ly (trợ lý viết khi nguồn mở không có), nhip-toeic (từ điển học tập của Nhịp), wikidata; dạng biến đổi có thêm agid. Không tra được thì bỏ mục, không bịa.",
             "properties": {
               "retrieved": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Ngày tra (YYYY-MM-DD)." },
               "senses": {
@@ -106,7 +106,8 @@
                     "pos": { "enum": ["", "n", "v", "adj", "adv", "prep", "conj", "phr"] },
                     "en": { "type": "string", "maxLength": 300 },
                     "vi": { "type": "string", "maxLength": 200 },
-                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                    "viSource": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu", "nhip-toeic", "wikidata"], "description": "Nguồn của \"vi\" khi khác nguồn của \"en\" (\"source\" là nguồn của \"en\")." },
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu", "nhip-toeic", "wikidata"] }
                   }
                 }
               },
@@ -122,7 +123,7 @@
                   "ing": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
                   "comparative": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
                   "superlative": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
-                  "source": { "enum": ["agid", "oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                  "source": { "enum": ["agid", "oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu", "nhip-toeic", "wikidata"] }
                 }
               },
               "family": {
@@ -150,7 +151,7 @@
                   "required": ["text", "source"],
                   "properties": {
                     "text": { "type": "string", "minLength": 1, "maxLength": 120 },
-                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] },
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu", "nhip-toeic", "wikidata"] },
                     "score": { "type": "number", "minimum": 0, "maximum": 1, "description": "Độ thường gặp 0–1 (Datamuse)." }
                   }
                 }
@@ -165,7 +166,7 @@
                   "properties": {
                     "en": { "type": "string", "minLength": 1, "maxLength": 300 },
                     "vi": { "type": "string", "maxLength": 300 },
-                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu", "nhip-toeic", "wikidata"] }
                   }
                 }
               },

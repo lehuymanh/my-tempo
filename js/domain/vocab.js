@@ -4,11 +4,11 @@
 
   const U = TA.util;
   const ACCENTS = ['us', 'uk', 'au', 'ca'];
-  // Trường do nội dung lớp sở hữu, chỉ ghi khi có; ipaSource, ipa2Source: "wiktionary" khi phiên âm tự lấy (không phải của giáo viên)
+  // Trường do nội dung lớp sở hữu, chỉ ghi khi có; ipaSource, ipa2Source: nguồn khi phiên âm tự lấy (không phải của giáo viên)
   const MEDIA_KEYS = ['audio', 'audioCredit', 'image', 'imageCredit', 'emoji', 'family', 'ipaSource', 'ipa2', 'ipa2Source', 'dict'];
-  const IPA_SOURCES = ['wiktionary'];
+  const IPA_SOURCES = ['wiktionary', 'cmudict', 'britfone'];
   // Khối dict (cùng danh sách với content/schema/session.schema.json)
-  const DICT_SOURCES = ['oewn', 'wiktionary', 'vi-wiktionary', 'datamuse', 'tatoeba', 'tro-ly', 'tai-lieu'];
+  const DICT_SOURCES = ['oewn', 'wiktionary', 'vi-wiktionary', 'datamuse', 'tatoeba', 'tro-ly', 'tai-lieu', 'nhip-toeic', 'wikidata'];
   const FORM_SOURCES = ['agid', ...DICT_SOURCES];
   const FORM_KEYS = ['plural', 'past', 'pastParticiple', 'ing', 'comparative', 'superlative'];
   const POS = ['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr'];
@@ -16,7 +16,7 @@
 
   function add(state, data) {
     const now = new Date().toISOString();
-    // Giọng còn lại (ipa2, chỉ nguồn "wiktionary") và khối tra từ điển (đã kiểm tra bằng dictOf): chỉ ghi khi có
+    // Giọng còn lại (ipa2) và khối tra từ điển (đã kiểm tra bằng dictOf): chỉ ghi khi có
     const ipa2 = text(data.ipa2, 80);
     const dict = data.dict ? dictOf({ dict: data.dict }) : null;
     const vdRefs = refsOf(data.vdRefs);
@@ -738,7 +738,7 @@
   const objs = (xs, max) => (Array.isArray(xs) ? xs.filter(isObj).slice(0, max) : []);
   /**
    * Khối tra từ điển của nội dung lớp, đã kiểm tra (hình như vocab[].dict trong content/schema/session.schema.json):
-   *   { retrieved?, senses?: [{ pos?, en?, vi?, source }], forms?: { plural?, past?, pastParticiple?, ing?, comparative?,
+   *   { retrieved?, senses?: [{ pos?, en?, vi?, viSource?, source }], forms?: { plural?, past?, pastParticiple?, ing?, comparative?,
    *     superlative?, source }, family?: [{ word, pos }], synonyms?: [], antonyms?: [], collocations?: [{ text, source, score? }],
    *     examples?: [{ en, vi?, source }], level?: { cefr?, gb?, tsl?, ngsl?, bsl?, nawl? } } (gb: hạng Google Books)
    * Mục không có nguồn hợp lệ bị bỏ (dữ liệu tra tự động luôn mang nhãn nguồn); không còn gì thì null.
@@ -752,6 +752,7 @@
       ...(POS.includes(x.pos) ? { pos: x.pos } : {}),
       ...(text(x.en, 300) ? { en: text(x.en, 300) } : {}),
       ...(text(x.vi, 200) ? { vi: text(x.vi, 200) } : {}),
+      ...(text(x.vi, 200) && DICT_SOURCES.includes(x.viSource) ? { viSource: x.viSource } : {}), // source là nguồn của en
       source: x.source,
     })).filter((x) => x.en || x.vi);
     if (senses.length) out.senses = senses;
@@ -840,10 +841,12 @@
     return U.sortBy(out, (x) => `${U.fold(x.word)}|${x.kind}`);
   }
 
-  /** Số từ có phiên âm tự lấy từ Wiktionary (ghi công chung trên trang Nguồn). */
-  function ipaCredits(state) {
-    return state.vocab.filter((v) => v.ipaSource === 'wiktionary' && text(v.ipa)).length;
+  /** Số từ có phiên âm tự lấy từ một nguồn (giọng chính hoặc giọng còn lại), để ghi công trên trang Nguồn. */
+  function ipaCredits(state, source = 'wiktionary') {
+    return state.vocab.filter((v) => (v.ipaSource === source && text(v.ipa)) || (v.ipa2Source === source && text(v.ipa2))).length;
   }
+  /** Số từ theo từng nguồn phiên âm: { wiktionary, cmudict, britfone }. */
+  const ipaCreditsBySource = (state) => Object.fromEntries(IPA_SOURCES.map((s) => [s, ipaCredits(state, s)]));
 
   /**
    * Ảnh người học tự thêm: chỉ lưu id tệp (TA.storage.files), không bao giờ lưu dữ liệu ảnh trong state.
@@ -1027,7 +1030,7 @@
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
     add, update, remove, hasSense, addSense, refsOf, findDuplicate, sameWord, wordIndex, normPos, wordKey, accentKey, wordKeys,
     addContext, addWrongChoice, splitSense, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
-    audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
+    audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, ipaCreditsBySource, setImageFile,
     isMistake, inflections, clozeRe, cloze, clozeParts, maskWord, extraOk,
   };
 })(window.TA);

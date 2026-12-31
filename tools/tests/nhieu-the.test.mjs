@@ -149,7 +149,7 @@ test('G-07: tra trực tuyến lúc mạng yếu: thấy ngay phần tra trên m
       goi.push(kieu);
       if (kieu === 'treo') return;                       // mạng yếu: không bao giờ trả lời
       if (kieu === 'loi') { await r.abort('internetdisconnected'); return; }
-      await r.fulfill({ json: { word: 'budget', core: null, merged: { senses: [{ pos: 'n', vi: ['ngân sách'], source: 'vi-wiktionary' }], sources: ['vi-wiktionary'] }, online: true } });
+      await r.fulfill({ json: { word: 'budget', cached: false, view: { word: 'budget', lemma: 'budget', tabs: ['n'], level: {}, pron: { byPos: {} }, senses: [{ pos: 'n', en: '', enSource: '', vi: 'ngân sách', viSource: 'vi-wiktionary', labels: [], example: null }], looseVi: [], extra: {}, status: { online: 'full', missing: [] }, also: [] } } });
     });
     await p.evaluate(() => TA.forms.vocab());
     await p.fill('[name=word]', 'budget');

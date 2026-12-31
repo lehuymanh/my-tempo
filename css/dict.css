@@ -49,27 +49,6 @@
 .dict-entry__title svg { flex: none; width: 16px; height: 16px; }
 .dict-entry__title b { font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 
-/* Nghĩa theo từ loại: chọn một hàng để điền từ loại và nghĩa */
-.dict-senses { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.dict-senses legend { margin-bottom: var(--sp-1); padding: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
-.dict-senses legend .dict-aside { font-weight: 400; }
-.dict-sense {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  padding: 6px var(--sp-2);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-  .dict-sense:hover { background: var(--surface-3); }
-}
-.dict-sense:has(input:checked) { background: var(--accent-soft); }
-.dict-sense input { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
-.dict-pos { flex: none; min-width: 2.6em; font-size: var(--fs-xs); font-style: italic; color: var(--ink-3); }
-.dict-sense__text { flex: 1; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
 .dict-src { flex: none; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
 .dict-src::before { content: "· "; }
 /* Nhãn "tiếng Anh" của nghĩa chỉ có tiếng Anh (lõi trên máy là WordNet): người học không nhầm với nghĩa tiếng Việt.
@@ -89,7 +68,6 @@
 .dict-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .dict-colloc li { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto auto; align-items: center; gap: var(--sp-2); }
 .dict-colloc .meter { width: 56px; }
-.dict-act { font-size: var(--fs-xs); white-space: nowrap; }
 .dict-meanings { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 1.2em; }
 .dict-aside { font-size: var(--fs-xs); color: var(--ink-3); }
 
@@ -177,7 +155,6 @@
 .dict-learner__examples li { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); line-height: 1.45; }
 .dict-learner__en { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .dict-learner__exvi { color: var(--ink-2); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.dict-learner__examples .dict-act { align-self: flex-start; min-height: 24px; }
 .dict-learner__sub {
   display: flex;
   flex-direction: column;
@@ -209,31 +186,6 @@
 }
 .dict-learner__note svg { flex: none; margin-top: 2px; color: var(--info); }
 
-/* Câu ví dụ nguyên văn trích từ bài học / chép chính tả của chính người học */
-.dict-session-ex {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  font-size: var(--fs-sm);
-}
-
-/* Mục gấp gọn nghĩa đối chiếu WordNet/Wiktionary khi đã có định nghĩa học tập có cấu trúc */
-.dict-ref-more { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
-.dict-ref-more > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.dict-ref-more[open] > summary { margin-bottom: var(--sp-2); }
-
 /* Thanh liên kết hợp pháp mở tab mới tới Cambridge Anh–Việt, Oxford Learner's, YouGlish */
 .dict-ext {
   display: flex;
@@ -255,3 +207,131 @@
 .dict-net > svg { flex: none; }
 .dict-net > span { flex: 1 1 220px; }
 .dict-net.is-error > svg { color: var(--danger); }
+
+/* ---------- Bốn tầng của bộ máy từ điển (js/features/shared/dict-engine.js): dùng chung ô tra và hộp Thêm/Sửa ---------- */
+.de-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.de-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.de-seg__btn, .de-tab {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 2px var(--sp-2);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.de-seg__btn[aria-pressed="true"], .de-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.de-seg__btn:active, .de-tab:active { transform: scale(0.97); }
+.de-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.de-pron__note { flex-basis: 100%; }
+.de-label { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+
+.de-senses { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.de-sense {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.de-sense[data-picked] { border-color: var(--accent); background: var(--accent-soft); }
+.de-sense__pick {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.de-sense__pick:active { transform: scale(0.97); }
+.de-sense__pick kbd { flex: none; }
+.de-sense__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.de-sense__main { color: var(--ink); font-weight: 600; }
+.de-sense__sub { color: var(--ink-2); }
+.de-sense__src { color: var(--ink-3); font-size: var(--fs-xs); }
+.de-sense__ex { margin: 0; color: var(--ink-2); }
+.de-sense__act { align-self: flex-end; min-height: 28px; }
+.dict-visual { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); }
+.dict-visual__img { max-width: 120px; max-height: 90px; border-radius: var(--r-sm); object-fit: contain; }
+
+.de-loose ul { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
+.de-loose li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.de-loose .link-btn, .de-plus { min-width: 24px; min-height: 24px; }
+
+.de-quotes { display: flex; flex-direction: column; gap: var(--sp-2); }
+.de-quotes__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.de-quotes .link-btn { min-height: 24px; }
+.de-quote { margin: 0; padding-left: var(--sp-3); border-left: 2px solid var(--line-strong); }
+.de-quote blockquote { margin: 0; color: var(--ink); }
+.de-quote figcaption { color: var(--ink-3); font-size: var(--fs-xs); }
+.de-quote figcaption a { display: inline-block; min-height: 24px; line-height: 24px; }
+.de-quote__credit { display: block; }
+.de-paste { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em; gap: var(--sp-2); }
+.de-paste label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-xs); color: var(--ink-2); }
+.de-paste textarea.input { min-height: 56px; }
+.de-paste__full { grid-column: 1 / -1; }
+
+.de-more > summary { min-height: 28px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.de-more[open] > summary { margin-bottom: var(--sp-2); }
+.de-more > * + * { margin-top: var(--sp-2); }
+
+/* Thẻ Merriam-Webster chỉ để xem; logo giữ nguyên màu ở cả chế độ tối */
+.de-mw { display: flex; flex-direction: column; gap: var(--sp-2); }
+.de-mw__head { display: flex; align-items: center; gap: var(--sp-2); }
+.de-mw__head > span { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); color: var(--ink-2); }
+.de-mw__logo { display: block; flex: none; width: 50px; height: 50px; }
+.de-mw__site { min-height: 24px; }
+.de-more__mw { display: inline-flex; align-items: center; min-height: 24px; }
+.de-mw__entry ol { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding-left: 1.4em; }
+.de-mw__hw { margin: 0; }
+.de-mw__ex { display: block; color: var(--ink-2); font-style: italic; }
+
+/* ---------- Hộp Thêm/Sửa: từ điển bên trái, form lưu bên phải khi đủ rộng ---------- */
+.vf__word { gap: var(--sp-2); min-width: 0; }
+.vf__rest { min-width: 0; }
+.vf__sense { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.vf, .vf .dict-entry { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .vf__sense { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 900px) {
+  .vf:has(> [data-dict-box]:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--sp-5); align-items: start; }
+  .vf:has(> [data-dict-box]:not([hidden])) > .section-title { display: none; }
+  .vf:has(> [data-dict-box]:not([hidden])) > [data-dict-box] { grid-column: 1; grid-row: 1 / span 2; min-width: 0; }
+  .vf:has(> [data-dict-box]:not([hidden])) > .vf__word { grid-column: 2; grid-row: 1; }
+  .vf:has(> [data-dict-box]:not([hidden])) > .vf__rest { grid-column: 2; grid-row: 2; position: sticky; top: 0; align-self: start; }
+  .vf .dict-entry { max-height: none; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .de-seg__btn:hover, .de-tab:hover { background: var(--surface-3); color: var(--ink); }
+  .de-sense__pick:hover .de-sense__main { color: var(--accent-text); }
+}
+@media (pointer: coarse) {
+  .de-seg__btn, .de-tab, .de-sense__pick, .de-sense__act, .de-quotes .link-btn, .de-more > summary, .de-loose .link-btn, .de-plus { min-height: 44px; }
+  .de-seg__btn, .de-tab, .de-plus { min-width: 44px; }
+  .de-paste .input, .vf .input { font-size: 16px; }
+  .de-more__mw, .de-mw__site, .de-quote figcaption a, .de .dict-ext__link { display: inline-flex; align-items: center; min-height: 44px; }
+  .dict-entry__head .dict-entry__close, .de-mw [data-de-mw-audio], .de-mw [data-de-mw-add], .de-paste .btn, .de-more .dict-ext__link { min-height: 44px; }
+  .lk__pron .speak-accent, .de-mw [data-de-mw-audio], .dict-entry__head .dict-entry__close { min-width: 44px; }
+}
+:root[data-motion="off"] .de-seg__btn, :root[data-motion="off"] .de-tab, :root[data-motion="off"] .de-sense__pick { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .de-seg__btn, .de-tab, .de-sense__pick { transition: none; }
+}
+@media print { .de-tools, .de-paste, .de-sense__act, .de-quotes .link-btn { display: none; } }

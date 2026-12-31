@@ -201,12 +201,13 @@
       : '';
   }
 
-  /** Phiên âm của thẻ; phiên âm tự lấy (Wiktionary) có gạch chấm và chú thích nguồn khi rê chuột. */
+  const IPA_FROM = { wiktionary: 'Wiktionary (CC BY-SA 4.0)', cmudict: 'CMUdict', britfone: 'Britfone' };
+  /** Phiên âm của thẻ; phiên âm tự lấy có gạch chấm và chú thích đúng nguồn khi rê chuột. */
   function ipaText(card, cls = 'word__ipa') {
     if (!card.ipa) return '';
-    const auto = card.ipaSource === 'wiktionary';
-    return auto
-      ? html`<span class="${cls} ipa--auto" lang="en" title="Phiên âm tự lấy từ Wiktionary (CC BY-SA 4.0), không phải của giáo viên">${card.ipa}</span>`
+    const from = IPA_FROM[card.ipaSource];
+    return from
+      ? html`<span class="${cls} ipa--auto" lang="en" title="Phiên âm tự lấy từ ${from}, không phải của giáo viên">${card.ipa}</span>`
       : html`<span class="${cls}" lang="en">${card.ipa}</span>`;
   }
 

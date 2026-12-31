@@ -12,7 +12,7 @@ export const WIKTIONARY_API = 'https://en.wiktionary.org/w/api.php';
 export const VI_WIKTIONARY_API = 'https://vi.wiktionary.org/w/api.php';
 export const DATAMUSE_API = 'https://api.datamuse.com/words';
 /**
- * Tên tham số truy vấn mang khoá API của Datamuse. Từ 1/1/2027 Datamuse bắt buộc khoá trong mọi yêu cầu (tới hết 2026 không cần,
+ * Tên tham số truy vấn mang khoá API của Datamuse. Từ 1/2/2027 Datamuse bắt buộc khoá trong mọi yêu cầu (trước đó không cần,
  * tối đa 100.000 yêu cầu/ngày). Tên này CHƯA kiểm chứng được với tài liệu Datamuse (www.datamuse.com bị chặn khỏi môi trường
  * dựng): đối chiếu https://www.datamuse.com/api/ khi tạo khoá; sai thì sửa đúng hằng số này, hoặc người học ghi "tên=khoá" trong
  * du-lieu/.datamuse-key (tools/lib/dict-online.mjs readDatamuseKey). Khoá chỉ đi trong tham số truy vấn tới api.datamuse.com.
@@ -370,9 +370,9 @@ export const wiktionaryPages = (client, titles) => wikiPages(WIKTIONARY_API, cli
 export const viWiktionaryPages = (client, titles) => wikiPages(VI_WIKTIONARY_API, client, titles);
 
 /**
- * Datamuse /words (miễn phí, không khoá tới hết 2026, 100.000 yêu cầu/ngày): params như { rel_syn: 'record' },
+ * Datamuse /words (miễn phí, không khoá tới trước 1/2/2027, 100.000 yêu cầu/ngày): params như { rel_syn: 'record' },
  * { rel_jjb: 'record' } (tính từ hay đi trước danh từ), { rel_bga: 'record' } (từ hay đi sau)… → [{ word, score, tags? }].
- * Chỉ gửi đúng từ tiếng Anh cần tra. key (tuỳ chọn): { param?, value } khoá API của người học (từ 1/1/2027 bắt buộc; đọc từ
+ * Chỉ gửi đúng từ tiếng Anh cần tra. key (tuỳ chọn): { param?, value } khoá API của người học (từ 1/2/2027 bắt buộc; đọc từ
  * du-lieu/.datamuse-key bằng readDatamuseKey): thêm vào tham số truy vấn, KHÔNG BAO GIỜ vào header, nhật ký hay lời nhắn lỗi.
  */
 export async function datamuseWords(client, params, { max = 20, key = null } = {}) {
@@ -381,27 +381,65 @@ export async function datamuseWords(client, params, { max = 20, key = null } = {
   return Array.isArray(json) ? json.filter((x) => x && typeof x.word === 'string') : [];
 }
 
+/** MP3 giả dài n byte (đầu ID3 rồi mẫu lặp), chỉ để test. */
+export function fakeMp3(n = 64) {
+  const buf = Buffer.from(Array.from({ length: n }, (_, i) => i % 251));
+  buf.write('ID3\u0004\u0000', 0, 'latin1');
+  return buf;
+}
+
 /**
  * fetch giả đọc dữ liệu cố định (test CLI, máy chủ; lệnh chạy với biến môi trường NHIP_NET_FIXTURE=<tệp.json>): không bao
- * giờ ra mạng. data: { en: { tiêu đề: wikitext }, vi: { tiêu đề: wikitext }, datamuse: { "rel_syn=record": [ … ] } }.
+ * giờ ra mạng. data: { en, vi: { tiêu đề: wikitext }, datamuse: { "rel_syn=record": [ … ] },
+ * wikidata: { search: { chữ: [id] }, entities: { id: mục } }, govuk: { search: { từ: [kết quả] }, pages: { đường dẫn: mục } },
+ * mw: { keys?: { learners, collegiate }, learners, collegiate: { từ: [mục | gợi ý] }, audio: { tên: số byte }, redirect?: { tên: url } } }.
  * Mỗi URL được hỏi ghi vào .calls (để đếm yêu cầu).
  */
 export function fixtureFetch(data = {}) {
   const calls = [];
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
+  const missing = () => json({ error: { code: 'fixture', info: 'không có trong dữ liệu giả' } }, 404);
+  const own = (map, k) => (map && Object.prototype.hasOwnProperty.call(map, k) ? map[k] : undefined);
   const f = async (url) => {
     calls.push(String(url));
     const u = new URL(url);
+    const q = u.searchParams;
     if (u.hostname === 'en.wiktionary.org' || u.hostname === 'vi.wiktionary.org') {
       const map = (u.hostname === 'en.wiktionary.org' ? data.en : data.vi) || {};
-      const titles = (u.searchParams.get('titles') || '').split('|').filter(Boolean);
+      const titles = (q.get('titles') || '').split('|').filter(Boolean);
       return json({ query: { pages: titles.map((t) => (typeof map[t] === 'string' ? { title: t, revisions: [{ slots: { main: { content: map[t] } } }] } : { title: t, missing: true })) } });
     }
     if (u.hostname === 'api.datamuse.com') {
-      const key = [...u.searchParams].filter(([k]) => k !== 'max' && k !== 'md' && k !== DATAMUSE_KEY_PARAM).map(([k, v]) => `${k}=${v}`).sort().join('&');
+      const key = [...q].filter(([k]) => k !== 'max' && k !== 'md' && k !== DATAMUSE_KEY_PARAM).map(([k, v]) => `${k}=${v}`).sort().join('&');
       return json((data.datamuse || {})[key] || []);
     }
-    return json({ error: { code: 'fixture', info: 'không có trong dữ liệu giả' } }, 404);
+    if (u.hostname === 'www.wikidata.org') {
+      const wd = data.wikidata || {};
+      if (q.get('action') === 'wbsearchentities') return json({ search: (own(wd.search, q.get('search')) || []).map((id) => ({ id })) });
+      return json({ entities: Object.fromEntries((q.get('ids') || '').split('|').map((id) => [id, own(wd.entities, id) || { id, missing: '' }])) });
+    }
+    if (u.hostname === 'www.gov.uk') {
+      const g = data.govuk || {};
+      if (u.pathname === '/api/search.json') return json({ results: own(g.search, q.get('q')) || [] });
+      const page = own(g.pages, u.pathname.replace(/^\/api\/content/, ''));
+      return page ? json(page) : missing();
+    }
+    const mw = data.mw || {};
+    if (u.hostname === 'www.dictionaryapi.com') {
+      const m = /^\/api\/v3\/references\/(learners|collegiate)\/json\/(.+)$/.exec(u.pathname);
+      if (!m) return missing();
+      const want = own(mw.keys, m[1]);
+      if (want !== undefined && q.get('key') !== want) return new Response('Invalid API key. Not subscribed for this reference.', { status: 200, headers: { 'content-type': 'text/plain' } });
+      return json(own(mw[m[1]], decodeURIComponent(m[2])) || []);
+    }
+    if (u.hostname === 'media.merriam-webster.com') {
+      const name = decodeURIComponent(u.pathname.split('/').pop().replace(/\.mp3$/, ''));
+      const to = own(mw.redirect, name);
+      if (to) return new Response(null, { status: 302, headers: { location: to } });
+      const size = own(mw.audio, name);
+      return size === undefined ? missing() : new Response(fakeMp3(size), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+    }
+    return missing();
   };
   f.calls = calls;
   return f;

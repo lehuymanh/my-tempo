@@ -1,5 +1,7 @@
 /** Phân tích Wiktionary EN/VI, Datamuse và hợp nhất với lõi offline thành vocab[].dict (hàm thuần, không gọi mạng). */
 import { templates, params, englishSection, HEAD_POS } from './ipa.mjs';
+import { dictRank } from './dict-core.mjs';
+import { plain } from './domain-loader.mjs';
 
 // ---------- Chữ từ wikitext ----------
 const LABEL_SKIP = new Set(['_', 'and', 'or', 'en']);
@@ -37,7 +39,8 @@ const cut = (s, n) => {
 // ---------- Wiktionary tiếng Anh ----------
 // Định nghĩa chỉ là dạng biến đổi của từ khác ("plural of record"): không phải nghĩa
 const FORM_OF = /^(plural of|past of|past participle of|present participle of|third-person singular of|en-past of|en-third-person singular of|en-ing form of|en-simple past of|en-third person singular of|inflection of|en-comparative of|en-superlative of|alternative form of|alt form|alternative spelling of|alt sp|misspelling of|obsolete form of|obsolete spelling of|archaic form of|dated form of|nonstandard form of|standard spelling of|form of|en-archaic third-person singular of)$/;
-const SENSE_MAX = 4;
+/** Phiên bản bộ đọc: đệm khác số này thì tra lại. */
+export const PARSER_VERSION = 2;
 
 /** Từ trong các tham số vị trí của {{syn|en|…}}, {{ant|en|…}} (bỏ Thesaurus:, mẫu con, chữ không phải từ). */
 function wordsOf(p) {
@@ -97,25 +100,113 @@ export function headForms(body, word) {
   return {};
 }
 
+// ---------- Nhãn và điểm xếp hạng ----------
+const LABEL_NAMES = new Set(['term', 'context', 'nhãn', 'cx', 'lb', 'lbl', 'label']);
+
+/** Nhãn của một dòng nghĩa, đọc từ mẫu trước khi stripMarkup bỏ mất. */
+function labelsOf(raw) {
+  const out = [];
+  for (const t of templates(raw)) {
+    const p = params(t.body);
+    if (!LABEL_NAMES.has(p.name)) continue;
+    const words = /^(lb|lbl|label)$/.test(p.name) || /^(en|vi)$/.test(p.pos[0] || '') ? p.pos.slice(1) : p.pos;
+    for (const x of words) { const w = stripMarkup(x); if (w && !LABEL_SKIP.has(w) && !out.includes(w)) out.push(w); }
+  }
+  return out.slice(0, 4);
+}
+
+const normVi = (x) => String(x || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Điểm TOEIC của một nghĩa Anh hoặc Việt (TA.dictRank.scoreSense). */
+export const scoreSense = (sense, opts = {}) => dictRank().scoreSense(sense, opts);
+
+/** Xếp theo scoreSense giảm dần; bằng điểm giữ thứ tự gốc. */
+function rankSenses(list, opts = {}) {
+  return list.map((s, i) => ({ s, i, sc: scoreSense(s, { ...opts, order: s.order ?? i }) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map((x) => x.s);
+}
+
+// ---------- Wiktionary tiếng Anh ----------
+/** Phần của mục tiếng Anh dưới neo "Etymology_N"; neo khác loại thì cả mục. */
+function etymologyPart(sec, anchor) {
+  const m = /^Etymology[_ ](\d+)$/i.exec(anchor || '');
+  if (!m) return sec;
+  const head = new RegExp(`^===\\s*Etymology ${m[1]}\\s*===\\s*$`, 'm').exec(sec);
+  if (!head) return '';
+  const rest = sec.slice(head.index + head[0].length);
+  const next = rest.search(/^===[^=].*===\s*$/m);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
+/** Mục tiếng Anh của trang (theo neo nếu có), giữ tiêu đề "==English==" để đọc tiếp được. */
+export function englishPart(wikitext, anchor = '') {
+  const part = etymologyPart(englishSection(wikitext), anchor);
+  return part ? `==English==\n${part}` : '';
+}
+
+const posOfHeading = (title) => (HEAD_POS[title] || (title === 'proverb' || title === 'prepositional phrase' ? 'phr' : ''));
+const HEADING = /^(={3,6})\s*([^=]+?)\s*\1\s*$/;
+const HAN_ONLY = /^[\p{Script=Han}\s]+$/u;
+const T_NAMES = new Set(['t', 't+', 'tt', 'tt+', 't-simple', 'l']);
+
+/** Các từ tiếng Việt trên một dòng "Vietnamese:" của bảng dịch. */
+function viTerms(rest) {
+  const out = [];
+  const found = templates(rest).map((t) => params(t.body));
+  for (const p of found) if (T_NAMES.has(p.name) && p.pos[0] === 'vi' && p.pos[1]) out.push(stripMarkup(p.pos[1]));
+  if (!found.some((p) => /^(t|tt)(\+|-|$)/.test(p.name) || p.name === 'l')) {
+    let raw = rest;
+    for (let i = 0; i < 4 && /\{\{/.test(raw); i++) raw = raw.replace(/\{\{[^{}]*\}\}/g, '');
+    out.push(...stripMarkup(raw.replace(/\([^()]*\)/g, '')).split(/[,;]/).map((x) => x.trim()));
+  }
+  return [...new Set(out.filter((x) => x && !HAN_ONLY.test(x) && /\p{L}/u.test(x)))];
+}
+
+/** Bảng dịch sang tiếng Việt của trang en.wiktionary → [{ pos, gloss, vi: [] }]. */
+export function parseEnTranslationsVi(wikitext, { anchor = '' } = {}) {
+  const sec = etymologyPart(englishSection(wikitext), anchor);
+  const out = [];
+  let pos = '', block = null;
+  for (const line of sec.split('\n')) {
+    const h = HEADING.exec(line);
+    if (h) {
+      const title = h[2].trim().toLowerCase();
+      if (posOfHeading(title)) pos = posOfHeading(title); else if (/^etymology/.test(title)) pos = '';
+      block = null;
+      continue;
+    }
+    if (!pos) continue;
+    const t = line.trim();
+    if (/^\{\{trans-(top|top-also)\s*[|}]/.test(t)) {
+      const first = templates(t)[0];
+      const gloss = first ? stripMarkup(params(first.body).pos[0] || '') : '';
+      block = gloss ? { pos, gloss, vi: [] } : null;
+      if (block) out.push(block);
+      continue;
+    }
+    if (/^\{\{trans-bottom/.test(t)) { block = null; continue; }
+    const m = block && /^\*:?\s*Vietnamese:\s*(.*)$/.exec(t);
+    if (m) for (const x of viTerms(m[1])) if (!block.vi.includes(x) && block.vi.length < 6) block.vi.push(x);
+  }
+  return out.filter((b) => b.vi.length);
+}
+
 /**
- * Mục tiếng Anh của một trang Wiktionary → { senses: [{ pos, en, examples: [] }], forms: { plural?, thirdPerson?, past?,
- * pastParticiple?, ing?, comparative?, superlative?, uncountable? }, synonyms: [], antonyms: [], collocations: [] }.
- * Nghĩa: dòng "# …" cấp một của từng mục từ loại (tối đa 4 mỗi từ loại), bỏ dòng chỉ là dạng biến đổi của từ khác;
- * ví dụ từ {{ux|en|…}} hoặc dòng "#: ''…''" ngay dưới; đồng nghĩa, trái nghĩa từ {{syn|en|…}}, {{ant|en|…}} và mục
- * "Synonyms", "Antonyms"; collocation từ {{co|en|…}}, {{coi|en|…}}; dạng biến đổi từ {{en-noun}}, {{en-verb}}, {{en-adj}}.
+ * Mục tiếng Anh của một trang Wiktionary → { senses: [{ pos, en, examples, labels?, plain? }], forms, synonyms, antonyms,
+ * collocations, translations?, alt? }. Đọc mọi dòng "#" và "##" (nghĩa con kế thừa nhãn cha), không cắt; alt = { title,
+ * anchor } khi trang chỉ có "alt sp". anchor "Etymology_N": chỉ đọc mục từ nguyên đó.
  */
-export function parseWiktionaryEntry(wikitext, word = '') {
-  const sec = englishSection(wikitext);
+export function parseWiktionaryEntry(wikitext, word = '', { anchor = '' } = {}) {
+  const sec = etymologyPart(englishSection(wikitext), anchor);
   const out = { senses: [], forms: {}, synonyms: [], antonyms: [], collocations: [] };
   if (!sec) return out;
   const w = String(word || '').trim();
-  let pos = '', section = '', count = 0, last = null, lastPos = null;
+  let pos = '', section = '', last = null, parentLabels = [], alt = null;
   const addWords = (list, words) => { for (const x of words) if (!list.includes(x) && x.toLowerCase() !== w.toLowerCase()) list.push(x); };
   for (const line of sec.split('\n')) {
-    const h = /^(={3,6})\s*([^=]+?)\s*\1\s*$/.exec(line);
+    const h = HEADING.exec(line);
     if (h) {
       const title = h[2].trim().toLowerCase();
-      if (HEAD_POS[title] || title === 'proverb' || title === 'prepositional phrase') { pos = HEAD_POS[title] || 'phr'; section = 'pos'; count = 0; last = null; lastPos = null; } else section = title;
+      if (posOfHeading(title)) { pos = posOfHeading(title); section = 'pos'; last = null; parentLabels = []; } else section = title;
       continue;
     }
     if (section === 'pos' && /^\{\{en-(noun|verb|adj|adv)\b/.test(line.trim())) {
@@ -131,29 +222,33 @@ export function parseWiktionaryEntry(wikitext, word = '') {
       continue;
     }
     if (section !== 'pos' || !pos) continue;
-    const def = /^#(?![#:*])\s*(.*)$/.exec(line);
+    const def = /^(#{1,2})(?![#:*])\s*(.*)$/.exec(line);
     if (def) {
       last = null;
-      const ts = templates(def[1]).map((t) => params(t.body));
-      if (ts.some((p) => FORM_OF.test(p.name))) continue;
-      const en = cut(stripMarkup(def[1]), 300);
+      const body = def[2];
+      const ts = templates(body).map((t) => params(t.body));
+      const own = labelsOf(body);
+      if (def[1] === '#') parentLabels = own;
+      if (ts.some((p) => FORM_OF.test(p.name))) {
+        const sp = ts.find((p) => p.name === 'alt sp' || p.name === 'alternative spelling of');
+        if (sp && sp.pos[1] && !alt) { const [title, a = ''] = sp.pos[1].split('#'); alt = { title: stripMarkup(title), anchor: a }; }
+        continue;
+      }
+      const en = cut(stripMarkup(body), 300);
       if (!en || en.length < 3) continue;
-      if (count >= SENSE_MAX) { last = lastPos; continue; }
-      last = { pos, en, examples: [] };
-      lastPos = last;
+      const labels = def[1] === '#' ? own : [...new Set([...parentLabels, ...own])].slice(0, 4);
+      const plain = own.length ? cut(stripMarkup(body.replace(/\{\{(?:lb|lbl|label)\|[^{}]*\}\}/g, '')), 300) : en;
+      last = { pos, en, examples: [], ...(labels.length ? { labels } : {}), ...(plain !== en && plain.length > 2 ? { plain } : {}) };
       out.senses.push(last);
-      count++;
       continue;
     }
     const sub = /^#+:\s*(.*)$/.exec(line);
     if (sub && last) {
-      const posExCount = out.senses.filter((s) => s.pos === pos).reduce((sum, s) => sum + s.examples.length, 0);
-      const canAddEx = count < SENSE_MAX ? last.examples.length < 2 : (last.examples.length < 2 && posExCount < 2);
       for (const t of templates(sub[1])) {
         const p = params(t.body);
         if (['ux', 'uxi', 'usex', 'eg'].includes(p.name) && p.pos[1]) {
           const ex = cut(stripMarkup(p.pos[1]), 300);
-          if (ex && canAddEx && !last.examples.includes(ex) && last.examples.length < 2) last.examples.push(ex);
+          if (ex && !last.examples.includes(ex) && last.examples.length < 2) last.examples.push(ex);
         }
         if (['syn', 'synonyms', 'synonym'].includes(p.name)) addWords(out.synonyms, wordsOf(p));
         if (['ant', 'antonyms', 'antonym'].includes(p.name)) addWords(out.antonyms, wordsOf(p));
@@ -162,12 +257,15 @@ export function parseWiktionaryEntry(wikitext, word = '') {
           if (c && !out.collocations.includes(c)) out.collocations.push(c);
         }
       }
-      if (!templates(sub[1]).length && /^''[^']/.test(sub[1].trim()) && canAddEx && last.examples.length < 2) {
+      if (!templates(sub[1]).length && /^''[^']/.test(sub[1].trim()) && last.examples.length < 2) {
         const ex = cut(stripMarkup(sub[1]), 300);
         if (ex && !last.examples.includes(ex)) last.examples.push(ex);
       }
     }
   }
+  const translations = parseEnTranslationsVi(wikitext, { anchor });
+  if (translations.length) out.translations = translations;
+  if (!out.senses.length && alt) out.alt = alt;
   return out;
 }
 
@@ -189,7 +287,7 @@ const VI_INNER_TPL = new Set([
 /** Phần "Tiếng Anh" của trang vi.wiktionary ({{-eng-}} hoặc ==Tiếng Anh==) tới ngôn ngữ kế tiếp. */
 function viEnglish(wikitext) {
   const t = String(wikitext || '');
-  const m = /^(?:\{\{-eng-\}\}|==\s*Tiếng Anh\s*==)\s*$/m.exec(t);
+  const m = /^(?:\{\{-eng-\}\}|==\s*(?:Tiếng Anh|\{\{\s*langname\s*\|\s*en\s*(?:\|[^{}]*)?\}\})\s*==)\s*$/m.exec(t);
   if (!m) return '';
   const rest = t.slice(m.index + m[0].length);
   const re = /^(?:\{\{-([a-z]{2,3})-\}\}|==[^=].*==)\s*$/gm;
@@ -200,26 +298,59 @@ function viEnglish(wikitext) {
   return rest;
 }
 
-/**
- * Mục tiếng Anh của trang vi.wiktionary → { senses: [{ pos, vi }] }: dòng "# …" dưới {{-noun-}}, {{-verb-}}… hoặc tiêu đề
- * "Danh từ", "Động từ"… (tối đa 3 nghĩa mỗi từ loại, ≤ 200 ký tự).
- */
-export function parseViWiktionary(wikitext) {
+const VI_SECTION = { n: 'n', noun: 'n', v: 'v', verb: 'v', adj: 'adj', adv: 'adv', prep: 'prep', conj: 'conj', phr: 'phr', phrase: 'phr', idiom: 'phr' };
+
+/** Mọi nghĩa của mục tiếng Anh trên vi.wiktionary, gom theo từ loại qua mọi tiêu đề, khử trùng, chưa cắt. */
+function viSenses(wikitext) {
   const sec = viEnglish(wikitext);
-  const out = { senses: [] };
-  if (!sec) return out;
-  let pos = '', count = 0;
+  const out = [], seen = new Set();
+  let pos = '';
   for (const line of sec.split('\n')) {
-    const tpl = /^\{\{-([a-z-]+)-\}\}\s*$/.exec(line.trim());
-    if (tpl) { pos = VI_POS[tpl[1]] || ''; count = 0; continue; }
-    const h = /^(={3,5})\s*([^=]+?)\s*\1\s*$/.exec(line.trim());
-    if (h) { pos = VI_HEAD[h[2].trim().toLowerCase()] || ''; count = 0; continue; }
-    const def = /^#(?![#:*])\s*(.*)$/.exec(line);
-    if (!def || !pos || count >= 3) continue;
-    const vi = cut(stripMarkup(def[1]).replace(/^[.,;:\s]+|[.;:\s]+$/g, ''), 200);
-    if (vi && vi.length >= 2) { out.senses.push({ pos, vi }); count++; }
+    const t = line.trim();
+    const tpl = /^\{\{-([a-z-]+)-\}\}$/.exec(t);
+    if (tpl) { pos = VI_POS[tpl[1]] || ''; continue; }
+    const sc = /^={2,5}\s*\{\{\s*section\s*\|\s*([a-z-]+)[^{}]*\}\}\s*={2,5}$/.exec(t);
+    if (sc) { pos = VI_SECTION[sc[1]] || ''; continue; }
+    const h = /^(={3,5})\s*([^=]+?)\s*\1$/.exec(t);
+    if (h) { pos = VI_HEAD[h[2].trim().toLowerCase()] || ''; continue; }
+    const def = /^#{1,2}(?![#:*])\s*(.*)$/.exec(line);
+    // Dòng mở đầu bằng cụm in đậm là thành ngữ lạc (rác FVDP)
+    if (!def || !pos || def[1].startsWith("'''")) continue;
+    const labels = labelsOf(def[1]);
+    // Nhãn đã đọc vào labels[] nên bỏ mẫu lb khỏi chữ
+    const text = stripMarkup(def[1].replace(/\{\{(?:lb|lbl|label)\|[^{}]*\}\}/g, '')).replace(/\(\(([^()]*)\)([^()]*)\)/g, '($1$2)').replace(/\(\(([^()]*)\)\)/g, '($1)');
+    const vi = cut(text.replace(/^[.,;:\s]+|[.;:\s]+$/g, ''), 200);
+    const key = `${pos}|${normVi(vi)}`;
+    if (vi.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ pos, vi, labels });
   }
   return out;
+}
+
+/** Nghĩa Việt chưa khớp: bỏ dòng trùng với 2A, xếp hạng rồi rải đều theo từ loại, tối đa max dòng. */
+function looseFrom(senses, { paired = [], tabs = null, max = 6 } = {}) {
+  const used = new Set(paired.map(normVi));
+  const order = tabs || [...new Set(senses.map((s) => s.pos))];
+  const groups = order.map((p) => rankSenses(senses.filter((s) => s.pos === p && !used.has(normVi(s.vi))), { paired }));
+  const picked = groups.map(() => []);
+  for (let i = 0, n = 0; n < max && groups.some((g) => i < g.length); i++) {
+    for (let j = 0; j < groups.length && n < max; j++) if (groups[j][i]) { picked[j].push(groups[j][i]); n++; }
+  }
+  return picked.flat().map((s) => ({ pos: s.pos, vi: s.vi, source: 'vi-wiktionary' }));
+}
+
+/** Mục tiếng Anh của trang vi.wiktionary → { senses (mọi nghĩa, kèm labels), looseVi (chưa khớp, ≤ 6) }. */
+export function parseViWiktionaryV2(wikitext, { paired = [] } = {}) {
+  const senses = viSenses(wikitext);
+  return { senses, looseVi: looseFrom(senses, { paired }) };
+}
+
+/** Bản cũ: { senses: [{ pos, vi }] }, tối đa 3 nghĩa điểm cao nhất mỗi từ loại, giữ thứ tự trang. */
+export function parseViWiktionary(wikitext) {
+  const all = viSenses(wikitext);
+  const keep = new Set([...new Set(all.map((s) => s.pos))].flatMap((p) => rankSenses(all.filter((s) => s.pos === p)).slice(0, 3)));
+  return { senses: all.filter((s) => keep.has(s)).map(({ pos, vi }) => ({ pos, vi })) };
 }
 
 // ---------- Datamuse ----------
@@ -246,7 +377,7 @@ export function fromDatamuse(json, kind, word = '') {
 }
 
 // ---------- Hợp nhất ----------
-export const DICT_SOURCES = ['oewn', 'wiktionary', 'vi-wiktionary', 'datamuse', 'tatoeba', 'tro-ly', 'tai-lieu'];
+export const DICT_SOURCES = ['oewn', 'wiktionary', 'vi-wiktionary', 'datamuse', 'tatoeba', 'tro-ly', 'tai-lieu', 'nhip-toeic', 'wikidata'];
 const FORM_SOURCES = ['agid', ...DICT_SOURCES];
 const POS = ['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr'];
 // Từ loại thật để lọc nghĩa (onlyPos): "phr" là cụm từ, nguồn ghi cụm động từ là v nên không có nghĩa đúng "phr" để so
@@ -257,54 +388,9 @@ const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const near = (a, b) => { const x = norm(a), y = norm(b); return x === y || (x.length > 25 && y.length > 25 && (x.startsWith(y.slice(0, 25)) || y.startsWith(x.slice(0, 25)))); };
 
-// ---------- Chấm điểm chất lượng câu ví dụ theo chuẩn GDEX-TOEIC ----------
-const ARCHAIC_EX_RE = /\b(thou|thee|thy|thine|hath|doth|shalt|ere|quoth|alas|hark|forsooth|betwixt|wherefore)\b/i;
-const OFFDOMAIN_EX_RE = /\b(terrorist|terrorists|murder|murdered|parole|hijab|algeria|commute with each other|eigenvalue|polynomial|homomorphism|theorem)\b/i;
-const GENERIC_NAME_EX_RE = /\b(Tom|Mary|Sami|Yanni|Janos|Layla)\b/;
-const VAGUE_START_EX_RE = /^(This|That|It|They)\s+(whole\s+thing|is|was|are|were)\b/i;
-const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product|venue|expenses|refund|seminar|applicant|warehouse)\b/i;
-const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Điểm chất lượng của một câu ví dụ theo tiêu chí GDEX-TOEIC (cao hơn là tự nhiên, đúng hình thái và thực tế hơn). */
-export function scoreExample(text, word = '', { forms = null, collocations = null } = {}) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!s) return -100;
-  const words = s.split(/\s+/).filter(Boolean);
-  let score = 0;
-  // Câu hoàn chỉnh: chữ cái đầu viết hoa + dấu kết câu
-  if (/^[A-Z“"']/.test(s)) score += 2;
-  if (/[.?!]["”']?$/.test(s)) score += 3; else score -= 3;
-  // Độ dài lý tưởng cho thẻ học (6–24 từ); đẩy mảnh cụt < 5 từ hoặc câu quá dài xuống sau
-  if (words.length >= 6 && words.length <= 24) score += 3;
-  else if (words.length === 5 || (words.length > 24 && words.length <= 28)) score += 1;
-  else if (words.length < 5) score -= 6;
-  else score -= 3;
-  // Khớp đúng hình thái hợp lệ của từ mục tiêu (chặn dạng phái sinh lệch từ loại như delegate → delegation)
-  const ns = norm(s);
-  const w = norm(word);
-  const validForms = Array.isArray(forms) && forms.length ? [...new Set(forms.map(norm).filter(Boolean))] : (w ? [w] : []);
-  if (validForms.length) {
-    const exactHit = validForms.some((f) => new RegExp(`\\b${escRe(f)}\\b`).test(ns));
-    if (exactHit) score += 4;
-    else if (w && ns.includes(w.length > 4 ? w.slice(0, -1) : w)) score += (Array.isArray(forms) && forms.length ? -4 : 1);
-  }
-  // Từ vựng ngữ cảnh đời sống / công sở / TOEIC & giao với collocation
-  if (PRACTICAL_EX_RE.test(s)) score += 3;
-  if (Array.isArray(collocations) && collocations.length) {
-    const hitCol = collocations.some((c) => {
-      const nc = norm(typeof c === 'string' ? c : c && c.text);
-      return nc && nc.includes(' ') && ns.includes(nc);
-    });
-    if (hitCol) score += 3;
-  }
-  // Loại văn cổ, miền lệch chuẩn, tên riêng lặp khuôn, câu ngắn mơ hồ đại từ
-  if (ARCHAIC_EX_RE.test(s)) score -= 8;
-  if (OFFDOMAIN_EX_RE.test(s)) score -= 7;
-  if (GENERIC_NAME_EX_RE.test(s)) score -= 4;
-  if (words.length < 9 && VAGUE_START_EX_RE.test(s)) score -= 3;
-  if (/\[[^\]]{12,}\]|\([^)]{24,}\)/.test(s)) score -= 2;
-  return score;
-}
+// ---------- Chấm điểm câu ví dụ ----------
+/** Điểm chất lượng của một câu ví dụ (TA.dictRank.scoreExample). */
+export const scoreExample = (text, word = '', opts = {}) => dictRank().scoreExample(text, word, opts);
 
 /** Xếp lại danh sách ví dụ ({ en, ... } hoặc chuỗi) theo độ thực tế và tự nhiên (giữ thứ tự cũ khi bằng điểm). */
 export function rankExamples(list, word = '', opts = {}) {
@@ -314,39 +400,97 @@ export function rankExamples(list, word = '', opts = {}) {
     .map((x) => x.item);
 }
 
+/** Dạng biến đổi: lõi (2of12id/AGID, nguồn "agid") trước; không có thì Wiktionary. */
+function formsBlock(core, wikt) {
+  const pick = (f) => Object.fromEntries(FORM_KEYS.map((k) => [k, plainForm(f[k])]).filter(([, v]) => v && FORM_RE.test(v)));
+  const cf = core && core.forms ? pick({ plural: core.forms.uncountable ? '' : core.forms.plural, past: core.forms.past, pastParticiple: core.forms.past ? core.forms.pastParticiple : '', ing: core.forms.ing, comparative: core.forms.comparative, superlative: core.forms.superlative }) : {};
+  const wf = wikt && wikt.forms ? pick({ ...wikt.forms, plural: wikt.forms.uncountable ? '' : wikt.forms.plural }) : {};
+  if (Object.keys(cf).length) return { ...cf, source: 'agid' };
+  return Object.keys(wf).length ? { ...wf, source: 'wiktionary' } : null;
+}
+
+// ---------- Ghép 2A ----------
+const GLOSS_SKIP = new Set(['something', 'someone', 'somebody']);
+const keywords = (x) => new Set((String(x || '').toLowerCase().match(/[a-z]+/g) || [])
+  .filter((w) => !STOP.has(w) && !GLOSS_SKIP.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)));
+const jaccard = (a, b) => { const n = [...a].filter((x) => b.has(x)).length; return n ? n / (a.size + b.size - n) : 0; };
+
+/**
+ * Gắn bảng dịch 2A vào nghĩa cùng từ loại có Jaccard ≥ 0,25; không khớp thì dòng trans-top làm nghĩa Anh của cặp.
+ * → { wiktSenses, paired: [mọi từ Việt của 2A] }.
+ */
+export function pairTranslations(wikt) {
+  const wiktSenses = ((wikt && wikt.senses) || []).map((s, i) => ({ ...s, order: i, terms: [] }));
+  const keys = wiktSenses.map((s) => keywords(s.plain || s.en));
+  const paired = [];
+  for (const [i, b] of ((wikt && wikt.translations) || []).entries()) {
+    const g = keywords(b.gloss);
+    let best = -1, top = 0.25;
+    wiktSenses.forEach((s, j) => { const x = s.pos === b.pos && !s.alone ? jaccard(g, keys[j]) : 0; if (x >= top) { best = j; top = x; } });
+    paired.push(...b.vi);
+    if (best < 0) wiktSenses.push({ pos: b.pos, en: b.gloss, examples: [], order: i, terms: [...b.vi], alone: true });
+    else for (const v of b.vi) if (!wiktSenses[best].terms.includes(v)) wiktSenses[best].terms.push(v);
+  }
+  for (const s of wiktSenses) { if (s.terms.length) s.vi = s.terms.join(', '); delete s.terms; delete s.alone; }
+  return { wiktSenses, paired };
+}
+
+/** Mô tả tiếng Anh có khớp một trong các nghĩa (Jaccard ≥ 0,25) không; dùng cho 2C Wikidata. */
+export function matchesSense(desc, senses) {
+  const a = keywords(desc);
+  return senses.some((s) => jaccard(a, keywords(s.plain || s.en)) >= 0.25);
+}
+
+// ---------- view (/api/dict) ----------
+/** Khối hiển thị của đặc tả 6.5 (TA.dictRank.buildView), trả đối tượng Node thường. */
+export const buildView = (input = {}) => plain(dictRank().buildView({ online: 'none', ...input }));
+
+/** Cắt view còn ≤ max byte UTF-8; vừa sẵn thì trả chính nó. */
+export function trimView(view, max = 8192) {
+  const out = dictRank().trimViewTo8KB(view, max);
+  return out === view ? view : plain(out);
+}
+
 /**
  * Hợp nhất thành khối dict đúng schema (vocab[].dict; TA.vocab.dictOf giữ nguyên):
  * { retrieved, senses: [{ pos, en | vi, source }], forms: { …, source }, family: [{ word, pos }], synonyms, antonyms,
  *   collocations: [{ text, source, score? }], examples: [{ en, source }], level: { cefr, gb, tsl, ngsl, bsl, nawl } }.
- * core: kết quả lookupCore (nguồn oewn, agid); wikt: parseWiktionaryEntry; vi: parseViWiktionary; datamuse: { syn: [],
+ * core: kết quả lookupCore (nguồn oewn, agid); wikt: parseWiktionaryEntry; vi: parseViWiktionary(V2); wikidata: { en, vi };
+ * Cắt sau xếp hạng: ≤ 6 nghĩa mỗi từ loại, ≤ 2 ví dụ (chỉ có lõi thì như TA.dict.fromCore). datamuse: { syn: [],
  * ant: [], colloc: [{ text, score }] }. pos (tuỳ chọn): từ loại đang học, nghĩa của nó lên đầu. Trường trống thì bỏ.
  * onlyPos (mặc định false; tự tra: lệnh dict, công cụ MCP): pos là n, v, adj, adv, prep hoặc conj và có nghĩa đúng từ loại đó thì
  * chỉ giữ nghĩa (và ví dụ của Wiktionary) đúng từ loại; không có nghĩa nào đúng thì giữ tất cả (posMismatch báo để gắn cờ).
  * pos rỗng hoặc "phr": không đổi gì. Tra tay trong ứng dụng không lọc: người học chọn nghĩa và từ loại từ mọi nghĩa.
  * Không có gì thì null.
  */
-export function mergeDict({ core = null, wikt = null, vi = null, datamuse = null, pos = '', retrieved = '', onlyPos = false } = {}) {
+export function mergeDict({ core = null, wikt = null, vi = null, wikidata = null, datamuse = null, pos = '', retrieved = '', onlyPos = false } = {}) {
   const out = {};
   if (/^\d{4}-\d{2}-\d{2}$/.test(retrieved)) out.retrieved = retrieved;
-  const order = [...new Set([pos, ...(core ? core.pos : []), ...((wikt && wikt.senses) || []).map((s) => s.pos), ...((vi && vi.senses) || []).map((s) => s.pos)])]
+  const { wiktSenses, paired } = pairTranslations(wikt);
+  const order = [...new Set([pos, ...(core ? core.pos : []), ...wiktSenses.map((s) => s.pos), ...((vi && vi.senses) || []).map((s) => s.pos), wikidata ? 'n' : ''])]
     .filter((p) => POS.includes(p));
   let senses = [];
   for (const p of order) {
+    const used = new Set(paired.map(normVi));
+    const vs = rankSenses(((vi && vi.senses) || []).filter((x) => x.pos === p && !used.has(normVi(x.vi))), { paired }).slice(0, 3)
+      .map((s) => ({ pos: p, vi: cut(s.vi, 200), source: 'vi-wiktionary' }));
+    if (p === 'n' && wikidata) vs.unshift({ pos: p, en: cut(wikidata.en, 300), vi: cut(wikidata.vi, 200), source: 'wikidata' });
     const en = [];
-    for (const s of ((wikt && wikt.senses) || []).filter((x) => x.pos === p)) if (en.length < 3 && !en.some((e) => near(e.en, s.en))) en.push({ pos: p, en: cut(s.en, 300), source: 'wiktionary' });
-    for (const s of ((core && core.senses) || []).filter((x) => x.pos === p)) if (en.length < 3 && !en.some((e) => near(e.en, s.en))) en.push({ pos: p, en: cut(s.en, 300), source: 'oewn' });
-    const vs = ((vi && vi.senses) || []).filter((x) => x.pos === p).slice(0, 2).map((s) => ({ pos: p, vi: cut(s.vi, 200), source: 'vi-wiktionary' }));
+    const room = 6 - vs.length;
+    for (const s of rankSenses(wiktSenses.filter((x) => x.pos === p))) {
+      if (en.length < room && !en.some((e) => near(e.en, s.en))) en.push({ pos: p, en: cut(s.en, 300), ...(s.vi ? { vi: cut(s.vi, 200) } : {}), source: 'wiktionary' });
+    }
+    let oewn = 0;
+    for (const s of ((core && core.senses) || []).filter((x) => x.pos === p)) {
+      if (en.length < room && oewn < 3 && !en.some((e) => near(e.en, s.en))) { en.push({ pos: p, en: cut(s.en, 300), source: 'oewn' }); oewn++; }
+    }
     senses.push(...en, ...vs);
   }
   const focus = onlyPos && FOCUS_POS.includes(pos) && senses.some((s) => s.pos === pos);
   if (focus) senses = senses.filter((s) => s.pos === pos);
   if (senses.length) out.senses = senses.slice(0, 30);
-  // Dạng biến đổi: lõi (2of12id/AGID, nguồn "agid") trước; không có thì Wiktionary
-  const pick = (f) => Object.fromEntries(FORM_KEYS.map((k) => [k, plainForm(f[k])]).filter(([, v]) => v && FORM_RE.test(v)));
-  const cf = core && core.forms ? pick({ plural: core.forms.uncountable ? '' : core.forms.plural, past: core.forms.past, pastParticiple: core.forms.past ? core.forms.pastParticiple : '', ing: core.forms.ing, comparative: core.forms.comparative, superlative: core.forms.superlative }) : {};
-  const wf = wikt && wikt.forms ? pick({ ...wikt.forms, plural: wikt.forms.uncountable ? '' : wikt.forms.plural }) : {};
-  if (Object.keys(cf).length) out.forms = { ...cf, source: 'agid' };
-  else if (Object.keys(wf).length) out.forms = { ...wf, source: 'wiktionary' };
+  const forms = formsBlock(core, wikt);
+  if (forms) out.forms = forms;
   const fam = ((core && core.family) || []).filter((f) => f.word && POS.includes(f.pos)).slice(0, 12).map((f) => ({ word: cut(f.word, 60), pos: f.pos }));
   if (fam.length) out.family = fam;
   const list = (...xs) => [...new Set(xs.flat().map((x) => cut(x, 80)).filter(Boolean))].slice(0, 30);
@@ -368,8 +512,9 @@ export function mergeDict({ core = null, wikt = null, vi = null, datamuse = null
     if (focus && s.pos !== pos) continue;
     for (const e of s.examples || []) wiktEx.push(e);
   }
+  const exMax = wikt ? 2 : 4;
   for (const e of rankExamples(wiktEx, exWord, exOpts)) if (ex.length < 2 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'wiktionary' });
-  for (const e of rankExamples((core && core.examples) || [], exWord, exOpts)) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
+  for (const e of rankExamples((core && core.examples) || [], exWord, exOpts)) if (ex.length < exMax && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
   if (ex.length) out.examples = ex;
   const lv = core && core.level;
   if (lv) {
