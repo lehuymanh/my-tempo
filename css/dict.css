@@ -329,6 +329,7 @@
   .de-more__mw, .de-mw__site, .de-quote figcaption a, .de .dict-ext__link { display: inline-flex; align-items: center; min-height: 44px; }
   .dict-entry__head .dict-entry__close, .de-mw [data-de-mw-audio], .de-mw [data-de-mw-add], .de-paste .btn, .de-more .dict-ext__link { min-height: 44px; }
   .lk__pron .speak-accent, .de-mw [data-de-mw-audio], .dict-entry__head .dict-entry__close { min-width: 44px; }
+  .lk__pron .speak-accent, .dict-entry__head [data-dict-online] { min-height: 44px; }
 }
 :root[data-motion="off"] .de-seg__btn, :root[data-motion="off"] .de-tab, :root[data-motion="off"] .de-sense__pick { transition: none; }
 @media (prefers-reduced-motion: reduce) {

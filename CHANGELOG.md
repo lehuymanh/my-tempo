@@ -6,6 +6,11 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Bản đồ phủ TOEIC và gợi ý từ sau bài (Pha 2)
+- Trang Từ vựng có **Bản đồ phủ TOEIC** (TSL, BSL; bốn nhóm), **Thăm dò 2 phút** và **Học 5 từ TSL tiếp theo**.
+- Màn kết quả phòng thi, bài làm và chép chính tả có khối **Gợi ý từ từ bài này**: duyệt từng từ hoặc cặp diễn đạt; thẻ đã có giữ nguyên lịch ôn.
+- Sửa: tiêu điểm trong ô tra và hộp Thêm từ sau khi tra trực tuyến; "Thêm từ này" từ thẻ Merriam-Webster giữ câu đang đọc và cụm; đóng hộp còn câu dán thì hỏi; nút cảm ứng đủ 44 px.
+
 ### Từ điển và Thêm từ làm lại
 - Kết quả tra chia bốn tầng: đầu thẻ, tối đa 3 nghĩa (mở tới 6), câu trích, phần Mở rộng. Công tắc **Việt / Anh** chọn thứ tiếng điền vào ô Nghĩa.
 - Chọn nghĩa thì điền cả Ví dụ và phiên âm; ô bạn tự gõ được hỏi một lần (**Thay hết / Chỉ điền ô trống / Huỷ**), Hoàn tác trong 8 giây.

@@ -1243,7 +1243,7 @@ test('Hướng dẫn và README: mục "Tra nhanh Merriam-Webster" trong #tu-die
     'chỉ từ bạn tra được gửi tới Merriam-Webster', 'không tra ngầm', 'Cài đặt → Tra nhanh Merriam-Webster', 'Learner\'s', 'Thi thật', 'không in ra giấy', 'cho phép cửa sổ bật lên']) {
     assert.ok(t.includes(s), `hướng dẫn thiếu "${s}"`);
   }
-  assert.match(g, /<tr><td>Mọi trang<\/td><td><kbd>Alt<\/kbd> <kbd>M<\/kbd><\/td><td>Mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster<\/span>/);
+  assert.match(g, /<tr><td>Mọi trang<\/td><td><kbd>Alt<\/kbd> <kbd>M<\/kbd><\/td><td>Đang bôi đen chữ: mở <a href="#o-tra">Ô tra tại chỗ<\/a>; không bôi đen: mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster<\/span>; không dùng được khi Thi thật<\/td>/);
   assert.match(g, /<tr><td>Ô tra nhanh<\/td><td><kbd>Enter<\/kbd> \/ <kbd>Esc<\/kbd><\/td>/);
   assert.match(g, /<tr><td>Tra nhanh Merriam-Webster<\/td><td>Bật hoặc tắt nút tròn nổi/);
   assert.equal((g.match(/id="tra-nhanh-mw"/g) || []).length, 1, 'id không trùng');

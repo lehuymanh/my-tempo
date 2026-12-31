@@ -75,6 +75,8 @@
           </div>
         </div>
 
+        ${TA.vocabMap ? TA.vocabMap.render(state) : ''}
+
         <div class="toolbar">
           <label class="input-group"><span class="sr-only">Tìm từ</span>${TA.icon('search')}
             <input id="vocab-search" class="input" type="search" value="${q}" placeholder="Tìm từ, nghĩa, ví dụ…" title="Tìm theo từ, nghĩa, ví dụ; gõ không dấu cũng được" autocomplete="off"></label>
@@ -116,9 +118,11 @@
       ctx.on('click', '[data-action="packs"]', () => TA.forms.vocabPacks());
       ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" theo Cài đặt
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
+      if (TA.vocabMap) TA.vocabMap.mount(root, ctx);
       // Lõi từ điển và chỉ mục Từ điển Hình ảnh cục bộ (chỉ tự nạp ngầm ở chế độ máy chủ để không sinh lỗi tệp thiếu trên file://)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       ctx.cleanup(TA.bus.on('dict:core', () => ctx.rerender()));
+      ctx.cleanup(TA.bus.on('dict:learner', () => ctx.rerender()));
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
       ctx.on('click', '[data-action="word-note"]', (e, b) => {
         const card = ctx.state.vocab.find((v) => v.id === b.dataset.id);
