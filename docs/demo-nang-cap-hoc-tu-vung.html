@@ -1,0 +1,3413 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Demo nâng cấp học từ vựng — Nhịp (Hướng B)</title>
+<style>
+/* Phông Be Vietnam Pro nội bộ (đường dẫn tương đối, không gọi mạng) */
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 100 500;
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Arial");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 600;
+  src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 700 900;
+  src: local("Segoe UI Bold"), local("SegoeUI-Bold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Cascadia Mono"), local("Consolas"), local("SF Mono"), local("Menlo"), local("Courier New");
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/* Token sáng/tối chuẩn từ css/tokens.css */
+:root {
+  color-scheme: light;
+  --bg: #f7f6f2;
+  --bg-grid: rgb(60 55 40 / 0.028);
+  --surface: #ffffff;
+  --surface-2: #f3f2ed;
+  --surface-3: #ebe9e2;
+  --line: #e7e4dc;
+  --line-strong: #d7d3c8;
+  --field-border: #8f8b80;
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --ink-3: #60656d;
+  --ink-4: #9a9ea5;
+
+  --accent-50: #eef7f3;
+  --accent-100: #d6ede4;
+  --accent-200: #acdac9;
+  --accent-300: #74c0a7;
+  --accent-400: #36a084;
+  --accent-500: #0f8a70;
+  --accent-600: #0f7a63;
+  --accent-700: #0d6a56;
+  --accent-800: #0b5445;
+  --accent: var(--accent-600);
+  --accent-ink: #ffffff;
+  --accent-soft: var(--accent-50);
+  --accent-text: var(--accent-700);
+  --selection: var(--accent-100);
+
+  --danger: #ac4630;
+  --danger-soft: #fbece7;
+  --on-danger: #ffffff;
+  --warn: #8c5c0e;
+  --warn-soft: #fbf2df;
+  --info: #3b5ba5;
+  --info-soft: #ebf0fa;
+  --good: var(--accent-700);
+  --good-soft: var(--accent-50);
+
+  /* Token mới thêm ở Pha 3 vào css/tokens.css (suy ra từ cặp màu ngữ nghĩa Nhịp, tương phản >= 4.5:1) */
+  --diff-del-bg: var(--danger-soft);
+  --diff-del-ink: var(--danger);
+  --diff-ins-bg: var(--good-soft);
+  --diff-ins-ink: var(--good);
+
+  --toast-ok: #7fd8bd;
+  --toast-err: #f3a08c;
+  --scrim: rgb(20 18 12 / 0.34);
+  --track: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  --viz-1: #0f8a70;
+  --viz-2: #c96f1c;
+  --viz-grid: #ebe9e2;
+  --viz-axis: #cfcbc0;
+
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-ipa: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.3125rem;
+  --fs-2xl: 1.75rem;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  --shadow-1: 0 1px 0 rgb(60 50 30 / 0.04), 0 1px 2px rgb(60 50 30 / 0.06);
+  --shadow-2: 0 1px 2px rgb(60 50 30 / 0.05), 0 8px 24px -12px rgb(60 50 30 / 0.18);
+  --ring: 0 0 0 3px rgb(15 122 99 / 0.28);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 280ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131517;
+    --bg-grid: rgb(255 255 255 / 0.025);
+    --surface: #1b1d1f;
+    --surface-2: #222528;
+    --surface-3: #2a2d31;
+    --line: #2c3034;
+    --line-strong: #3a3f44;
+    --field-border: #6b7178;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --ink-3: #9aa0a6;
+    --ink-4: #6f757c;
+    --accent-soft: rgb(47 176 143 / 0.12);
+    --accent: #2cb08f;
+    --accent-ink: #0b1411;
+    --accent-text: #5fcbad;
+    --selection: rgb(44 176 143 / 0.35);
+    --danger: #ea8c75;
+    --danger-soft: rgb(226 124 99 / 0.12);
+    --on-danger: #1b0f0b;
+    --warn: #d9a44a;
+    --warn-soft: rgb(217 164 74 / 0.12);
+    --info: #8aa6e6;
+    --info-soft: rgb(138 166 230 / 0.12);
+    --good: #2cb08f;
+    --good-soft: rgb(47 176 143 / 0.12);
+    --diff-del-bg: rgb(226 124 99 / 0.18);
+    --diff-del-ink: #f3a08c;
+    --diff-ins-bg: rgb(47 176 143 / 0.18);
+    --diff-ins-ink: #5fcbad;
+    --toast-ok: #0d6a56;
+    --toast-err: #b24a33;
+    --scrim: rgb(0 0 0 / 0.55);
+    --viz-1: #1f9f80;
+    --viz-2: #d57a2c;
+    --viz-grid: #2a2d31;
+    --viz-axis: #3a3f44;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+    --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131517;
+  --bg-grid: rgb(255 255 255 / 0.025);
+  --surface: #1b1d1f;
+  --surface-2: #222528;
+  --surface-3: #2a2d31;
+  --line: #2c3034;
+  --line-strong: #3a3f44;
+  --field-border: #6b7178;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --ink-3: #9aa0a6;
+  --ink-4: #6f757c;
+  --accent-soft: rgb(47 176 143 / 0.12);
+  --accent: #2cb08f;
+  --accent-ink: #0b1411;
+  --accent-text: #5fcbad;
+  --selection: rgb(44 176 143 / 0.35);
+  --danger: #ea8c75;
+  --danger-soft: rgb(226 124 99 / 0.12);
+  --on-danger: #1b0f0b;
+  --warn: #d9a44a;
+  --warn-soft: rgb(217 164 74 / 0.12);
+  --info: #8aa6e6;
+  --info-soft: rgb(138 166 230 / 0.12);
+  --good: #2cb08f;
+  --good-soft: rgb(47 176 143 / 0.12);
+  --diff-del-bg: rgb(226 124 99 / 0.18);
+  --diff-del-ink: #f3a08c;
+  --diff-ins-bg: rgb(47 176 143 / 0.18);
+  --diff-ins-ink: #5fcbad;
+  --toast-ok: #0d6a56;
+  --toast-err: #b24a33;
+  --scrim: rgb(0 0 0 / 0.55);
+  --viz-1: #1f9f80;
+  --viz-2: #d57a2c;
+  --viz-grid: #2a2d31;
+  --viz-axis: #3a3f44;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+  --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--bg);
+  background-image: linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+                    linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+::selection { background: var(--selection); }
+[tabindex="-1"]:focus { outline: none; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+code, .mono { font-family: var(--font-mono); font-size: 0.875em; }
+.ipa { font-family: var(--font-ipa); color: var(--ink-3); font-size: var(--fs-sm); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+.subtle { color: var(--ink-2); }
+.small { font-size: var(--fs-sm); }
+.xs { font-size: var(--fs-xs); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Chuyển động Emil: ease-out, <= 260 ms, chỉ transform/opacity */
+.btn, .chip-btn, .tab-btn, .seg-btn, .word-hit, .option-btn, .grade-btn, .kbd-btn {
+  transition: transform var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+.btn:active, .chip-btn:active, .tab-btn:active, .seg-btn:active, .word-hit:active, .option-btn:active, .grade-btn:active, .kbd-btn:active {
+  transform: scale(0.97);
+}
+@keyframes panelEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scenario.is-active {
+  animation: panelEnter var(--dur-2) var(--ease-out);
+}
+.lookup-popover {
+  animation: panelEnter var(--dur-2) var(--ease-out);
+}
+
+/* Thanh đỉnh (sticky nhẹ) */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar__inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 10px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.topbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.brand__mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.brand__title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.brand__sub {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.sample-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+.seg-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+.tabs-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.tab-btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tab-btn[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent-200);
+  font-weight: 600;
+}
+:root[data-theme="dark"] .tab-btn[aria-selected="true"] {
+  border-color: rgb(44 176 143 / 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tab-btn[aria-selected="true"] {
+    border-color: rgb(44 176 143 / 0.35);
+  }
+}
+
+/* Nút & thành phần chuẩn */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.btn--danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+}
+.btn--sm {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+}
+.btn--lg {
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: var(--fs-md);
+}
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn[aria-pressed="true"].btn--toggle {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:not([disabled]):hover { background: var(--surface-2); }
+  .btn--primary:not([disabled]):hover { filter: brightness(0.94); background: var(--accent); }
+  .btn--ghost:not([disabled]):hover { background: var(--surface-2); color: var(--ink); }
+  .btn--danger:not([disabled]):hover { background: var(--danger); color: var(--on-danger); }
+  .tab-btn:not([aria-selected="true"]):hover { background: var(--surface-2); color: var(--ink); }
+  .seg-btn:not([aria-pressed="true"]):hover { color: var(--ink); }
+  .option-btn:not([disabled]):hover { border-color: var(--accent); background: var(--surface-2); }
+  .word-hit:hover { background: var(--accent-100); }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.chip--accent { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+.chip--warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.chip--danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.chip--info { background: var(--info-soft); color: var(--info); border-color: transparent; }
+.chip--good { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.chip--tier1 { background: var(--surface-2); color: var(--ink-2); border-color: var(--line-strong); }
+.chip--tier2 { background: var(--info-soft); color: var(--info); border-color: transparent; }
+.chip--tier3 { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.chip-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.input, .select, .textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.textarea { min-height: 60px; resize: vertical; }
+.input:focus, .select:focus, .textarea:focus {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+  outline: none;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+/* Khung nội dung chính */
+.main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.intro-strip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--shadow-1);
+}
+.intro-strip__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.intro-strip__facts span {
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+
+/* Kịch bản */
+.scenario {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+.scenario.is-active,
+body.view-all .scenario {
+  display: flex;
+}
+.scenario-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scenario-title {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.scenario-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  max-width: 82ch;
+}
+
+/* Bố cục so sánh Trước | Sau */
+.demo-stage {
+  width: 100%;
+  transition: max-width var(--dur-2) var(--ease-out);
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.demo-stage[data-compare="before"] .compare-grid,
+.demo-stage[data-compare="after"] .compare-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-stage[data-compare="before"] .pane--after,
+.demo-stage[data-compare="after"] .pane--before {
+  display: none;
+}
+.demo-stage.is-mobile {
+  max-width: 375px;
+  margin: 0 auto;
+}
+.demo-stage.is-mobile .compare-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-stage.is-mobile .pane {
+  border-radius: 18px;
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+.demo-stage.is-mobile .pane__body {
+  padding: 12px;
+}
+.demo-stage.is-mobile .stat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.demo-stage.is-mobile .word-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-stage.is-mobile .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-stage.is-mobile .opt-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-stage.is-mobile .listen-bar {
+  flex-wrap: wrap;
+}
+.demo-stage.is-mobile .split-row:not(.split-row--fixed) {
+  flex-direction: column;
+  align-items: stretch;
+}
+@media (max-width: 920px) {
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  min-width: 0;
+}
+.pane--after .pane__head { background: var(--accent-soft); }
+.pane__head {
+  padding: 10px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pane__label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+.pane--after .pane__label { color: var(--accent-text); }
+.pane__body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.subcard {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.subcard--white {
+  background: var(--surface);
+}
+.row { display: flex; align-items: center; gap: 8px; }
+.row > .btn { flex-shrink: 0; white-space: nowrap; }
+.split-row.split-row--fixed { flex-wrap: nowrap; align-items: flex-start; }
+.split-row--fixed > .btn { flex-shrink: 0; white-space: nowrap; }
+.split-row--fixed > .row-wrap { min-width: 0; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.split-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.divider { height: 1px; background: var(--line); border: 0; margin: 2px 0; }
+
+/* Kịch bản 1: Tra từ tại chỗ */
+.passage {
+  font-size: var(--fs-md);
+  line-height: 1.85;
+  color: var(--ink);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.word-hit {
+  border: 0;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border-radius: var(--r-xs);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-300);
+  text-underline-offset: 3px;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+}
+.word-hit[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.word-hit--old {
+  background: var(--warn-soft);
+  color: var(--warn);
+  text-decoration-color: var(--warn);
+}
+.lookup-popover {
+  border: 1px solid var(--accent-200);
+  background: var(--surface);
+  border-radius: var(--r-md);
+  padding: 14px;
+  box-shadow: var(--shadow-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:root[data-theme="dark"] .lookup-popover { border-color: rgb(44 176 143 / 0.38); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lookup-popover { border-color: rgb(44 176 143 / 0.38); }
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.sense-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Kịch bản 2: Sảnh Ôn tập */
+.big-number {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.bucket-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bucket {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bucket__val {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.progress-track {
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  overflow: hidden;
+  display: flex;
+}
+.progress-seg { height: 100%; transition: width var(--dur-3) var(--ease-out); }
+.leech-item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chart-box {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 10px 6px;
+}
+.chart-box svg { width: 100%; height: auto; display: block; }
+.chart-bar { transition: opacity var(--dur-2) var(--ease-out); }
+
+/* Kịch bản 3: Bậc thang 3 tầng */
+.flash-box {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+}
+.flash-word {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.grades-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.grade-btn {
+  min-height: 52px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+}
+.grade-btn b { font-size: var(--fs-sm); }
+.grade-btn small { font-size: var(--fs-xs); color: var(--ink-3); }
+.grade-btn--danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); background: var(--danger-soft); }
+.grade-btn--good { border-color: var(--accent-300); color: var(--accent-text); background: var(--accent-soft); }
+
+.opt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.option-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  text-align: left;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.option-btn.is-right {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 600;
+}
+.option-btn.is-wrong {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.explain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+.diff-out {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.04em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+}
+.diff-ch {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.diff-ch--eq { background: var(--surface-2); color: var(--ink); }
+.diff-ch--del { background: var(--diff-del-bg); color: var(--diff-del-ink); text-decoration: line-through; }
+.diff-ch--ins { background: var(--diff-ins-bg); color: var(--diff-ins-ink); text-decoration: underline; }
+.diff-ch--slot { background: var(--warn-soft); color: var(--warn); border: 1px dashed var(--warn); }
+
+.notice {
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  border: 1px solid transparent;
+  line-height: 1.45;
+}
+.notice--info { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 25%, transparent); }
+.notice--good { background: var(--good-soft); color: var(--good); border-color: color-mix(in srgb, var(--good) 28%, transparent); }
+.notice--warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.notice--danger { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+
+/* Kịch bản 4: Sổ từ & Bản đồ phủ */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.stat-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-card__label { font-size: var(--fs-xs); color: var(--ink-3); }
+.stat-card__val { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.word-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.word-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+/* Kịch bản 5: Vớt từ + Đọc–Nghe */
+.harvest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.harvest-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.harvest-row input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+input[type="range"] { min-height: 24px; }
+.u-learning { text-decoration: underline; text-decoration-color: var(--warn); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.u-tsl-new { text-decoration: underline; text-decoration-style: dashed; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; font-weight: 600; color: var(--accent-text); }
+.u-rare { color: var(--ink-3); }
+.slash-sep {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.p7-passage.no-underline .u-learning,
+.p7-passage.no-underline .u-tsl-new {
+  text-decoration: none;
+  color: inherit;
+  font-weight: inherit;
+}
+.p7-passage.no-underline .u-rare {
+  color: inherit;
+}
+.p7-passage.no-slash .slash-sep {
+  display: none;
+}
+.listen-cue {
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cue-line {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border-left: 3px solid var(--line-strong);
+  font-size: var(--fs-sm);
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.cue-line.is-active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+.cue-text.is-hidden {
+  filter: blur(5px);
+  user-select: none;
+}
+.kbd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.kbd-btn.is-flash {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Kịch bản 6: Bảng tổng hợp */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+th, td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  background: var(--surface-2);
+  font-weight: 600;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: 0; }
+.invariants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+/* Bảng chuyển sang dạng thẻ ở 375 px */
+.demo-stage.is-mobile .table--cards thead { display: none; }
+.demo-stage.is-mobile .table--cards,
+.demo-stage.is-mobile .table--cards tbody,
+.demo-stage.is-mobile .table--cards tr,
+.demo-stage.is-mobile .table--cards td { display: block; width: 100%; }
+.demo-stage.is-mobile .table--cards tr {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.demo-stage.is-mobile .table--cards tr:last-child { border-bottom: 0; }
+.demo-stage.is-mobile .table--cards td {
+  padding: 0;
+  border: 0;
+  white-space: normal !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.demo-stage.is-mobile .table--cards td::before {
+  content: attr(data-label);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.demo-stage.is-mobile .table-wrap { overflow-x: visible; }
+
+@media (max-width: 720px) {
+  .topbar { position: static; }
+  .topbar__inner { padding: 8px 12px; gap: 6px; }
+  .brand__mark, .brand__sub, .seg--device, #btn-print-all, .intro-strip__facts { display: none; }
+  .table--cards td .chip { align-self: flex-start; }
+  .chart-box text { font-size: 16px; }
+  .tab-btn { min-height: 30px; padding: 3px 9px; }
+  .main { padding: 14px 12px 88px; gap: 16px; }
+  .invariants { grid-template-columns: minmax(0, 1fr); }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table--cards thead { display: none; }
+  .table--cards,
+  .table--cards tbody,
+  .table--cards tr,
+  .table--cards td { display: block; width: 100%; }
+  .table--cards tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .table--cards tr:last-child { border-bottom: 0; }
+  .table--cards td {
+    padding: 0;
+    border: 0;
+    white-space: normal !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .table--cards td::before {
+    content: attr(data-label);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .table-wrap { overflow-x: visible; }
+}
+.inv-card {
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+
+/* Toast */
+.toast-host {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(460px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.toast {
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: panelEnter var(--dur-2) var(--ease-out);
+}
+.toast__act {
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  color: var(--toast-ok);
+  font-weight: 700;
+  padding: 2px 6px;
+  min-height: 28px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* In ấn sạch sẽ */
+@media print {
+  body { background: #ffffff; background-image: none; color: #1b1e21; }
+  .topbar, .toast-host, .no-print { display: none !important; }
+  .main { max-width: none; padding: 0; }
+  .scenario { display: flex !important; break-inside: avoid; page-break-inside: avoid; margin-bottom: 24px; }
+  .demo-stage.is-mobile { max-width: none; }
+  .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .pane { box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar no-print" role="banner">
+  <div class="topbar__inner">
+    <div class="topbar__row">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">N</span>
+        <div class="brand__text">
+          <span class="brand__title">Demo nâng cấp học từ vựng · Hướng B</span>
+          <span class="brand__sub">Bản đang dùng ↔ bản nâng cấp (4 pha, khoảng 13–17 ngày)</span>
+        </div>
+      </div>
+      <span class="sample-tag" role="status">Dữ liệu mẫu minh hoạ — không ghi vào sổ thật</span>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Chế độ so sánh">
+          <button type="button" class="seg-btn" data-compare-btn="both" aria-pressed="true">Song song</button>
+          <button type="button" class="seg-btn" data-compare-btn="before" aria-pressed="false">Chỉ Trước</button>
+          <button type="button" class="seg-btn" data-compare-btn="after" aria-pressed="false">Chỉ Sau</button>
+        </div>
+        <div class="seg seg--device" role="group" aria-label="Khung xem">
+          <button type="button" class="seg-btn" data-vp-btn="desktop" aria-pressed="true">Máy tính</button>
+          <button type="button" class="seg-btn" data-vp-btn="mobile" aria-pressed="false">Điện thoại</button>
+        </div>
+        <button type="button" class="btn btn--sm" id="btn-theme" aria-pressed="false">Tối</button>
+        <button type="button" class="btn btn--sm" id="btn-print-all" aria-pressed="false">Xem tất cả / In</button>
+      </div>
+    </div>
+
+    <nav class="tabs-wrap" role="tablist" aria-label="Các kịch bản demo">
+      <button type="button" class="tab-btn" role="tab" data-tab="1" aria-selected="true">Tra từ</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="2" aria-selected="false">Ôn tập</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="3" aria-selected="false">Học 3 tầng</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="4" aria-selected="false">Bản đồ từ</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="5" aria-selected="false">Sau đề thi</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="6" aria-selected="false">Lộ trình</button>
+    </nav>
+  </div>
+</header>
+
+<main class="main" id="app-main">
+  <section class="intro-strip" aria-label="Thông số đồng bộ">
+    <div>
+      <strong>Lộ trình thi TOEIC và học từ theo 3 tầng.</strong>
+      <span class="small muted">Chạy không cần mạng, tương thích sổ cũ, không điểm thưởng hay chuỗi ngày.</span>
+    </div>
+    <div class="intro-strip__facts">
+      <span>Tạm dừng thẻ mới khi tồn trên 40</span>
+      <span>Đưa vào phòng khám sau 8 lần quên</span>
+      <span>Chuẩn Anh–Mỹ (1.739 cặp)</span>
+    </div>
+  </section>
+
+  <div class="demo-stage" id="demo-stage" data-compare="both">
+
+    <!-- ==================== KỊCH BẢN 1 ==================== -->
+    <section class="scenario is-active" id="sc-1" data-scenario="1" aria-labelledby="sc-1-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-1-title">Tra từ và lưu một chạm <span class="chip chip--accent">Pha 1 · 6–8 ngày</span></h2>
+        <p class="scenario-desc">Bấm vào từ lạ, ô tra hiện ngay cạnh chữ và lưu bằng một chạm, hoàn tác được trong 8 giây. Khác loại từ hoặc khác nghĩa thì thành thẻ riêng, như <code>address</code> “địa chỉ” và “bài phát biểu”. Merriam-Webster chỉ để xem, không chép vào sổ (xem demo Từ điển và Thêm từ).</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- TRƯỚC -->
+        <article class="pane pane--before">
+          <div class="pane__head">
+            <span class="pane__label">Trước · đang dùng</span>
+            <span class="xs muted">Cửa sổ ngoài và form 8 ô</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <p class="small muted">Bấm vào từ được đánh dấu để xem luồng hiện tại:</p>
+            <div class="passage" lang="en">
+              Please attach your updated résumé before submitting the travel
+              <button type="button" class="word-hit word-hit--old" id="s1-old-word">reimbursement</button>
+              request so the finance team can address the issue promptly.
+            </div>
+            <div class="subcard" id="s1-old-actions" hidden>
+              <div class="small"><strong>2 nút rời khi bôi đen từ “reimbursement”:</strong></div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--sm" id="s1-old-mw">Mở cửa sổ ngoài Merriam-Webster</button>
+                <button type="button" class="btn btn--sm" id="s1-old-form">+ Thẻ (mở form 8 ô)</button>
+              </div>
+              <div id="s1-old-mw-note" class="notice notice--warn" hidden>
+                Mô phỏng: mở cửa sổ Merriam-Webster bên ngoài (cần mạng, dễ phóng to toàn màn hình trên máy bảng Windows, không lưu thẳng vào sổ).
+              </div>
+              <div id="s1-old-form-box" class="subcard subcard--white" hidden>
+                <div class="small"><strong>Form thêm thẻ 8 ô</strong></div>
+                <div class="form-grid">
+                  <label class="field">Từ<input class="input" value="reimbursement" readonly></label>
+                  <label class="field">Từ loại<input class="input" value="" placeholder="tự gõ..."></label>
+                  <label class="field">Phiên âm (IPA)<input class="input" value="" placeholder="tự điền..."></label>
+                  <label class="field">Nghĩa tiếng Việt<input class="input" value="" placeholder="phải tự gõ"></label>
+                  <label class="field">Câu ví dụ<input class="input" value="Please attach your updated résumé before submitting the travel reimbursement request..." readonly></label>
+                  <label class="field">Cụm từ<input class="input" value="" placeholder="trống"></label>
+                  <label class="field">Ghi chú<input class="input" value="" placeholder="trống"></label>
+                  <label class="field">Buổi học<select class="select"><option>Chưa gắn</option></select></label>
+                </div>
+                <p class="xs muted">App so mặt chữ trước khi xét loại từ, nên <code>address (n.)</code> và <code>address (v.)</code> bị coi là trùng.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- SAU -->
+        <article class="pane pane--after">
+          <div class="pane__head">
+            <span class="pane__label">Sau · nâng cấp</span>
+            <span class="xs muted">Ô tra tại chỗ, tách theo loại từ và nghĩa</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <p class="small muted">Bấm bất kỳ từ nào để mở ô tra (thử từ có sẵn nghĩa Việt như <code>invoice</code>, <code>address</code> và từ thiếu nghĩa Việt như <code>reimbursement</code>, <code>résumé</code>):</p>
+            <div class="passage" lang="en">
+              Please attach your updated
+              <button type="button" class="word-hit" data-lookup="resume" aria-expanded="false">résumé</button>
+              and monthly
+              <button type="button" class="word-hit" data-lookup="invoice" aria-expanded="false">invoice</button>
+              before submitting the travel
+              <button type="button" class="word-hit" data-lookup="reimbursement" aria-expanded="true">reimbursement</button>
+              request so the finance team can
+              <button type="button" class="word-hit" data-lookup="address" aria-expanded="false">address</button>
+              the issue promptly.
+            </div>
+
+            <div class="lookup-popover" id="s1-popover" role="dialog" aria-label="Ô tra tại chỗ" tabindex="-1">
+              <!-- Nội dung render bằng JS -->
+            </div>
+            <div class="row-wrap xs muted" id="s1-reopen-wrap" hidden>
+              <span>Đã đóng ô tra (phím <kbd>Esc</kbd>). Bấm vào từ bất kỳ trong đoạn văn để mở lại.</span>
+            </div>
+
+            <div class="split-row small muted">
+              <span id="s1-saved-summary">Trong sổ minh hoạ: 0 mục đã lưu</span>
+              <span id="s1-known-summary">Đã biết: 0 từ</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== KỊCH BẢN 2 ==================== -->
+    <section class="scenario" id="sc-2" data-scenario="2" aria-labelledby="sc-2-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-2-title">Ôn tập không dồn nợ <span class="chip chip--accent">Pha 1 + Pha 4</span></h2>
+        <p class="scenario-desc">Thẻ trễ chia hai giỏ: trễ đến 7 ngày ôn trước, trễ trên 7 ngày ôn tối đa 20 thẻ mỗi ngày. Còn hơn 40 thẻ trễ thì tạm dừng thẻ mới. Càng gần ngày thi càng ít thẻ mới. Từ quên 8 lần được đưa vào phòng khám. Chế độ Nghỉ và Ngày nhẹ không dời ngày hẹn ôn.</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- TRƯỚC -->
+        <article class="pane pane--before">
+          <div class="pane__head">
+            <span class="pane__label">Trước · đang dùng</span>
+            <span class="xs muted">Màn Ôn tập hiện tại</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="subcard subcard--white">
+              <div class="xs muted">Cần ôn bây giờ</div>
+              <div class="big-number">87</div>
+              <div class="row-wrap">
+                <span class="chip">72 đến hạn</span>
+                <span class="chip chip--info">15 thẻ mới</span>
+                <span class="chip">khoảng 13 phút</span>
+              </div>
+              <p class="xs muted">Không tách thẻ mới trễ và thẻ trễ lâu; vẫn nạp thẻ mới khi tồn đọng cao; không có phòng khám từ hay quên, chế độ Nghỉ hay ôn lọc tạm.</p>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--primary" disabled>Bắt đầu ôn</button>
+                <button type="button" class="btn" disabled>Nhịp nhanh 5 phút</button>
+              </div>
+            </div>
+            <div class="subcard">
+              <div class="small"><strong>14 ngày tới</strong> <span class="xs muted">(cột tĩnh, dồn cục hôm nay)</span></div>
+              <div class="chart-box" id="s2-chart-before"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- SAU -->
+        <article class="pane pane--after">
+          <div class="pane__head">
+            <span class="pane__label">Sau · nâng cấp</span>
+            <span class="xs muted">Tạm dừng khi tồn trên 40 · khám sau 8 lần quên</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="split-row">
+              <div class="row-wrap">
+                <span class="chip chip--info" id="s2-exam-chip">Còn 18 ngày tới thi</span>
+                <span class="chip" id="s2-new-chip">Thẻ mới: 0 (tạm dừng)</span>
+                <span class="chip" id="s2-hold-chip" hidden></span>
+              </div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--sm btn--toggle" id="s2-vacation-toggle" aria-pressed="false">Chế độ Nghỉ</button>
+                <button type="button" class="btn btn--sm btn--toggle" id="s2-easy-toggle" aria-pressed="false">Ngày nhẹ (CN)</button>
+              </div>
+            </div>
+
+            <div id="s2-mode-banner" class="notice notice--info" hidden></div>
+
+            <div class="subcard">
+              <div class="split-row small">
+                <label for="s2-exam-days"><strong>Thẻ mới theo ngày thi (mặc định 15/ngày):</strong> <span id="s2-exam-val" class="num">18</span> ngày</label>
+                <button type="button" class="btn btn--sm btn--toggle" id="s2-budget-mode-btn" aria-pressed="false">Tắt điều chỉnh</button>
+              </div>
+              <div class="xs muted" id="s2-exam-advice"></div>
+              <input type="range" id="s2-exam-days" min="0" max="45" value="18" aria-label="Số ngày còn lại tới kỳ thi TOEIC">
+              <div class="row-wrap xs muted">
+                <span>&gt; 30 ngày: 15 mới</span>
+                <span>15–30 ngày: 8 mới (một nửa)</span>
+                <span>8–14 ngày: 5 mới</span>
+                <span>0–7 ngày: 0 mới</span>
+              </div>
+            </div>
+
+            <div class="bucket-grid">
+              <div class="bucket">
+                <span class="xs muted">Giỏ 1 · Mới trễ (1–7 ngày)</span>
+                <span class="bucket__val" id="s2-b1">28</span>
+                <span class="xs muted">Ôn trước, đủ cả giỏ</span>
+              </div>
+              <div class="bucket">
+                <span class="xs muted">Giỏ 2 · Trễ lâu (&gt; 7 ngày)</span>
+                <span class="bucket__val" id="s2-b2">44</span>
+                <span class="xs muted">Tối đa 20 thẻ/ngày</span>
+              </div>
+            </div>
+
+            <div id="s2-backlog-banner" class="notice notice--warn"></div>
+
+            <div class="row-wrap">
+              <button type="button" class="btn btn--sm" id="s2-sim-clear">Thử giảm tồn đọng còn 32 thẻ</button>
+              <button type="button" class="btn btn--sm" id="s2-sim-reset">Khôi phục tồn đọng 72 thẻ</button>
+            </div>
+
+            <div class="subcard">
+              <div class="split-row">
+                <span class="small"><strong>Phòng khám từ hay quên</strong> (<span id="s2-leech-count">3</span> từ đang tạm dừng)</span>
+                <span class="xs muted">Tạm dừng ở lần quên thứ 8, 12, 16</span>
+              </div>
+              <div id="s2-leech-list" class="harvest-list"></div>
+              <div id="s2-clinic-panel" class="subcard subcard--white" hidden></div>
+            </div>
+
+            <div class="subcard">
+              <div class="split-row small">
+                <strong>Biểu đồ 14 ngày tới</strong>
+                <span class="xs muted" id="s2-chart-note">Không dời ngày hẹn ôn</span>
+              </div>
+              <div class="chart-box" id="s2-chart-after"></div>
+            </div>
+
+            <div class="subcard">
+              <div class="small"><strong>Ôn lọc tạm không phá lịch</strong></div>
+              <div class="row-wrap" id="s2-filter-pills">
+                <button type="button" class="chip-btn" data-cram="wrong" aria-pressed="true">Lỗi hay gặp (6)</button>
+                <button type="button" class="chip-btn" data-cram="leech" aria-pressed="false"><span>Chỉ từ hay quên (<span id="s2-cram-leech">3</span>)</span></button>
+                <button type="button" class="chip-btn" data-cram="tsl" aria-pressed="false">TSL ưu tiên (10)</button>
+                <button type="button" class="btn btn--primary btn--sm" id="s2-cram-start">Chạy lượt lọc tạm</button>
+              </div>
+              <div id="s2-cram-result" class="xs muted">Chưa chạy lượt lọc tạm. Lượt lọc không đổi lịch ôn.</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== KỊCH BẢN 3 ==================== -->
+    <section class="scenario" id="sc-3" data-scenario="3" aria-labelledby="sc-3-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-3-title">Học từ mới theo 3 tầng <span class="chip chip--accent">Pha 1 + Pha 3</span></h2>
+        <p class="scenario-desc">Từ mới được xem trước, sau ít nhất 3 thẻ khác mới hỏi. Mỗi tầng có lịch ôn riêng: nhớ nghĩa; hiểu trong câu Part 5, mở khi Tầng 1 đạt 7 ngày; tự gõ từ, mở khi Tầng 2 đạt 14 ngày hoặc từ có nhãn nói-viết.</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- TRƯỚC -->
+        <article class="pane pane--before">
+          <div class="pane__head">
+            <span class="pane__label">Trước · đang dùng</span>
+            <span class="xs muted">Từ mới lẫn vào lượt ôn</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="flash-box">
+              <div class="row-wrap">
+                <span class="chip chip--info">Từ mới</span>
+                <span class="xs muted">Lần đầu gặp — bị ép tự nhớ</span>
+              </div>
+              <div class="flash-word" lang="en">reimburse</div>
+              <div class="small muted">Nhớ ra rồi mới lật thẻ (chưa từng xem nghĩa!).</div>
+              <button type="button" class="btn btn--primary" id="s3-old-flip">Hiện đáp án</button>
+              <div id="s3-old-back" hidden>
+                <hr class="divider">
+                <p class="small"><strong>hoàn trả tiền đã chi</strong> <span class="ipa">/ˌriː.ɪmˈbɜːrs/</span></p>
+                <p class="xs muted">Không có ô gõ, không có câu Part 5 nhiễu cùng từ loại, không tách lịch theo tầng, hai mặt anh em vẫn có thể hiện cùng ngày.</p>
+                <div class="grades-2" style="margin-top:8px">
+                  <button type="button" class="grade-btn grade-btn--danger" disabled><b>Quên</b><small>lặp lại ngay</small></button>
+                  <button type="button" class="grade-btn grade-btn--good" disabled><b>Nhớ</b><small>3 ngày</small></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- SAU -->
+        <article class="pane pane--after">
+          <div class="pane__head">
+            <span class="pane__label">Sau · nâng cấp</span>
+            <span class="xs muted">Bấm thử cả 4 chặng</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="seg" role="tablist" aria-label="Chọn chặng học từ" style="flex-wrap:wrap">
+              <button type="button" class="seg-btn" data-stage="intro" aria-pressed="true">Làm quen 15 giây</button>
+              <button type="button" class="seg-btn" data-stage="t1" aria-pressed="false">Tầng 1 · Nhớ</button>
+              <button type="button" class="seg-btn" data-stage="t2" aria-pressed="false">Tầng 2 · Part 5</button>
+              <button type="button" class="seg-btn" data-stage="t3" aria-pressed="false">Tầng 3 · Gõ</button>
+            </div>
+
+            <div id="s3-stage-body" tabindex="-1"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== KỊCH BẢN 4 ==================== -->
+    <section class="scenario" id="sc-4" data-scenario="4" aria-labelledby="sc-4-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-4-title">Sổ từ và bản đồ TOEIC <span class="chip chip--accent">Pha 2 · 3–4 ngày</span></h2>
+        <p class="scenario-desc">Mỗi từ trong TSL (1.250 từ) và BSL (1.744 từ) nằm ở đúng một trong bốn nhóm. Từ đã vững và từ bạn tự nhận đã biết không cộng chung. Ba từ có dấu từng bị rớt đã có lại: <span lang="en">résumé, café, entrée</span>.</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- TRƯỚC -->
+        <article class="pane pane--before">
+          <div class="pane__head">
+            <span class="pane__label">Trước · đang dùng</span>
+            <span class="xs muted">Màn Sổ từ hiện tại</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="stat-grid">
+              <div class="stat-card"><span class="stat-card__label">Tổng số từ</span><span class="stat-card__val">148</span></div>
+              <div class="stat-card"><span class="stat-card__label">Chưa học</span><span class="stat-card__val">32</span></div>
+              <div class="stat-card"><span class="stat-card__label">Đã vững</span><span class="stat-card__val">41</span></div>
+              <div class="stat-card"><span class="stat-card__label">Đến hạn</span><span class="stat-card__val">72</span></div>
+            </div>
+            <div class="notice notice--warn">
+              Lỗi đọc mã chữ trong từ điển trên máy: chỉ còn 1.247 / 1.250 từ TSL (rớt résumé TSL #26, café TSL #105, entrée TSL #714). Không có bản đồ phủ TSL/BSL hay nút thăm dò nhanh.
+            </div>
+          </div>
+        </article>
+
+        <!-- SAU -->
+        <article class="pane pane--after">
+          <div class="pane__head">
+            <span class="pane__label">Sau · nâng cấp</span>
+            <span class="xs muted">TSL 1.250 · BSL 1.744 · có nhóm “Đã biết”</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="subcard">
+              <div class="split-row small">
+                <strong>Bản đồ phủ TSL (1.250 từ)</strong>
+                <span class="xs muted">4 nhóm độc lập — không cộng gộp</span>
+              </div>
+              <div class="progress-track" role="img" aria-label="Biểu đồ phủ 4 nhóm TSL 1.250">
+                <div class="progress-seg" id="s4-tsl-mature" style="background:var(--accent)"></div>
+                <div class="progress-seg" id="s4-tsl-learning" style="background:var(--viz-2)"></div>
+                <div class="progress-seg" id="s4-tsl-known" style="background:var(--info)"></div>
+              </div>
+              <div class="row-wrap xs" id="s4-tsl-legend"></div>
+              <div class="xs muted" id="s4-probe-estimate"></div>
+
+              <hr class="divider">
+
+              <div class="split-row small">
+                <strong>Bản đồ phủ BSL (1.744 từ)</strong>
+                <span class="xs muted">4 nhóm độc lập — cộng đúng 1.744</span>
+              </div>
+              <div class="progress-track" role="img" aria-label="Biểu đồ phủ 4 nhóm BSL 1.744">
+                <div class="progress-seg" style="width:15.14%;background:var(--accent)"></div>
+                <div class="progress-seg" style="width:14.68%;background:var(--viz-2)"></div>
+                <div class="progress-seg" style="width:16.34%;background:var(--info)"></div>
+              </div>
+              <div class="row-wrap xs">
+                <span><strong style="color:var(--accent-text)">Vững (≥ 21 ngày):</strong> 264 (15,1%)</span>
+                <span><strong style="color:var(--warn)">Đang ôn:</strong> 256</span>
+                <span><strong style="color:var(--info)">Tự nhận đã biết:</strong> 285</span>
+                <span class="muted"><strong>Chưa gặp:</strong> 939</span>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <div class="split-row">
+                <strong class="small">Thăm dò nhanh 5 từ mẫu (cập nhật % TSL trực tiếp)</strong>
+                <button type="button" class="btn btn--sm" id="s4-probe-reset">Đặt lại</button>
+              </div>
+              <div id="s4-probe-list" class="harvest-list"></div>
+            </div>
+
+            <div class="split-row">
+              <button type="button" class="btn btn--primary btn--sm" id="s4-next5-btn">Học 5 từ TSL tiếp theo</button>
+              <span class="xs muted">Không gom từ đồng nghĩa cùng lượt</span>
+            </div>
+            <div id="s4-next5-box" class="subcard subcard--white" hidden></div>
+
+            <div>
+              <div class="small" style="margin-bottom:8px"><strong>Lưới thẻ từ (mỗi nghĩa một thẻ, có nhãn tầng)</strong></div>
+              <div class="word-grid" id="s4-word-grid"></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== KỊCH BẢN 5 ==================== -->
+    <section class="scenario" id="sc-5" data-scenario="5" aria-labelledby="sc-5-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-5-title">Gom từ sau đề thi, đọc và nghe lại <span class="chip chip--accent">Pha 2 + Pha 4</span></h2>
+        <p class="scenario-desc">Làm đề xong, Nhịp gom sẵn từ sai, lựa chọn nhầm và cặp diễn đạt Part 7; bạn duyệt rồi mới lưu. Khi xem lại bài đọc, bạn bật được ngắt cụm và gạch chân từ. Nghe lại bằng bốn phím <code>A</code> <code>S</code> <code>D</code> <code>Q</code>.</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- TRƯỚC -->
+        <article class="pane pane--before">
+          <div class="pane__head">
+            <span class="pane__label">Trước · đang dùng</span>
+            <span class="xs muted">Danh sách câu sai tĩnh</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="subcard subcard--white">
+              <div class="small"><strong>Câu 114 (Part 5) — Sai</strong></div>
+              <p class="small" lang="en">The board decided to ______ the meeting until next Tuesday.</p>
+              <p class="xs muted">Bạn chọn: <b>notify</b> · Đáp án: <b>postpone</b>. (Không có khay vớt từ, không lưu lựa chọn sai.)</p>
+            </div>
+            <div class="subcard subcard--white">
+              <div class="small"><strong>Part 7 — Đọc thô</strong></div>
+              <p class="small" lang="en">Because the vendor delayed delivery, we must push back the product launch and waive the late fee pending inspection.</p>
+              <p class="xs muted">Không báo % từ đã biết, không ngắt cụm, không gạch chân từ, không phím nghe <code>A/S/D/Q</code>.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- SAU -->
+        <article class="pane pane--after">
+          <div class="pane__head">
+            <span class="pane__label">Sau · nâng cấp</span>
+            <span class="xs muted">Vớt từ + Đọc–Nghe tăng tốc</span>
+          </div>
+          <div class="pane__body" tabindex="-1">
+            <div class="subcard">
+              <div class="split-row">
+                <strong class="small">Khay vớt từ sau đề</strong>
+                <span class="xs muted" id="s5-harvest-count">Đã chọn 3 mục</span>
+              </div>
+              <div class="harvest-list" id="s5-harvest-list"></div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--primary btn--sm" id="s5-harvest-save">Lưu 3 mục vào sổ</button>
+                <span class="xs muted" id="s5-harvest-status"></span>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <div class="split-row">
+                <span class="chip chip--good">4 từ TSL mới · 2 từ hiếm (mờ)</span>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn--sm btn--toggle" id="s5-slash-btn" aria-pressed="false">Ngắt cụm /</button>
+                  <button type="button" class="btn btn--sm btn--toggle" id="s5-under-btn" aria-pressed="true">Gạch chân 3 kiểu</button>
+                  <button type="button" class="btn btn--sm btn--toggle" id="s5-1t-btn" aria-pressed="false">Câu có 1 từ lạ</button>
+                </div>
+              </div>
+              <div class="passage p7-passage no-slash" id="s5-p7-text" lang="en">
+                <span id="s5-sent-1">We are pleased to inform you<span class="slash-sep"> /</span> that your <span class="u-learning">reimbursement</span> request<span class="slash-sep"> /</span> has been approved by accounting.</span>
+                Please attach<span class="slash-sep"> /</span> an updated <span class="u-tsl-new" title="TSL #144">itinerary</span><span class="slash-sep"> /</span> along with <span class="u-tsl-new" title="TSL #32">receipts</span><span class="slash-sep"> /</span> to <span class="u-tsl-new" title="TSL #952">waive</span> the fee<span class="slash-sep"> /</span> prior to the <span class="u-tsl-new" title="TSL #18">deadline</span>.<span class="slash-sep">/</span>
+                Any <span class="u-rare">heretofore</span> unsubmitted expense<span class="slash-sep"> /</span> will be <span class="u-rare">adjudicated</span> next quarter.
+              </div>
+              <div class="row-wrap xs muted">
+                <span class="u-learning">Nét liền: đang ôn</span>
+                <span class="u-tsl-new">Nét đứt: TSL chưa gặp (TSL #144, #32, #952, #18)</span>
+                <span class="u-rare">Chữ mờ: từ hiếm ngoài TSL, BSL, NGSL, NAWL</span>
+                <span id="s5-1t-status"></span>
+              </div>
+            </div>
+
+            <div class="listen-cue">
+              <div class="split-row">
+                <strong class="small">Thanh nghe 1 tay (chạy bằng chuột hoặc phím khi ở tab này)</strong>
+                <span class="xs muted" id="s5-peek-timer">Đang ẩn lời thoại</span>
+              </div>
+              <div id="s5-cue-list" style="display:flex;flex-direction:column;gap:6px"></div>
+              <div class="row-wrap listen-bar">
+                <button type="button" class="kbd-btn" data-lk="a"><kbd>A</kbd> Câu trước</button>
+                <button type="button" class="kbd-btn" data-lk="s"><kbd>S</kbd> Nghe lại</button>
+                <button type="button" class="kbd-btn" data-lk="d"><kbd>D</kbd> Câu sau</button>
+                <button type="button" class="kbd-btn" data-lk="q"><kbd>Q</kbd> Xem lời 2 giây</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== KỊCH BẢN 6 ==================== -->
+    <section class="scenario" id="sc-6" data-scenario="6" aria-labelledby="sc-6-title">
+      <div class="scenario-head">
+        <h2 class="scenario-title" id="sc-6-title">Lộ trình 4 pha</h2>
+        <p class="scenario-desc">Khoảng 13–17 ngày làm việc, chia 4 pha. Dừng sau Pha 1 vẫn dùng được ô tra, phần xem trước từ mới và cách ôn không dồn nợ.</p>
+      </div>
+
+      <div class="pane pane--after">
+        <div class="pane__head">
+          <div class="row-wrap" id="s6-phase-filters" role="group" aria-label="Lọc theo pha">
+            <button type="button" class="chip-btn" data-phase="all" aria-pressed="true">Tất cả (13–17 ngày)</button>
+            <button type="button" class="chip-btn" data-phase="p1" aria-pressed="false">Pha 1 (6–8 ngày)</button>
+            <button type="button" class="chip-btn" data-phase="p2" aria-pressed="false">Pha 2 (3–4 ngày)</button>
+            <button type="button" class="chip-btn" data-phase="p3" aria-pressed="false">Pha 3 (3–4 ngày)</button>
+            <button type="button" class="chip-btn" data-phase="p4" aria-pressed="false">Pha 4 (1–2 ngày)</button>
+          </div>
+          <span class="small muted num" id="s6-summary"></span>
+        </div>
+        <div class="pane__body" tabindex="-1">
+          <div class="table-wrap">
+            <table class="table--cards">
+              <thead>
+                <tr>
+                  <th>Pha</th>
+                  <th>Hạng mục</th>
+                  <th>Trước (đang dùng)</th>
+                  <th>Sau (Hướng B)</th>
+                  <th>Ước lượng</th>
+                </tr>
+              </thead>
+              <tbody id="s6-tbody"></tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 class="small" style="margin-bottom:8px;font-weight:700">Những điều giữ nguyên và giới hạn đã chốt</h3>
+            <div class="invariants">
+              <div class="inv-card"><strong>Tương thích sổ cũ:</strong> giữ nguyên dữ liệu đã lưu, lịch sử ôn chỉ ghi thêm.</div>
+              <div class="inv-card"><strong>Không cần mạng:</strong> chạy qua máy chủ trên máy hoặc mở thẳng tệp, không gửi tài liệu ra ngoài.</div>
+              <div class="inv-card"><strong>Thi thật:</strong> không ô tra, không khay vớt từ, không phím nghe <code>A/S/D/Q</code>, không chuyển động.</div>
+              <div class="inv-card"><strong>Ghi thời gian trả lời từ Pha 1:</strong> thống kê tốc độ phản xạ ở Pha 4 (không đổi điểm chấm hay lịch).</div>
+              <div class="inv-card"><strong>Hạn mức tách bạch:</strong> thẻ trễ lâu tối đa <strong>20 thẻ/ngày</strong>; mở thẻ tầng mới tối đa <strong>10 thẻ/ngày</strong>.</div>
+              <div class="inv-card"><strong>Tầng 3 &amp; thẻ thêm cũ:</strong> xét khoảng ôn <strong>Tầng 2</strong> (<code>≥ 14 ngày</code>) hoặc nhãn <code>nói-viết</code> do người học tự bật; không mở thêm tầng trùng kỹ năng với thẻ điền chỗ trống, đảo chiều hay dạng từ đã có.</div>
+              <div class="inv-card"><strong>Phím nghe 1 tay:</strong> phím <code>S</code> tắt ở màn nhại theo (trùng thu âm); cả 4 phím <code>A/S/D/Q</code> tắt ở phòng luyện đề và Thi thật.</div>
+              <div class="inv-card"><strong>Không điểm thưởng, huy hiệu, chuỗi ngày:</strong> dùng bản đồ phủ 4 nhóm tách biệt (TSL 1.250 &amp; BSL 1.744). Lô thử 50 từ tự soạn đã duyệt ngày 2026-12-31, làm riêng ngoài 4 pha.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<div class="toast-host" id="toast-host" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const DAILY_NEW_LIMIT = 15;
+  const AUTO_PAUSE_NEW_AT = 40;
+  const LATE_LONG_DAILY_CAP = 20;
+  const LEECH_BASE = 8;
+
+  const state = {
+    tab: '1',
+    compare: 'both',
+    viewport: 'desktop',
+    theme: 'light',
+    printAll: false,
+
+    // Kịch bản 1
+    s1Word: 'reimbursement',
+    s1Sense: 'n',
+    s1PopoverOpen: true,
+    s1LastTrigger: null,
+    s1Saved: {}, // cardKey (word|pos|senseTag) -> { label, meaning, pos, senseTag }
+    s1Known: {}, // wordKey (giữ dấu NFC, không tách nghĩa) -> true
+    s1DraftVi: {}, // wordKey -> text đang gõ
+
+    // Kịch bản 2
+    s2ExamDays: 18,
+    s2ExamBudgetMode: 'auto', // 'auto' | 'off'
+    s2B1: 28,
+    s2B2: 44,
+    s2Vacation: false,
+    s2ForceToday: false,
+    s2EasyDay: false,
+    s2ActiveLeech: null,
+    s2Cram: 'wrong',
+    s2Leeches: [
+      { id: 'l1', word: 'accommodate', pos: 'v.', meaning: 'chứa được; bố trí chỗ ở', lapses: 11, clinicCount: 0, paused: true, suspended: false, note: 'Nhớ 2 chữ c và 2 chữ m', example: 'The hotel can accommodate 200 guests.' },
+      { id: 'l2', word: 'receipt', pos: 'n.', meaning: 'biên lai; hóa đơn đã thanh toán', lapses: 9, clinicCount: 0, paused: true, suspended: false, note: 'Chữ p không đọc (âm câm)', example: 'Bring your sales receipt for any exchange.' },
+      { id: 'l3', word: 'itinerary', pos: 'n.', meaning: 'lịch trình chuyến đi', lapses: 8, clinicCount: 0, paused: true, suspended: false, note: 'i-tin-er-ary: lịch trình từng chặng', example: 'Check your flight itinerary before Friday.' },
+    ],
+
+    // Kịch bản 3
+    s3Stage: 'intro',
+    s3ShownAt: Date.now(),
+    s3IntroDone: false,
+    s3IntroKnown: false,
+    s3Flipped: false,
+    s3LastMs: null,
+    s3LastMsLabel: '',
+    s3T1Hard: false,
+    s3T1Suspended: false,
+    s3T1History: [],
+    s3T1Notice: '',
+    s3T1Status: 'Đang ôn Tầng 1',
+    s3T2Picked: null,
+    s3T2Guessed: false,
+    s3T2BadContext: false,
+    s3T2Ms: null,
+    s3T3Target: 'reimburse', // 'reimburse' | 'color'
+    s3T3HintStep: 0,
+    s3T3RetryUsed: false,
+    s3T3Ms: null,
+    s3T3Feedback: null,
+
+    // Kịch bản 4 (4 nhóm độc lập, cộng đúng 1.250)
+    s4MatureBase: 210,
+    s4LearningBase: 195,
+    s4KnownBase: 180,
+    s4Probe: [
+      { word: 'résumé', rank: 'TSL #26', pos: 'n.', meaning: 'chưa có nghĩa Việt sẵn', hasVi: false, status: null },
+      { word: 'café', rank: 'TSL #105', pos: 'n.', meaning: 'chưa có nghĩa Việt sẵn', hasVi: false, status: null },
+      { word: 'entrée', rank: 'TSL #714', pos: 'n.', meaning: 'chưa có nghĩa Việt sẵn', hasVi: false, status: null },
+      { word: 'invoice', rank: 'TSL #19', pos: 'n.', meaning: 'hóa đơn yêu cầu thanh toán', hasVi: true, status: null },
+      { word: 'mandatory', rank: 'TSL #419', pos: 'adj.', meaning: 'bắt buộc; theo quy định', hasVi: true, status: null },
+    ],
+    s4Next5Open: false,
+    s4Next5ResumeVi: '',
+
+    // Kịch bản 5
+    s5Harvest: [
+      { id: 'h1', kind: 'Part 5', text: 'postpone', sub: 'v. · hoãn lại; dời sang lúc khác (đáp án đúng câu 114)', checked: true },
+      { id: 'h2', kind: 'Hay nhầm', text: 'notify vs postpone', sub: 'Ghi cặp hay nhầm để tránh tự tin sai', checked: true },
+      { id: 'h3', kind: 'Cặp Part 7', text: 'postpone ↔ push back', sub: 'Có thể là cặp diễn đạt trong Part 7', checked: true },
+      { id: 'h4', kind: 'Chép chính tả', text: 'waive the late fee', sub: 'Cụm động từ hay nối âm khi nghe', checked: false },
+    ],
+    s5HarvestSavedIds: [],
+    s5HarvestTotal: 0,
+    s5Slash: false,
+    s5Underline: true,
+    s5Mark1T: false,
+    s5CueIdx: 0,
+    s5PeekUntil: 0,
+    s5PeekTimerId: null,
+    s5Cues: [
+      'Please submit your updated travel itinerary by Friday afternoon.',
+      'All reimbursement requests require the hotel receipts.',
+      'Accounting will waive the processing fee for early submissions.',
+    ],
+
+    // Kịch bản 6
+    s6Phase: 'all',
+  };
+
+  // Dữ liệu mẫu kiểm trực tiếp từ data/tu-dien-loi.js và data/tu-dien-hoc-tap.js
+  const LOOKUP_DATA = {
+    resume: {
+      word: 'résumé',
+      tag: 'TSL #26 · đã khôi phục',
+      hasVi: false,
+      senses: [
+        {
+          key: 'n',
+          pos: 'n.',
+          senseTag: '',
+          label: 'résumé',
+          ipaUs: '/ˈrezəˌmeɪ/',
+          ipaUk: '/ˈrezəˌmeɪ/',
+          meaningVi: '',
+          meaningEn: 'short descriptive summary (of events)',
+          enSource: 'OEWN',
+          collocation: 'submit a résumé · update your résumé',
+          example: 'Please attach your updated résumé before Friday.',
+        },
+      ],
+    },
+    invoice: {
+      word: 'invoice',
+      tag: 'TSL #19 · có sẵn nghĩa Việt',
+      hasVi: true,
+      senses: [
+        {
+          key: 'n',
+          pos: 'n.',
+          senseTag: '',
+          label: 'invoice',
+          ipaUs: '/ˈɪnvɔɪs/',
+          ipaUk: '/ˈɪnˌvɔɪs/',
+          meaningVi: 'hóa đơn yêu cầu thanh toán',
+          meaningSource: 'Kho học tập Nhịp (95/1.250 TSL)',
+          collocation: 'monthly invoice · settle an invoice',
+          example: 'Please settle invoice 4820 before October 15 to avoid a late fee.',
+        },
+      ],
+    },
+    reimbursement: {
+      word: 'reimbursement',
+      tag: 'TSL #938 · chưa có nghĩa Việt sẵn',
+      hasVi: false,
+      senses: [
+        {
+          key: 'n',
+          pos: 'n.',
+          senseTag: '',
+          label: 'reimbursement',
+          ipaUs: '/ˌriːɪmˈbɜːrsmənt/',
+          ipaUk: 'chưa có',
+          meaningVi: '',
+          meaningEn: 'compensation paid (to someone) for damages or losses or money already spent etc.',
+          enSource: 'OEWN',
+          collocation: 'travel reimbursement · request reimbursement',
+          example: 'He received reimbursement for his travel expenses.',
+        },
+      ],
+    },
+    address: {
+      word: 'address',
+      tag: 'Một chữ, nhiều nghĩa',
+      hasVi: true,
+      senses: [
+        {
+          key: 'n-addr',
+          pos: 'n.',
+          senseTag: 'địa chỉ',
+          label: 'address',
+          ipaUs: '/ˈæˌdres/',
+          ipaUk: '/əˈdres/',
+          meaningVi: 'địa chỉ nơi ở hoặc nơi liên hệ',
+          meaningSource: 'Nội dung buổi học / thẻ đã lưu',
+          collocation: 'mailing address · email address',
+          example: 'Please confirm your current mailing address.',
+        },
+        {
+          key: 'n-speech',
+          pos: 'n.',
+          senseTag: 'bài phát biểu',
+          label: 'address',
+          ipaUs: '/əˈdres/',
+          ipaUk: '/əˈdres/',
+          meaningVi: 'bài phát biểu, diễn văn trang trọng',
+          meaningSource: 'Nội dung buổi học / thẻ đã lưu',
+          collocation: 'keynote address · opening address',
+          example: 'The director gave the opening address at the summit.',
+        },
+        {
+          key: 'v-solve',
+          pos: 'v.',
+          senseTag: 'giải quyết',
+          label: 'address',
+          ipaUs: '/əˈdres/',
+          ipaUk: '/əˈdres/',
+          meaningVi: 'giải quyết, xử lý vấn đề',
+          meaningSource: 'Nội dung buổi học / thẻ đã lưu',
+          collocation: 'address the issue · address a complaint',
+          example: 'The finance team can address the issue promptly.',
+        },
+      ],
+    },
+  };
+
+  const T2_OPTIONS = [
+    { key: 'postpone', label: 'postpone', pos: 'v.', right: false, explain: 'postpone nghĩa là hoãn lại, không khớp ý hoàn trả tiền đã chi.' },
+    { key: 'reimburse', label: 'reimburse', pos: 'v.', right: true, explain: 'reimburse nghĩa là hoàn trả chi phí; thanh toán lại — khớp ý cần trong câu.' },
+    { key: 'notify', label: 'notify', pos: 'v.', right: false, explain: 'notify nghĩa là thông báo cho; báo tin, không khớp ý hoàn trả tiền đã chi.' },
+    { key: 'approve', label: 'approve', pos: 'v.', right: false, explain: 'approve nghĩa là phê duyệt, không khớp ý hoàn trả tiền đã chi.' },
+  ];
+
+  const ROADMAP_ROWS = [
+    { phase: 'p1', phaseLabel: 'Pha 1', days: '1,5–2', title: 'Ô tra tại chỗ + lưu 1 chạm', before: 'Mở cửa sổ ngoài Merriam-Webster & form 8 ô', after: 'Ô tra cạnh từ: lưu một chạm, Hoàn tác 8 giây, nút Đã biết (áp cho cả từ, không xoá thẻ đã lưu)' },
+    { phase: 'p1', phaseLabel: 'Pha 1', days: '1,5–2', title: 'Vá nền dữ liệu sạch', before: 'Rớt 3 từ Pháp, thiếu IPA UK, họ từ bị lặp', after: 'Sửa lỗi đọc mã chữ để lấy lại résumé, café, entrée; dùng OEWN 2026 và phiên âm UK từ WikiPron' },
+    { phase: 'p1', phaseLabel: 'Pha 1', days: '1–1,5', title: 'Một chữ, nhiều nghĩa', before: 'So mặt chữ trước khi xét loại từ nên chặn trùng', after: 'Khác loại từ (n., v.) hoặc khác nghĩa cùng loại từ thì thành thẻ riêng' },
+    { phase: 'p1', phaseLabel: 'Pha 1', days: '2–2,5', title: 'Làm quen 15 giây, chống bỏ cuộc, đo phản xạ', before: 'Từ mới vào ôn ngay; nợ dồn không dừng; chưa đo thời gian trả lời', after: 'Làm quen không đồng hồ (xen ít nhất 3 thẻ), giãn thẻ cùng từ, 2 giỏ thẻ trễ (trễ lâu tối đa 20/ngày), phòng khám từ hay quên (8, 12, 16), Nghỉ và Ngày nhẹ không dời ngày hẹn, đo thời gian trả lời' },
+    { phase: 'p2', phaseLabel: 'Pha 2', days: '1,5–2', title: 'Bản đồ phủ TSL 1.250 & BSL 1.744', before: '4 con số tĩnh, không ghi được từ Đã biết', after: 'Bản đồ phủ 4 nhóm tách biệt (Vững / Đang ôn / Tự nhận đã biết / Chưa gặp) và thăm dò ước lượng (tin cậy 95%)' },
+    { phase: 'p2', phaseLabel: 'Pha 2', days: '1,5–2', title: 'Vớt từ sau đề thi & Chép chính tả', before: 'Danh sách câu sai tĩnh', after: 'Khay vớt từ Part 5/6/7, lựa chọn sai và cặp diễn đạt Part 7' },
+    { phase: 'p3', phaseLabel: 'Pha 3', days: '1,5–2', title: 'Bậc thang 3 tầng, lịch ôn riêng', before: 'Mới có 1 thẻ phụ chỉ lật xem, chưa có lịch riêng theo 3 tầng và hạn mức mở tầng', after: 'Tầng 1 nhớ, Tầng 2 hiểu câu (từ 7 ngày), Tầng 3 gõ (Tầng 2 đạt 14 ngày hoặc nhãn nói-viết); mở tối đa 10 thẻ tầng mỗi ngày; không trùng kỹ năng với thẻ đã có' },
+    { phase: 'p3', phaseLabel: 'Pha 3', days: '1,5–2', title: 'Đáp án nhiễu cùng loại từ, ô gõ, gợi ý Teach Me', before: 'Nhận cách viết Anh–Mỹ và lỗi gõ nhẹ chỉ ở chép chính tả', after: 'Giải thích cả 4 đáp án, dòng Ý cần, phím 1–4, chuẩn Anh–Mỹ (1.739 cặp), thử lại khi gõ gần đúng hoặc sai dạng, nhắc tắt bộ gõ tiếng Việt, gợi ý 2 nấc' },
+    { phase: 'p4', phaseLabel: 'Pha 4', days: '0,5–1', title: 'Thẻ mới theo ngày thi và thống kê phản xạ', before: 'Không giảm thẻ mới khi sát thi', after: 'Giảm thẻ mới 15 → 8 → 5 → 0 (tắt được); thống kê tốc độ phản xạ đã ghi từ Pha 1' },
+    { phase: 'p4', phaseLabel: 'Pha 4', days: '0,5–1', title: 'Đọc–Nghe tăng tốc', before: 'Đọc thô, không phím tắt nghe 1 tay', after: 'Ngắt cụm / (mặc định tắt), gạch chân nét đứt từ TSL chưa gặp, làm mờ từ hiếm, đánh dấu câu có 1 từ lạ; phím A/S/D/Q (tắt S khi nhại theo, tắt cả 4 ở luyện đề và Thi thật)' },
+  ];
+
+  // Escape HTML an toàn
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Giữ tiêu điểm bàn phím khi một vùng được vẽ lại
+  function focusKey(el) {
+    if (!el || el === document.body) return '';
+    if (el.id) return '#' + el.id;
+    return Array.from(el.attributes).filter(function (a) { return a.name.indexOf('data-') === 0; })
+      .map(function (a) { return '[' + a.name + '="' + a.value.replace(/(["\\])/g, '\\$1') + '"]'; }).join('');
+  }
+  function focusBack(key, box) {
+    const next = key ? document.querySelector(key) : null;
+    const target = next && !next.disabled && next.getClientRects().length ? next : box;
+    if (target) target.focus({ preventScroll: true });
+  }
+  function keepFocus(render) {
+    return function () {
+      const active = document.activeElement;
+      const key = focusKey(active);
+      const box = active && active.closest ? active.closest('#s1-popover, #s3-stage-body, .pane__body') : null;
+      render();
+      if (box && (!active.isConnected || !active.getClientRects().length)) focusBack(key, box);
+    };
+  }
+
+  // Thông báo: 8 giây khi có nút Hoàn tác, tối đa 2 cái cùng lúc
+  let toastSeq = 0;
+  function showToast(msg, actionLabel, onAction) {
+    const host = document.getElementById('toast-host');
+    const el = document.createElement('div');
+    const id = ++toastSeq;
+    const backTo = focusKey(document.activeElement);
+    const backBox = document.activeElement.closest('#s1-popover, #s3-stage-body, .pane__body');
+    while (host.children.length > 1) host.firstElementChild.remove();
+    el.className = 'toast';
+    el.dataset.tid = String(id);
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + (actionLabel ? '<button type="button" class="toast__act">' + esc(actionLabel) + '</button>' : '');
+    if (actionLabel && onAction) {
+      el.querySelector('.toast__act').addEventListener('click', function () {
+        onAction();
+        el.remove();
+        focusBack(backTo, backBox);
+      });
+    }
+    host.appendChild(el);
+    const dur = actionLabel ? 8000 : 3800;
+    setTimeout(function () { if (el.isConnected) el.remove(); }, dur);
+  }
+
+  // Phát âm thanh phản hồi nhẹ offline (Web Audio API)
+  function playTone(freq, ms) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.04;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(function () {
+        osc.stop();
+        if (ctx.close) ctx.close();
+      }, ms || 120);
+    } catch (e) { /* bỏ qua nếu trình duyệt chặn */ }
+  }
+
+  // Điều khiển đỉnh
+  function setTab(tab) {
+    state.tab = tab;
+    if (state.printAll) {
+      state.printAll = false;
+      document.body.classList.remove('view-all');
+      document.getElementById('btn-print-all').setAttribute('aria-pressed', 'false');
+    }
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    });
+    document.querySelectorAll('.scenario').forEach(function (s) {
+      s.classList.toggle('is-active', s.dataset.scenario === tab);
+    });
+    if (tab === '3') {
+      state.s3ShownAt = Date.now();
+    }
+  }
+
+  function setCompare(mode) {
+    state.compare = mode;
+    document.getElementById('demo-stage').setAttribute('data-compare', mode);
+    document.querySelectorAll('[data-compare-btn]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.compareBtn === mode));
+    });
+  }
+
+  function setViewport(vp) {
+    state.viewport = vp;
+    document.getElementById('demo-stage').classList.toggle('is-mobile', vp === 'mobile');
+    document.querySelectorAll('[data-vp-btn]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.vpBtn === vp));
+    });
+  }
+
+  function toggleTheme() {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const btn = document.getElementById('btn-theme');
+    btn.textContent = state.theme === 'dark' ? 'Sáng' : 'Tối';
+    btn.setAttribute('aria-pressed', String(state.theme === 'dark'));
+  }
+
+  function togglePrintAll() {
+    state.printAll = !state.printAll;
+    document.body.classList.toggle('view-all', state.printAll);
+    const btn = document.getElementById('btn-print-all');
+    btn.setAttribute('aria-pressed', String(state.printAll));
+    if (state.printAll) {
+      showToast('Đã mở cả 6 kịch bản — có thể nhấn Ctrl+P để in.', 'In ngay', function () { window.print(); });
+    }
+  }
+
+  // ==================== KỊCH BẢN 1 ====================
+  function s1CurrentSense() {
+    const data = LOOKUP_DATA[state.s1Word];
+    const sense = data.senses.find(function (x) { return x.key === state.s1Sense; }) || data.senses[0];
+    state.s1Sense = sense.key;
+    const cardKey = data.word + '|' + sense.pos + '|' + sense.senseTag;
+    const wordKey = data.word; // NFC chữ thường, giữ dấu (như TA.known.key)
+    return { data, sense, cardKey, wordKey };
+  }
+
+  function s1ToggleSave() {
+    const cur = s1CurrentSense();
+    const { data, sense, cardKey, wordKey } = cur;
+    const title = sense.label + ' (' + sense.pos + (sense.senseTag ? ' · ' + sense.senseTag : '') + ')';
+
+    if (state.s1Saved[cardKey]) {
+      const removed = state.s1Saved[cardKey];
+      delete state.s1Saved[cardKey];
+      renderS1();
+      showToast('Đã bỏ lưu “' + removed.label + '”.', 'Hoàn tác', function () {
+        state.s1Saved[cardKey] = removed;
+        renderS1();
+      });
+      return;
+    }
+
+    const viText = sense.meaningVi || (state.s1DraftVi[wordKey] || '').trim();
+    state.s1Saved[cardKey] = {
+      label: title,
+      meaning: viText || sense.meaningEn,
+      pos: sense.pos,
+      senseTag: sense.senseTag,
+    };
+    renderS1();
+    showToast(
+      viText
+        ? 'Đã lưu “' + title + '” vào sổ minh hoạ.'
+        : 'Đã lưu “' + title + '” bằng nghĩa tiếng Anh.',
+      'Hoàn tác',
+      function () {
+        delete state.s1Saved[cardKey];
+        renderS1();
+      }
+    );
+  }
+
+  function s1ToggleKnown() {
+    const cur = s1CurrentSense();
+    const { data, wordKey } = cur;
+    const hasSavedCard = Object.keys(state.s1Saved).some(function (k) {
+      return k.indexOf(wordKey + '|') === 0;
+    });
+
+    if (state.s1Known[wordKey]) {
+      delete state.s1Known[wordKey];
+      renderS1();
+      showToast('Đã bỏ “Đã biết” cho từ “' + wordKey + '”.', 'Hoàn tác', function () {
+        state.s1Known[wordKey] = true;
+        renderS1();
+      });
+    } else {
+      state.s1Known[wordKey] = true;
+      renderS1();
+      showToast(
+        hasSavedCard
+          ? 'Đã đánh dấu “' + wordKey + '” là Đã biết (giữ nguyên thẻ đã lưu).'
+          : 'Đã ghi “' + wordKey + '” là Đã biết (áp cho mọi nghĩa của từ).',
+        'Hoàn tác',
+        function () {
+          delete state.s1Known[wordKey];
+          renderS1();
+        }
+      );
+    }
+  }
+
+  function s1PlayPron(accent) {
+    const cur = s1CurrentSense();
+    playTone(accent === 'UK' ? 620 : 520, 110);
+    showToast('Minh hoạ phát âm ' + (accent || 'US') + ' cho “' + cur.data.word + '” — bản thật đọc bằng giọng trên máy, không cần mạng.');
+  }
+
+  function s1ClosePopover() {
+    state.s1PopoverOpen = false;
+    renderS1();
+    if (state.s1LastTrigger && state.s1LastTrigger.focus) {
+      state.s1LastTrigger.focus();
+    } else {
+      const btn = document.querySelector('[data-lookup="' + state.s1Word + '"]');
+      if (btn) btn.focus();
+    }
+  }
+
+  function renderS1() {
+    const cur = s1CurrentSense();
+    const { data, sense, cardKey, wordKey } = cur;
+    const isSaved = !!state.s1Saved[cardKey];
+    const isKnown = !!state.s1Known[wordKey];
+    const hasSavedAny = Object.keys(state.s1Saved).some(function (k) {
+      return k.indexOf(wordKey + '|') === 0;
+    });
+
+    document.querySelectorAll('[data-lookup]').forEach(function (b) {
+      b.setAttribute('aria-expanded', String(state.s1PopoverOpen && b.dataset.lookup === state.s1Word));
+    });
+
+    const pop = document.getElementById('s1-popover');
+    const reopen = document.getElementById('s1-reopen-wrap');
+    pop.hidden = !state.s1PopoverOpen;
+    reopen.hidden = state.s1PopoverOpen;
+
+    if (state.s1PopoverOpen) {
+      let senseHtml = '';
+      if (data.senses.length > 1) {
+        senseHtml = '<div class="sense-tabs" role="tablist" aria-label="Chọn từ loại và nhãn nghĩa">' +
+          data.senses.map(function (s) {
+            const k = data.word + '|' + s.pos + '|' + s.senseTag;
+            const badge = state.s1Saved[k] ? ' ✓' : '';
+            const lbl = s.pos + (s.senseTag ? ' · ' + s.senseTag : '') + badge;
+            return '<button type="button" class="chip-btn" data-sense="' + esc(s.key) + '" aria-pressed="' + (s.key === sense.key) + '">' + esc(lbl) + '</button>';
+          }).join('') +
+          '</div>';
+      }
+
+      let meaningBlock = '';
+      if (sense.meaningVi) {
+        meaningBlock =
+          '<div><strong>' + esc(sense.meaningVi) + '</strong> <span class="xs muted">(' + esc(sense.meaningSource) + ')</span></div>';
+      } else {
+        const draft = state.s1DraftVi[wordKey] || '';
+        meaningBlock =
+          '<div class="subcard">' +
+            '<div class="small"><span class="chip chip--warn">Nguồn: ' + esc(sense.enSource) + '</span> <span lang="en">' + esc(sense.meaningEn) + '</span></div>' +
+            '<label class="field">Nghĩa tiếng Việt (để trống thì thẻ dùng nghĩa tiếng Anh)' +
+              '<input class="input" id="s1-vi-input" type="text" placeholder="Nhập nghĩa tiếng Việt..." value="' + esc(draft) + '">' +
+            '</label>' +
+            '<div class="xs muted">Hiện có 95/1.250 từ TSL có sẵn nghĩa Việt.</div>' +
+          '</div>';
+      }
+
+      pop.innerHTML =
+        '<div class="split-row split-row--fixed">' +
+          '<div class="row-wrap">' +
+            '<strong style="font-size:var(--fs-lg)" lang="en">' + esc(sense.label) + '</strong>' +
+            '<span class="chip">' + esc(sense.pos) + '</span>' +
+            '<span class="xs muted">' + esc(data.tag) + '</span>' +
+          '</div>' +
+          '<button type="button" class="btn btn--sm" id="s1-close-btn" aria-label="Đóng ô tra (Esc)">✕</button>' +
+        '</div>' +
+        senseHtml +
+        '<div class="row-wrap">' +
+          '<span class="ipa">US ' + esc(sense.ipaUs) + ' · UK ' + esc(sense.ipaUk) + '</span>' +
+          '<button type="button" class="btn btn--sm" data-say="US">Nghe US <kbd>R</kbd></button>' +
+          '<button type="button" class="btn btn--sm" data-say="UK">Nghe UK</button>' +
+        '</div>' +
+        meaningBlock +
+        '<div class="small muted">Cụm từ: <span lang="en">' + esc(sense.collocation) + '</span></div>' +
+        '<div class="small subtle" lang="en">“' + esc(sense.example) + '”</div>' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="btn ' + (isSaved ? 'btn--toggle' : 'btn--primary') + ' btn--sm" id="s1-save-btn" aria-pressed="' + isSaved + '">' +
+            (isSaved ? 'Đã lưu ✓ (bấm để bỏ)' : 'Lưu') + ' <kbd>Enter</kbd>' +
+          '</button>' +
+          '<button type="button" class="btn btn--sm btn--toggle" id="s1-known-btn" aria-pressed="' + isKnown + '">' +
+            (isKnown ? 'Bỏ Đã biết' : 'Đã biết') + ' <kbd>K</kbd>' +
+          '</button>' +
+        '</div>' +
+        (isKnown && hasSavedAny ? '<div class="xs muted">Đã ghi “' + esc(wordKey) + '” là Đã biết. Thẻ đã lưu vẫn giữ nguyên, không xoá.</div>' : '') +
+        (data.word === 'address' ? '<div class="xs muted"><code>address (n.)</code> và <code>address (v.)</code> là hai thẻ riêng; hai nghĩa danh từ “địa chỉ” và “bài phát biểu” cũng tách riêng.</div>' : '') +
+        '<div class="xs muted">Phím: <kbd>Enter</kbd> lưu hoặc bỏ lưu · <kbd>K</kbd> đã biết · <kbd>R</kbd> nghe · <kbd>Esc</kbd> đóng.</div>';
+
+      pop.querySelectorAll('[data-sense]').forEach(function (b) {
+        b.addEventListener('click', function () { state.s1Sense = b.dataset.sense; renderS1(); });
+      });
+      pop.querySelectorAll('[data-say]').forEach(function (b) {
+        b.addEventListener('click', function () { s1PlayPron(b.dataset.say); });
+      });
+      document.getElementById('s1-close-btn').addEventListener('click', s1ClosePopover);
+      document.getElementById('s1-save-btn').addEventListener('click', s1ToggleSave);
+      document.getElementById('s1-known-btn').addEventListener('click', s1ToggleKnown);
+
+      const viInp = document.getElementById('s1-vi-input');
+      if (viInp) {
+        viInp.addEventListener('input', function () {
+          state.s1DraftVi[wordKey] = viInp.value;
+        });
+      }
+    }
+
+    const savedKeys = Object.keys(state.s1Saved);
+    const knownKeys = Object.keys(state.s1Known);
+    document.getElementById('s1-saved-summary').textContent = 'Trong sổ minh hoạ: ' + savedKeys.length + ' mục' + (savedKeys.length ? ' (' + savedKeys.map(function (k) { return state.s1Saved[k].label; }).join(', ') + ')' : '');
+    document.getElementById('s1-known-summary').textContent = 'Đã biết: ' + knownKeys.length + ' từ' + (knownKeys.length ? ' (' + knownKeys.join(', ') + ')' : '');
+  }
+
+  // ==================== KỊCH BẢN 2 ====================
+  function drawBarChart(containerId, values, maxVal, colorVar, highlightFirst) {
+    const el = document.getElementById(containerId);
+    const w = 420;
+    const h = 112;
+    const padB = 20;
+    const padT = 16;
+    const slot = w / values.length;
+    const bw = Math.max(10, slot - 7);
+    let bars = '';
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      const bh = v === 0 ? 2 : Math.max(4, Math.round((v / Math.max(1, maxVal)) * (h - padB - padT)));
+      const x = Math.round(i * slot + (slot - bw) / 2);
+      const y = h - padB - bh;
+      const fill = v === 0 ? 'var(--line-strong)' : ((highlightFirst && i === 0) ? 'var(--viz-2)' : colorVar);
+      const lbl = i === 0 ? 'Nay' : 'N' + (i + 1);
+      bars += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="3" fill="' + fill + '"><title>' + lbl + ': ' + v + ' thẻ</title></rect>';
+      bars += '<text x="' + Math.round(x + bw / 2) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="9" fill="var(--ink-3)">' + (i % 2 === 0 || i === 0 ? lbl : '') + '</text>';
+      if (i === 0 || v >= maxVal * 0.65) {
+        bars += '<text x="' + Math.round(x + bw / 2) + '" y="' + (y - 3) + '" text-anchor="middle" font-size="9" font-weight="600" fill="var(--ink-2)">' + v + '</text>';
+      }
+    }
+    el.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Biểu đồ 14 ngày tới">' +
+      '<line x1="0" y1="' + (h - padB) + '" x2="' + w + '" y2="' + (h - padB) + '" stroke="var(--viz-axis)" stroke-width="1"/>' +
+      bars + '</svg>';
+  }
+
+  function examNewCap(days) {
+    if (days > 30) return { cap: DAILY_NEW_LIMIT, order: 'Như thường' };
+    if (days >= 15) return { cap: Math.ceil(DAILY_NEW_LIMIT / 2), order: 'Như thường' };
+    if (days >= 8) return { cap: Math.min(5, DAILY_NEW_LIMIT), order: 'Từ hay chọn nhầm & từ khó lên trước' };
+    return { cap: 0, order: 'Từ hay chọn nhầm & từ khó lên trước; thêm mẫu lọc “Lỗi hay gặp”' };
+  }
+
+  function renderS2() {
+    const overdue = state.s2B1 + state.s2B2;
+    const pausedByBacklog = overdue > AUTO_PAUSE_NEW_AT;
+    const days = state.s2ExamDays;
+    const examInfo = state.s2ExamBudgetMode === 'auto'
+      ? examNewCap(days)
+      : { cap: DAILY_NEW_LIMIT, order: 'Đang tắt điều chỉnh theo ngày thi' };
+
+    const vacationHold = state.s2Vacation && !state.s2ForceToday;
+    const backlogCap = pausedByBacklog ? 0 : DAILY_NEW_LIMIT;
+    const easyCap = state.s2EasyDay ? 0 : DAILY_NEW_LIMIT;
+    const vacationCap = vacationHold ? 0 : DAILY_NEW_LIMIT;
+    const newQuota = Math.min(DAILY_NEW_LIMIT, examInfo.cap, backlogCap, easyCap, vacationCap);
+
+    let hold = 'none';
+    if (vacationHold) hold = 'vacation';
+    else if (pausedByBacklog) hold = 'backlog';
+    else if (state.s2EasyDay) hold = 'easy';
+    else if (state.s2ExamBudgetMode === 'auto' && days <= 7) hold = 'exam';
+
+    const lateLongToday = Math.min(state.s2B2, LATE_LONG_DAILY_CAP);
+    const fullTodayReviews = state.s2B1 + lateLongToday;
+    const shownReviews = vacationHold
+      ? 0
+      : (state.s2EasyDay ? Math.ceil(fullTodayReviews / 2) : fullTodayReviews);
+
+    document.getElementById('s2-exam-val').textContent = String(days);
+    document.getElementById('s2-exam-chip').textContent = 'Còn ' + days + ' ngày tới thi';
+
+    const budgetBtn = document.getElementById('s2-budget-mode-btn');
+    budgetBtn.textContent = state.s2ExamBudgetMode === 'auto' ? 'Tắt điều chỉnh' : 'Bật điều chỉnh tự động';
+    budgetBtn.setAttribute('aria-pressed', String(state.s2ExamBudgetMode === 'off'));
+
+    let advice = state.s2ExamBudgetMode === 'off'
+      ? 'Đang tắt điều chỉnh: giữ 15 thẻ mới/ngày.'
+      : 'Theo ngày thi: tối đa ' + examInfo.cap + ' thẻ mới/ngày' + (days >= 15 ? '.' : '. ' + examInfo.order + '.');
+    if (pausedByBacklog && !vacationHold && examInfo.cap > 0) {
+      advice += ' Nhưng hôm nay vẫn 0 thẻ mới vì còn ' + overdue + ' thẻ trễ, quá mức 40.';
+    }
+    document.getElementById('s2-exam-advice').textContent = advice;
+
+    document.getElementById('s2-new-chip').textContent = 'Thẻ mới hôm nay: ' + newQuota + (newQuota === 0 ? ' (tạm dừng)' : '');
+    const holdChip = document.getElementById('s2-hold-chip');
+    if (hold === 'none') {
+      holdChip.hidden = true;
+    } else {
+      holdChip.hidden = false;
+      holdChip.className = 'chip ' + (hold === 'vacation' ? 'chip--info' : 'chip--warn');
+      holdChip.textContent = { vacation: 'Lý do: đang nghỉ', backlog: 'Lý do: tồn đọng cao', easy: 'Lý do: ngày nhẹ', exam: 'Lý do: sát ngày thi' }[hold];
+    }
+
+    document.getElementById('s2-vacation-toggle').setAttribute('aria-pressed', String(state.s2Vacation));
+    document.getElementById('s2-easy-toggle').setAttribute('aria-pressed', String(state.s2EasyDay));
+
+    const modeBanner = document.getElementById('s2-mode-banner');
+    if (state.s2Vacation || state.s2EasyDay) {
+      modeBanner.hidden = false;
+      if (state.s2Vacation && !state.s2ForceToday) {
+        modeBanner.className = 'notice notice--info';
+        modeBanner.innerHTML =
+          '<div class="split-row">' +
+            '<span><strong>Đang bật Chế độ Nghỉ:</strong> hôm nay hiện <strong>0 thẻ</strong>. Không dời ngày hẹn ôn, lịch vẫn tính theo ngày thật. Hết nghỉ, thẻ trễ vào 2 giỏ (trễ lâu tối đa 20 thẻ/ngày).</span>' +
+            '<button type="button" class="btn btn--sm" id="s2-force-btn">Vẫn ôn hôm nay</button>' +
+          '</div>';
+        document.getElementById('s2-force-btn').addEventListener('click', function () {
+          state.s2ForceToday = true;
+          renderS2();
+        });
+      } else if (state.s2Vacation && state.s2ForceToday) {
+        modeBanner.className = 'notice notice--warn';
+        modeBanner.innerHTML =
+          '<div class="split-row">' +
+            '<span><strong>Đang mở tạm:</strong> hôm nay hiện <strong>' + shownReviews + '</strong> lượt ôn dù đang trong kỳ nghỉ. Không dời ngày hẹn ôn.</span>' +
+            '<button type="button" class="btn btn--sm" id="s2-unforce-btn">Về lại 0 thẻ</button>' +
+          '</div>';
+        document.getElementById('s2-unforce-btn').addEventListener('click', function () {
+          state.s2ForceToday = false;
+          renderS2();
+        });
+      } else {
+        modeBanner.className = 'notice notice--info';
+        modeBanner.innerHTML =
+          '<strong>Ngày nhẹ (vd. Chủ Nhật):</strong> hôm nay giảm còn <strong>0 thẻ mới</strong> và <strong>một nửa số lượt ôn</strong> (' +
+          shownReviews + ' / ' + fullTodayReviews + ' thẻ, tính cả phần đã ôn trong ngày). Không dời ngày hẹn ôn.';
+      }
+    } else {
+      modeBanner.hidden = true;
+    }
+
+    document.getElementById('s2-b1').textContent = String(state.s2B1);
+    document.getElementById('s2-b2').textContent = String(state.s2B2);
+
+    const banner = document.getElementById('s2-backlog-banner');
+    if (pausedByBacklog) {
+      banner.className = 'notice notice--warn';
+      banner.innerHTML = '<strong>Đang tạm dừng thẻ mới:</strong> còn <strong>' + overdue + '</strong> thẻ trễ (hơn 40). Còn 40 thẻ trở xuống thì mở lại. Hôm nay dọn Giỏ 1 (' + state.s2B1 + ') + tối đa ' + lateLongToday + ' thẻ Giỏ 2.';
+    } else {
+      banner.className = 'notice notice--good';
+      banner.innerHTML = '<strong>Đủ điều kiện mở thẻ mới:</strong> còn <strong>' + overdue + '</strong> thẻ trễ (không quá 40). Xét cả ngày thi và chế độ nghỉ, hôm nay có <strong>' + newQuota + '</strong> thẻ mới.';
+    }
+
+    const pausedLeeches = state.s2Leeches.filter(function (l) { return l.paused && !l.suspended; });
+    document.getElementById('s2-leech-count').textContent = String(pausedLeeches.length);
+    document.getElementById('s2-cram-leech').textContent = String(pausedLeeches.length);
+    const listEl = document.getElementById('s2-leech-list');
+    listEl.innerHTML = state.s2Leeches.map(function (l) {
+      const nextThresh = LEECH_BASE + l.clinicCount * Math.ceil(LEECH_BASE / 2);
+      const statusChip = l.suspended
+        ? '<span class="chip">Đã nghỉ hẳn</span>'
+        : l.paused
+          ? '<span class="chip chip--danger">Tạm dừng · quên ' + l.lapses + ' lần, ngưỡng ' + nextThresh + '</span>'
+          : '<span class="chip chip--good">Đang ôn lại · ngưỡng kế ' + nextThresh + '</span>';
+      return '<div class="leech-item">' +
+        '<div class="split-row split-row--fixed">' +
+          '<div class="row-wrap"><strong lang="en">' + esc(l.word) + '</strong> <span class="xs muted">' + esc(l.pos) + ' · ' + esc(l.meaning) + '</span>' + statusChip + '</div>' +
+          '<button type="button" class="btn btn--sm" data-open-leech="' + esc(l.id) + '">Khám từ</button>' +
+        '</div></div>';
+    }).join('');
+    listEl.querySelectorAll('[data-open-leech]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.s2ActiveLeech = state.s2ActiveLeech === b.dataset.openLeech ? null : b.dataset.openLeech;
+        renderS2();
+      });
+    });
+
+    const clinic = document.getElementById('s2-clinic-panel');
+    const cur = state.s2Leeches.find(function (l) { return l.id === state.s2ActiveLeech; });
+    if (!cur) {
+      clinic.hidden = true;
+    } else {
+      const nextThresh = LEECH_BASE + cur.clinicCount * Math.ceil(LEECH_BASE / 2);
+      const afterReturnThresh = LEECH_BASE + (cur.clinicCount + 1) * Math.ceil(LEECH_BASE / 2);
+      clinic.hidden = false;
+      clinic.innerHTML =
+        '<div class="split-row"><strong class="small">Phòng khám: <span lang="en">' + esc(cur.word) + '</span> (' + cur.lapses + ' lần quên · đã khám ' + cur.clinicCount + ' lần)</strong>' +
+          '<button type="button" class="btn btn--ghost btn--sm" id="s2-clinic-close">Đóng</button></div>' +
+        '<label class="field">Ghi chú gợi nhớ<input class="input" id="s2-clinic-note" value="' + esc(cur.note) + '"></label>' +
+        '<label class="field">Câu ví dụ dễ nhớ hơn<input class="input" id="s2-clinic-ex" value="' + esc(cur.example) + '"></label>' +
+        '<div class="xs muted">Ngưỡng hiện tại: <strong>' + nextThresh + '</strong>. Bấm <strong>Quay lại ôn</strong> sẽ giữ nguyên lịch ôn và nâng ngưỡng tiếp theo lên <strong>' + afterReturnThresh + '</strong>.</div>' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="btn btn--primary btn--sm" id="s2-clinic-return">Quay lại ôn</button>' +
+          '<button type="button" class="btn btn--danger btn--sm" id="s2-clinic-suspend">Cho nghỉ hẳn</button>' +
+        '</div>';
+      document.getElementById('s2-clinic-close').addEventListener('click', function () { state.s2ActiveLeech = null; renderS2(); });
+      document.getElementById('s2-clinic-return').addEventListener('click', function () {
+        cur.note = document.getElementById('s2-clinic-note').value.trim();
+        cur.example = document.getElementById('s2-clinic-ex').value.trim();
+        cur.paused = false;
+        cur.suspended = false;
+        cur.clinicCount += 1;
+        const raised = LEECH_BASE + cur.clinicCount * Math.ceil(LEECH_BASE / 2);
+        showToast('Đã đưa “' + cur.word + '” quay lại ôn (ngưỡng mới: ' + raised + ', giữ nguyên lịch ôn).');
+        renderS2();
+      });
+      document.getElementById('s2-clinic-suspend').addEventListener('click', function () {
+        cur.note = document.getElementById('s2-clinic-note').value.trim();
+        cur.paused = false;
+        cur.suspended = true;
+        showToast('Đã cho “' + cur.word + '” nghỉ hẳn.');
+        renderS2();
+      });
+    }
+
+    const beforeSeries = [72, 26, 21, 18, 15, 19, 14, 16, 12, 13, 11, 10, 11, 9];
+    const baseFuture = pausedByBacklog
+      ? [24, 19, 17, 15, 14, 13, 12, 12, 11, 10, 10, 9, 9]
+      : [18, 16, 15, 14, 13, 12, 12, 11, 11, 10, 10, 9, 9];
+    const afterSeries = [shownReviews].concat(baseFuture);
+    drawBarChart('s2-chart-before', beforeSeries, 76, 'var(--ink-4)', true);
+    drawBarChart('s2-chart-after', afterSeries, 76, 'var(--viz-1)', true);
+    document.getElementById('s2-chart-note').textContent = vacationHold
+      ? 'Chế độ Nghỉ: hôm nay 0 thẻ, không dời ngày hẹn ôn ở các ngày sau'
+      : (state.s2EasyDay
+        ? 'Ngày nhẹ: hôm nay ' + shownReviews + ' thẻ (½ lượt ôn), không dời ngày hẹn ôn'
+        : 'Hôm nay ' + shownReviews + ' thẻ (Giỏ 1 + tối đa 20 Giỏ 2), không dời ngày hẹn ôn');
+  }
+
+  // ==================== KỊCH BẢN 3 ====================
+  function levenshteinDiff(typed, target) {
+    const a = typed;
+    const b = target;
+    const m = a.length;
+    const n = b.length;
+    const dp = [];
+    for (let i = 0; i <= m; i++) {
+      dp[i] = new Array(n + 1).fill(0);
+      dp[i][0] = i;
+    }
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1]
+          : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+      }
+    }
+    const out = [];
+    let i = m, j = n;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
+        out.push({ t: 'eq', ch: a[i - 1] }); i--; j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] <= dp[i - 1][j] && dp[i][j - 1] <= dp[i - 1][j - 1])) {
+        out.push({ t: 'ins', ch: b[j - 1] }); j--;
+      } else if (i > 0 && (j === 0 || dp[i - 1][j] <= dp[i - 1][j - 1])) {
+        out.push({ t: 'del', ch: a[i - 1] }); i--;
+      } else {
+        out.push({ t: 'del', ch: a[i - 1] });
+        out.push({ t: 'ins', ch: b[j - 1] });
+        i--; j--;
+      }
+    }
+    return { ops: out.reverse(), dist: dp[m][n] };
+  }
+
+  function hasVietnameseAccent(str) {
+    return /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i.test(str);
+  }
+
+  function teachMeHint(word, step) {
+    if (step <= 0) return '';
+    if (step === 1) return word[0] + '·'.repeat(Math.max(0, word.length - 1));
+    const half = Math.ceil(word.length / 2);
+    return word.slice(0, half) + '·'.repeat(Math.max(0, word.length - half));
+  }
+
+  function nearTolerance(len) {
+    if (len < 5) return 0;
+    if (len <= 8) return 1;
+    return 2;
+  }
+
+  function clampMs(ms) {
+    return Math.min(60000, Math.max(0, Math.round(ms)));
+  }
+
+  function evaluateTyping(raw) {
+    const val = raw.trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase().replace(/[’‘]/g, "'");
+    const target = state.s3T3Target;
+    const ms = clampMs(Date.now() - state.s3ShownAt);
+    state.s3T3Ms = ms;
+    const usedHint = state.s3T3HintStep > 0;
+
+    if (!val) return { kind: 'warn', html: 'Gõ từ, hoặc bấm <strong>Không nhớ</strong>. Không mất lượt.' };
+    if (hasVietnameseAccent(val)) {
+      return { kind: 'warn', html: 'Bộ gõ tiếng Việt đang bật. Tắt rồi gõ lại nhé — <strong>không mất lượt</strong>.' };
+    }
+    if (val === target || (target === 'color' && val === 'colour')) {
+      const grade = (usedHint || state.s3T3RetryUsed) ? '2 (Khó)' : '3 (Nhớ)';
+      const m = usedHint ? 'teach' : 'type';
+      const extra = (target === 'color' && val === 'colour')
+        ? ' (nhận cả cách viết Anh–Mỹ)'
+        : '';
+      state.s3T3RetryUsed = false;
+      return {
+        kind: 'good',
+        html: '<strong>Đúng!</strong> Chấm mức <strong>' + grade + '</strong> · ghi lịch Tầng 3 · ' + (m === 'teach' ? 'có gợi ý' : 'tự gõ') + ' · <code>' + ms + ' ms</code>' + extra + '.',
+      };
+    }
+    if (target === 'reimburse' && (val === 'reimbursed' || val === 'reimbursement' || val === 'reimbursing' || val === 'reimburses')) {
+      if (!state.s3T3RetryUsed) {
+        state.s3T3RetryUsed = true;
+        return {
+          kind: 'warn',
+          html: '<strong>Đúng từ rồi, câu cần dạng khác</strong>. Bạn còn <strong>1 lần thử lại</strong> — sửa đúng lần 2 chấm mức <strong>2 (Khó)</strong>.',
+        };
+      }
+      state.s3T3RetryUsed = false;
+      return showFullDiff(val, target, ms);
+    }
+
+    const res = levenshteinDiff(val, target);
+    const tol = nearTolerance(target.length);
+    if (res.dist > 0 && res.dist <= tol && !state.s3T3RetryUsed) {
+      state.s3T3RetryUsed = true;
+      // Chỉ vị trí lệch, CHƯA lộ chữ đáp án!
+      const masked = res.ops.map(function (o) {
+        if (o.t === 'eq') return '<span class="diff-ch diff-ch--eq">' + esc(o.ch) + '</span>';
+        if (o.t === 'ins') return '<span class="diff-ch diff-ch--slot" aria-label="vị trí thiếu chữ">·</span>';
+        return '<span class="diff-ch diff-ch--del">' + esc(o.ch) + '</span>';
+      }).join('');
+      return {
+        kind: 'warn',
+        html: '<div><strong>Gần đúng (lệch ' + res.dist + ' chữ)</strong>, chưa lộ chữ đáp án. Bạn còn <strong>1 lần thử lại</strong> (sửa đúng lần 2 → chấm mức <strong>2 Khó</strong>):</div>' +
+          '<div class="diff-out" style="margin-top:6px">' + masked + '</div>',
+      };
+    }
+
+    state.s3T3RetryUsed = false;
+    return showFullDiff(val, target, ms);
+  }
+
+  function showFullDiff(val, target, ms) {
+    const res = levenshteinDiff(val, target);
+    const chips = res.ops.map(function (o) {
+      const cls = o.t === 'eq' ? 'diff-ch--eq' : (o.t === 'del' ? 'diff-ch--del' : 'diff-ch--ins');
+      return '<span class="diff-ch ' + cls + '">' + esc(o.ch) + '</span>';
+    }).join('');
+    return {
+      kind: 'danger',
+      html: '<div><strong>Chưa đúng — chấm mức 1 (Quên)</strong> · <code>' + ms + ' ms</code>. Đáp án: <strong lang="en">' + esc(target) + '</strong> (gạch ngang: thừa/sai · gạch chân: thiếu):</div>' +
+        '<div class="diff-out" style="margin-top:6px">' + chips + '</div>',
+    };
+  }
+
+  function pickT2(key) {
+    if (state.s3T2BadContext) return;
+    if (!state.s3T2Picked) {
+      state.s3T2Ms = clampMs(Date.now() - state.s3ShownAt);
+    }
+    state.s3T2Picked = key;
+    state.s3T2Guessed = false;
+    renderS3();
+  }
+
+  function s3ToggleHard() {
+    state.s3T1Hard = !state.s3T1Hard;
+    state.s3T1Notice = state.s3T1Hard ? 'Đã đánh dấu Từ khó, không đổi lịch ôn.' : 'Đã bỏ đánh dấu Từ khó.';
+    renderS3();
+  }
+
+  function s3SuspendT1() {
+    const prev = state.s3T1Suspended;
+    state.s3T1Suspended = true;
+    state.s3T1Notice = 'Đã cho từ nghỉ ôn, bỏ mọi mục còn lại của từ trong lượt.';
+    renderS3();
+    showToast('Đã cho “reimburse” nghỉ ôn (phím N).', 'Hoàn tác', function () {
+      state.s3T1Suspended = prev;
+      state.s3T1Notice = 'Đã hoàn tác lệnh Cho nghỉ.';
+      renderS3();
+    });
+  }
+
+  function renderS3() {
+    document.querySelectorAll('[data-stage]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.stage === state.s3Stage));
+    });
+    const host = document.getElementById('s3-stage-body');
+
+    if (state.s3Stage === 'intro') {
+      host.innerHTML =
+        '<div class="flash-box">' +
+          '<div class="row-wrap"><span class="chip chip--info">Làm quen 15 giây (không có đồng hồ)</span><span class="xs muted">Không ép đoán lần đầu</span></div>' +
+          '<div class="flash-word" lang="en">reimburse <span class="ipa" style="font-weight:400">/ˌriːɪmˈbɜːrs/</span></div>' +
+          '<div><strong>hoàn trả chi phí; thanh toán lại</strong> <span class="xs muted">(v.)</span></div>' +
+          '<div class="small muted">Cụm từ: <span lang="en">reimburse employees · reimburse travel expenses</span></div>' +
+          '<div class="small subtle" lang="en">“Accounting will reimburse employees for approved hotel bills within ten business days.”</div>' +
+          '<div class="row-wrap">' +
+            '<button type="button" class="btn btn--primary" id="s3-intro-ok">Đã rõ, tiếp (Enter)</button>' +
+            '<button type="button" class="btn btn--toggle" id="s3-intro-known" aria-pressed="' + state.s3IntroKnown + '">' +
+              (state.s3IntroKnown ? 'Đã ghi biết từ này' : 'Tôi biết từ này') +
+            '</button>' +
+          '</div>' +
+          (state.s3IntroDone
+            ? '<div class="notice notice--good">Đã xong phần làm quen. Lần hỏi đầu đặt sau ít nhất 3 thẻ khác (lượt ngắn thì hỏi ở lượt sau). ' +
+              '<button type="button" class="btn btn--sm" id="s3-jump-t1" style="margin-left:6px">Xem minh hoạ Tầng 1 →</button></div>'
+            : '') +
+          (state.s3IntroKnown
+            ? '<div class="notice notice--info">Đã ghi <code>reimburse</code> là Đã biết và cho nghỉ thẻ.</div>'
+            : '') +
+        '</div>';
+      document.getElementById('s3-intro-ok').addEventListener('click', function () {
+        state.s3IntroDone = true;
+        renderS3();
+      });
+      document.getElementById('s3-intro-known').addEventListener('click', function () {
+        const prev = state.s3IntroKnown;
+        state.s3IntroKnown = !prev;
+        renderS3();
+        if (state.s3IntroKnown) {
+          showToast('Đã ghi “reimburse” là Đã biết và cho nghỉ thẻ.', 'Hoàn tác', function () {
+            state.s3IntroKnown = prev;
+            renderS3();
+          });
+        }
+      });
+      const jumpBtn = document.getElementById('s3-jump-t1');
+      if (jumpBtn) {
+        jumpBtn.addEventListener('click', function () {
+          state.s3Stage = 't1';
+          state.s3Flipped = false;
+          state.s3ShownAt = Date.now();
+          renderS3();
+        });
+      }
+      return;
+    }
+
+    if (state.s3Stage === 't1') {
+      const hasUndo = state.s3T1History.length > 0;
+      host.innerHTML =
+        '<div class="flash-box">' +
+          '<div class="split-row">' +
+            '<div class="row-wrap">' +
+              '<span class="chip chip--tier1">Tầng 1 · Nhớ</span>' +
+              (state.s3LastMs != null ? '<span class="chip num">' + state.s3LastMs + ' ms (' + esc(state.s3LastMsLabel) + ')</span>' : '') +
+              (state.s3T1Hard ? '<span class="chip chip--warn">Từ khó</span>' : '') +
+              (state.s3T1Suspended ? '<span class="chip">Đã nghỉ</span>' : '') +
+            '</div>' +
+            '<div class="row">' +
+              '<button type="button" class="btn btn--ghost btn--sm" id="s3-t1-hard">Từ khó <kbd>H</kbd></button>' +
+              '<button type="button" class="btn btn--ghost btn--sm" id="s3-t1-rest">Cho nghỉ <kbd>N</kbd></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flash-word" lang="en">reimburse</div>' +
+          (!state.s3Flipped
+            ? '<div class="small muted">Máy đo thời gian từ lúc thẻ hiện ra đến lúc bạn lật.</div><button type="button" class="btn btn--primary" id="s3-t1-flip">Hiện đáp án</button>'
+            : '<hr class="divider"><div class="small"><strong>hoàn trả chi phí; thanh toán lại</strong> <span class="ipa">/ˌriːɪmˈbɜːrs/</span></div>' +
+              '<div class="grades-2">' +
+                '<button type="button" class="grade-btn grade-btn--danger" data-t1-grade="again"><b>Quên</b><small>gặp lại sau 5–10 thẻ</small></button>' +
+                '<button type="button" class="grade-btn grade-btn--good" data-t1-grade="good"><b>Nhớ</b><small>chuyển sang lịch 7 ngày</small></button>' +
+              '</div>') +
+          '<div class="row-wrap">' +
+            '<button type="button" class="btn btn--sm" id="s3-t1-undo"' + (hasUndo ? '' : ' disabled') + '>Hoàn tác <kbd>Z</kbd></button>' +
+            '<span class="xs muted">' + esc(state.s3T1Status) + '</span>' +
+          '</div>' +
+          (state.s3T1Notice ? '<div class="notice notice--info">' + esc(state.s3T1Notice) + '</div>' : '') +
+        '</div>';
+
+      const flipBtn = document.getElementById('s3-t1-flip');
+      if (flipBtn) {
+        flipBtn.addEventListener('click', function () {
+          state.s3LastMs = clampMs(Date.now() - state.s3ShownAt);
+          state.s3LastMsLabel = 'hiện → lật';
+          state.s3Flipped = true;
+          renderS3();
+        });
+      }
+      host.querySelectorAll('[data-t1-grade]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const g = b.dataset.t1Grade;
+          state.s3T1History.push({ status: state.s3T1Status, notice: state.s3T1Notice, flipped: false, lastMs: state.s3LastMs, label: state.s3LastMsLabel });
+          state.s3T1Status = (g === 'good' ? 'Đã chấm Nhớ' : 'Đã chấm Quên') + ' · phản xạ: ' + (state.s3LastMs != null ? state.s3LastMs + ' ms' : '0 ms');
+          state.s3T1Notice = 'Các thẻ cùng từ được để sang ngày khác, tránh lộ đáp án.';
+          state.s3Flipped = false;
+          state.s3ShownAt = Date.now();
+          renderS3();
+        });
+      });
+      document.getElementById('s3-t1-undo').addEventListener('click', undoS3T1);
+      document.getElementById('s3-t1-hard').addEventListener('click', s3ToggleHard);
+      document.getElementById('s3-t1-rest').addEventListener('click', s3SuspendT1);
+      return;
+    }
+
+    if (state.s3Stage === 't2') {
+      const picked = state.s3T2Picked;
+      const pickedObj = T2_OPTIONS.find(function (o) { return o.key === picked; });
+      const pickedRight = !!(pickedObj && pickedObj.right);
+      host.innerHTML =
+        '<div class="flash-box">' +
+          '<div class="split-row">' +
+            '<span class="chip chip--tier2">Tầng 2 · Hiểu câu Part 5</span>' +
+            '<span class="xs muted">' + (state.s3T2Ms != null ? state.s3T2Ms + ' ms (hiện → chọn)' : 'mở khi Tầng 1 đạt khoảng ôn 7 ngày') + '</span>' +
+          '</div>' +
+          '<div class="small" lang="en">The accounting department will ______ employees for approved conference travel costs.</div>' +
+          '<div class="notice notice--info" style="padding:7px 10px"><strong>Ý cần: hoàn trả tiền đã chi</strong> <span class="xs muted">— luôn hiện vì máy chưa chắc mọi nhiễu đều sai trong câu.</span></div>' +
+          '<div class="opt-grid">' +
+            T2_OPTIONS.map(function (o, idx) {
+              let cls = 'option-btn';
+              if (picked) {
+                if (o.right) cls += ' is-right';
+                else if (picked === o.key) cls += ' is-wrong';
+              }
+              return '<button type="button" class="' + cls + '" data-t2="' + esc(o.key) + '"' + (state.s3T2BadContext ? ' disabled' : '') + '>' +
+                '<kbd>' + (idx + 1) + '</kbd> <span lang="en">' + esc(o.label) + '</span> <span class="xs muted">' + esc(o.pos) + '</span></button>';
+            }).join('') +
+          '</div>' +
+          '<div class="row-wrap">' +
+            '<button type="button" class="btn btn--sm btn--ghost" id="s3-t2-bad">Câu này có hai đáp án đúng</button>' +
+            (pickedRight && !state.s3T2BadContext
+              ? '<button type="button" class="btn btn--sm btn--danger" id="s3-t2-guess" aria-pressed="' + state.s3T2Guessed + '">' +
+                (state.s3T2Guessed ? 'Đã đổi điểm: 1 (Quên)' : 'Tôi đoán') + '</button>'
+              : '') +
+          '</div>' +
+          (state.s3T2BadContext
+            ? '<div class="notice notice--warn">Đã đánh dấu câu này bị lỗi, <strong>không ghi vào lịch ôn</strong>. Lần sau đổi câu khác.</div>'
+            : (picked
+              ? '<div class="explain-list">' +
+                  '<div><strong>Điểm Tầng 2:</strong> ' +
+                    (pickedRight ? (state.s3T2Guessed ? '<strong>1 (Quên)</strong> vì bạn bấm Tôi đoán.' : '<strong>3 (Nhớ)</strong>.') : '<strong>1 (Quên)</strong>, ghi lại lựa chọn sai.') +
+                  '</div>' +
+                  T2_OPTIONS.map(function (o) {
+                    return '<div><strong>' + (o.right ? 'Đúng · ' : 'Loại · ') + '<span lang="en">' + esc(o.label) + '</span> (' + esc(o.pos) + '):</strong> ' + esc(o.explain) + '</div>';
+                  }).join('') +
+                '</div>'
+              : '<div class="xs muted">Bấm đáp án hoặc phím <kbd>1</kbd>–<kbd>4</kbd> (phím <kbd>Space</kbd>/<kbd>Enter</kbd> lật thẻ thường đang tắt ở Tầng 2).</div>')) +
+        '</div>';
+      host.querySelectorAll('[data-t2]').forEach(function (b) {
+        b.addEventListener('click', function () { pickT2(b.dataset.t2); });
+      });
+      document.getElementById('s3-t2-bad').addEventListener('click', function () {
+        state.s3T2BadContext = true;
+        renderS3();
+      });
+      const guessBtn = document.getElementById('s3-t2-guess');
+      if (guessBtn) {
+        guessBtn.addEventListener('click', function () {
+          state.s3T2Guessed = !state.s3T2Guessed;
+          renderS3();
+        });
+      }
+      return;
+    }
+
+    // Tầng 3: Vận dụng gõ + Teach Me
+    const target = state.s3T3Target;
+    const hintText = teachMeHint(target, state.s3T3HintStep);
+    const promptVi = target === 'reimburse'
+      ? 'hoàn trả tiền đã chi (động từ nguyên mẫu)'
+      : 'màu sắc (chấp nhận cả Anh–Mỹ: color / colour)';
+    const samples = target === 'reimburse'
+      ? ['reimburse', 'reimburs', 'reimbursed', 'rê']
+      : ['color', 'colour', 'colr', 'màu'];
+
+    host.innerHTML =
+      '<div class="flash-box">' +
+        '<div class="split-row">' +
+          '<span class="chip chip--tier3">Tầng 3 · Gõ từ</span>' +
+          '<span class="xs muted">' + (state.s3T3Ms != null ? state.s3T3Ms + ' ms (hiện → nộp)' : 'mở khi Tầng 2 đạt 14 ngày hoặc có nhãn nói-viết') + '</span>' +
+        '</div>' +
+        '<div class="row-wrap">' +
+          '<span class="xs muted">Từ thử:</span>' +
+          '<button type="button" class="chip-btn" data-t3-target="reimburse" aria-pressed="' + (target === 'reimburse') + '">reimburse</button>' +
+          '<button type="button" class="chip-btn" data-t3-target="color" aria-pressed="' + (target === 'color') + '">color / colour</button>' +
+        '</div>' +
+        '<div class="small">Gõ từ tiếng Anh có nghĩa: <strong>' + esc(promptVi) + '</strong></div>' +
+        '<div class="row">' +
+          '<input class="input" id="s3-t3-input" type="text" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gõ đáp án...">' +
+          '<button type="button" class="btn btn--primary" id="s3-t3-check">Kiểm tra</button>' +
+        '</div>' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="btn btn--sm" id="s3-t3-hint"' + (state.s3T3HintStep >= 2 ? ' disabled' : '') + '>Teach Me (' + state.s3T3HintStep + '/2)</button>' +
+          '<button type="button" class="btn btn--sm btn--ghost" id="s3-t3-idk">Không nhớ</button>' +
+          (hintText ? '<code style="font-size:var(--fs-md);letter-spacing:0.1em">' + esc(hintText) + '</code>' : '') +
+        '</div>' +
+        '<div class="row-wrap xs muted">Thử nhanh:' +
+          samples.map(function (s) {
+            return '<button type="button" class="chip-btn" data-t3-sample="' + esc(s) + '">' + esc(s) + '</button>';
+          }).join('') +
+        '</div>' +
+        (state.s3T3Feedback ? '<div class="notice notice--' + esc(state.s3T3Feedback.kind) + '">' + state.s3T3Feedback.html + '</div>' : '') +
+        '<div class="xs muted">Lưu ý: gõ ra một từ có thật khác (vd. <code>affect</code> vs <code>effect</code>) bị tính là sai dù chỉ lệch 1 chữ.</div>' +
+      '</div>';
+
+    host.querySelectorAll('[data-t3-target]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.s3T3Target = b.dataset.t3Target;
+        state.s3T3HintStep = 0;
+        state.s3T3RetryUsed = false;
+        state.s3T3Ms = null;
+        state.s3T3Feedback = null;
+        state.s3ShownAt = Date.now();
+        renderS3();
+      });
+    });
+    const inp = document.getElementById('s3-t3-input');
+    const runCheck = function () {
+      state.s3T3Feedback = evaluateTyping(inp.value);
+      const keep = inp.value;
+      renderS3();
+      const nextInp = document.getElementById('s3-t3-input');
+      if (nextInp) { nextInp.value = keep; nextInp.focus(); }
+    };
+    document.getElementById('s3-t3-check').addEventListener('click', runCheck);
+    inp.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter') { e.preventDefault(); runCheck(); }
+    });
+    document.getElementById('s3-t3-hint').addEventListener('click', function () {
+      if (state.s3T3HintStep < 2) state.s3T3HintStep += 1;
+      const keep = inp.value;
+      renderS3();
+      const nextInp = document.getElementById('s3-t3-input');
+      if (nextInp) nextInp.value = keep;
+    });
+    document.getElementById('s3-t3-idk').addEventListener('click', function () {
+      const ms = clampMs(Date.now() - state.s3ShownAt);
+      state.s3T3Ms = ms;
+      state.s3T3RetryUsed = false;
+      state.s3T3Feedback = {
+        kind: 'danger',
+        html: '<strong>Chấm mức 1 (Quên)</strong> · <code>' + ms + ' ms</code>. Đáp án: <strong lang="en">' + esc(target) + '</strong>.',
+      };
+      renderS3();
+    });
+    host.querySelectorAll('[data-t3-sample]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        inp.value = b.dataset.t3Sample;
+        runCheck();
+      });
+    });
+  }
+
+  function undoS3T1() {
+    const prev = state.s3T1History.pop();
+    if (!prev) return;
+    state.s3T1Status = prev.status;
+    state.s3T1Notice = prev.notice;
+    state.s3Flipped = prev.flipped;
+    state.s3LastMs = prev.lastMs;
+    state.s3LastMsLabel = prev.label;
+    state.s3ShownAt = Date.now();
+    renderS3();
+    showToast('Đã hoàn tác lượt chấm Tầng 1.');
+  }
+
+  // ==================== KỊCH BẢN 4 ====================
+  function wilsonCI(k, n) {
+    if (!n) return null;
+    const z = 1.96;
+    const p = k / n;
+    const denom = 1 + (z * z) / n;
+    const center = (p + (z * z) / (2 * n)) / denom;
+    const half = (z * Math.sqrt((p * (1 - p) + (z * z) / (4 * n)) / n)) / denom;
+    return {
+      low: Math.max(0, Math.round((center - half) * 100)),
+      high: Math.min(100, Math.round((center + half) * 100)),
+    };
+  }
+
+  function renderS4() {
+    const knownDelta = state.s4Probe.filter(function (p) { return p.status === 'known'; }).length;
+    const answered = state.s4Probe.filter(function (p) { return p.status !== null; }).length;
+    // Bấm "Chưa biết" giữ nguyên ở nhóm "Chưa gặp", KHÔNG tăng "Đang ôn"!
+    const mature = state.s4MatureBase;
+    const learning = state.s4LearningBase;
+    const known = state.s4KnownBase + knownDelta;
+    const unseen = Math.max(0, 1250 - mature - learning - known);
+
+    const mp = (mature / 1250) * 100;
+    const lp = (learning / 1250) * 100;
+    const kp = (known / 1250) * 100;
+
+    document.getElementById('s4-tsl-mature').style.width = mp.toFixed(2) + '%';
+    document.getElementById('s4-tsl-learning').style.width = lp.toFixed(2) + '%';
+    document.getElementById('s4-tsl-known').style.width = kp.toFixed(2) + '%';
+    document.getElementById('s4-tsl-legend').innerHTML =
+      '<span><strong style="color:var(--accent-text)">Vững (≥ 21 ngày):</strong> ' + mature + ' (' + mp.toFixed(1).replace('.', ',') + '%)</span>' +
+      '<span><strong style="color:var(--warn)">Đang ôn:</strong> ' + learning + '</span>' +
+      '<span><strong style="color:var(--info)">Tự nhận đã biết:</strong> ' + known + '</span>' +
+      '<span class="muted"><strong>Chưa gặp:</strong> ' + unseen + '</span>';
+
+    const estEl = document.getElementById('s4-probe-estimate');
+    if (answered > 0) {
+      const ci = wilsonCI(knownDelta, answered);
+      estEl.textContent = 'Ước lượng thăm dò mẫu ' + answered + ' từ (tin cậy 95%): khoảng ' + ci.low + '–' + ci.high + '%. Bản thật hỏi 24 từ TSL, 12 từ BSL và 3 từ bịa để kiểm bấm bừa.';
+    } else {
+      estEl.textContent = 'Chưa bấm thăm dò. Bản thật hỏi 24 từ TSL, 12 từ BSL và 3 từ bịa, rồi báo một khoảng: biết 14/24 từ TSL thì ghi “khoảng 39–76% TSL”.';
+    }
+
+    const probeHost = document.getElementById('s4-probe-list');
+    probeHost.innerHTML = state.s4Probe.map(function (p, i) {
+      return '<div class="probe-row">' +
+        '<div><strong lang="en">' + esc(p.word) + '</strong> <span class="xs muted">' + esc(p.rank) + ' · ' + esc(p.pos) + ' ' + esc(p.meaning) + '</span></div>' +
+        '<div class="row">' +
+          '<button type="button" class="chip-btn" data-probe="' + i + '" data-st="known" aria-pressed="' + (p.status === 'known') + '">Biết</button>' +
+          '<button type="button" class="chip-btn" data-probe="' + i + '" data-st="unknown" aria-pressed="' + (p.status === 'unknown') + '">Chưa biết</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    probeHost.querySelectorAll('[data-probe]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const idx = Number(b.dataset.probe);
+        const st = b.dataset.st;
+        state.s4Probe[idx].status = state.s4Probe[idx].status === st ? null : st;
+        renderS4();
+      });
+    });
+
+    const n5 = document.getElementById('s4-next5-box');
+    n5.hidden = !state.s4Next5Open;
+    if (state.s4Next5Open) {
+      n5.innerHTML =
+        '<div class="small"><strong>5 từ TSL tiếp theo (xếp hạng TSL tăng dần, bỏ từ đã có/đã biết &amp; đồng nghĩa):</strong></div>' +
+        '<div class="xs muted">Ưu tiên từ có sẵn nghĩa Việt trước; từ thiếu nghĩa Việt kèm ô gõ tay (hiện mới có 95/1.250 từ TSL có sẵn nghĩa Việt).</div>' +
+        '<div class="harvest-list">' +
+          '<div class="probe-row"><span><strong lang="en">deadline</strong> <span class="xs muted">TSL #18 · n. · hạn chót; thời hạn cuối cùng</span></span><span class="chip chip--good">Có nghĩa Việt</span></div>' +
+          '<div class="probe-row"><span><strong lang="en">invoice</strong> <span class="xs muted">TSL #19 · n. · hóa đơn yêu cầu thanh toán</span></span><span class="chip chip--good">Có nghĩa Việt</span></div>' +
+          '<div class="probe-row"><span><strong lang="en">receipt</strong> <span class="xs muted">TSL #32 · n. · biên lai; hóa đơn đã thanh toán</span></span><span class="chip chip--good">Có nghĩa Việt</span></div>' +
+          '<div class="probe-row"><span><strong lang="en">notify</strong> <span class="xs muted">TSL #49 · v. · thông báo cho; báo tin</span></span><span class="chip chip--good">Có nghĩa Việt</span></div>' +
+          '<div class="probe-row" style="flex-direction:column;align-items:stretch">' +
+            '<div class="split-row"><span><strong lang="en">résumé</strong> <span class="xs muted">TSL #26 · n. · đã khôi phục</span></span><span class="chip chip--warn">Chưa có nghĩa Việt</span></div>' +
+            '<input class="input" id="s4-next5-resume" type="text" aria-label="Nghĩa tiếng Việt cho résumé" placeholder="Gõ nghĩa Việt, để trống thì dùng nghĩa Anh" value="' + esc(state.s4Next5ResumeVi) + '">' +
+          '</div>' +
+        '</div>';
+      document.getElementById('s4-next5-resume').addEventListener('input', function (e) {
+        state.s4Next5ResumeVi = e.target.value;
+      });
+    }
+
+    const cards = [
+      { word: 'address', tier: 'Tầng 2 · Hiểu', cls: 'chip--tier2', meaning: 'địa chỉ nơi ở hoặc liên hệ', meta: 'n. · nghĩa “địa chỉ” · lịch riêng' },
+      { word: 'address', tier: 'Tầng 1 · Nhớ', cls: 'chip--tier1', meaning: 'bài phát biểu, diễn văn trang trọng', meta: 'n. · nghĩa “bài phát biểu” · lịch riêng' },
+      { word: 'address', tier: 'Tầng 1 · Nhớ', cls: 'chip--tier1', meaning: 'giải quyết, xử lý vấn đề', meta: 'v. · khác loại từ · lịch riêng' },
+      { word: 'résumé', tier: 'Tầng 1 · Nhớ', cls: 'chip--tier1', meaning: 'short descriptive summary (of events)', en: true, meta: 'TSL #26 · đang dùng nghĩa tiếng Anh (OEWN)' },
+    ];
+    document.getElementById('s4-word-grid').innerHTML = cards.map(function (c) {
+      return '<div class="word-card">' +
+        '<div class="split-row"><strong lang="en">' + esc(c.word) + '</strong><span class="chip ' + c.cls + '">' + esc(c.tier) + '</span></div>' +
+        '<div class="small"' + (c.en ? ' lang="en"' : '') + '>' + esc(c.meaning) + '</div>' +
+        '<div class="xs muted">' + esc(c.meta) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // ==================== KỊCH BẢN 5 ====================
+  function renderS5() {
+    const list = document.getElementById('s5-harvest-list');
+    const checkedCount = state.s5Harvest.filter(function (x) { return x.checked; }).length;
+    document.getElementById('s5-harvest-count').textContent = 'Đã chọn ' + checkedCount + ' mục';
+    document.getElementById('s5-harvest-save').textContent = 'Lưu ' + checkedCount + ' mục vào sổ';
+    document.getElementById('s5-harvest-save').disabled = checkedCount === 0;
+    document.getElementById('s5-harvest-status').textContent = state.s5HarvestTotal > 0
+      ? 'Tổng đã vớt: ' + state.s5HarvestTotal + ' mục minh hoạ.'
+      : '';
+
+    list.innerHTML = state.s5Harvest.map(function (h, i) {
+      return '<label class="harvest-row">' +
+        '<input type="checkbox" data-hidx="' + i + '"' + (h.checked ? ' checked' : '') + '>' +
+        '<div><div><span class="chip">' + esc(h.kind) + '</span> <strong lang="en">' + esc(h.text) + '</strong></div>' +
+        '<div class="xs muted">' + esc(h.sub) + '</div></div>' +
+      '</label>';
+    }).join('');
+    list.querySelectorAll('[data-hidx]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        state.s5Harvest[Number(cb.dataset.hidx)].checked = cb.checked;
+        renderS5();
+      });
+    });
+
+    const p7 = document.getElementById('s5-p7-text');
+    p7.classList.toggle('no-slash', !state.s5Slash);
+    p7.classList.toggle('no-underline', !state.s5Underline);
+    document.getElementById('s5-slash-btn').setAttribute('aria-pressed', String(state.s5Slash));
+    document.getElementById('s5-under-btn').setAttribute('aria-pressed', String(state.s5Underline));
+    document.getElementById('s5-1t-btn').setAttribute('aria-pressed', String(state.s5Mark1T));
+    document.getElementById('s5-sent-1').style.background = state.s5Mark1T ? 'var(--accent-soft)' : 'transparent';
+    document.getElementById('s5-sent-1').style.borderRadius = '4px';
+    document.getElementById('s5-1t-status').textContent = state.s5Mark1T ? 'Câu 1 chỉ có một từ chưa quen.' : '';
+
+    const peeking = Date.now() < state.s5PeekUntil;
+    document.getElementById('s5-peek-timer').textContent = peeking ? 'Đang hiện lời thoại trong 2 giây' : 'Đang ẩn lời thoại, nhấn Q để xem 2 giây';
+    document.getElementById('s5-cue-list').innerHTML = state.s5Cues.map(function (line, i) {
+      const active = i === state.s5CueIdx;
+      const hidden = active && !peeking;
+      return '<div class="cue-line' + (active ? ' is-active' : '') + '">' +
+        '<span class="xs muted">Câu ' + (i + 1) + ': </span>' +
+        '<span class="cue-text' + (hidden ? ' is-hidden' : '') + '" lang="en">' + esc(line) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function triggerListenKey(k) {
+    const btn = document.querySelector('[data-lk="' + k + '"]');
+    if (btn) {
+      btn.classList.add('is-flash');
+      setTimeout(function () { btn.classList.remove('is-flash'); }, 180);
+    }
+    if (k === 'a') {
+      state.s5CueIdx = Math.max(0, state.s5CueIdx - 1);
+      playTone(440, 80);
+    } else if (k === 'd') {
+      state.s5CueIdx = Math.min(state.s5Cues.length - 1, state.s5CueIdx + 1);
+      playTone(540, 80);
+    } else if (k === 's') {
+      playTone(500, 120);
+      showToast('Phát lại câu ' + (state.s5CueIdx + 1) + ' (minh hoạ offline).');
+    } else if (k === 'q') {
+      state.s5PeekUntil = Date.now() + 2000;
+      clearTimeout(state.s5PeekTimerId);
+      state.s5PeekTimerId = setTimeout(function () {
+        state.s5PeekUntil = 0;
+        renderS5();
+      }, 2050);
+    }
+    renderS5();
+  }
+
+  // ==================== KỊCH BẢN 6 ====================
+  function renderS6() {
+    document.querySelectorAll('[data-phase]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.phase === state.s6Phase));
+    });
+    const rows = state.s6Phase === 'all'
+      ? ROADMAP_ROWS
+      : ROADMAP_ROWS.filter(function (r) { return r.phase === state.s6Phase; });
+    const dayRanges = { all: '13–17 ngày', p1: '6–8 ngày', p2: '3–4 ngày', p3: '3–4 ngày', p4: '1–2 ngày' };
+    document.getElementById('s6-summary').textContent = rows.length + ' hạng mục · ' + dayRanges[state.s6Phase];
+    document.getElementById('s6-tbody').innerHTML = rows.map(function (r) {
+      return '<tr>' +
+        '<td data-label="Pha"><span class="chip chip--accent">' + esc(r.phaseLabel) + '</span></td>' +
+        '<td data-label="Hạng mục"><strong>' + esc(r.title) + '</strong></td>' +
+        '<td data-label="Trước (đang dùng)" class="muted">' + esc(r.before) + '</td>' +
+        '<td data-label="Sau (Hướng B)">' + esc(r.after) + '</td>' +
+        '<td data-label="Ước lượng" class="num" style="white-space:nowrap">' + esc(r.days) + ' ngày</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  // ==================== GẮN SỰ KIỆN ====================
+  document.querySelectorAll('.tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setTab(b.dataset.tab); });
+  });
+  document.querySelectorAll('[data-compare-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { setCompare(b.dataset.compareBtn); });
+  });
+  document.querySelectorAll('[data-vp-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { setViewport(b.dataset.vpBtn); });
+  });
+  document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+  document.getElementById('btn-print-all').addEventListener('click', togglePrintAll);
+
+  // Kịch bản 1
+  document.getElementById('s1-old-word').addEventListener('click', function () {
+    document.getElementById('s1-old-actions').hidden = false;
+  });
+  document.getElementById('s1-old-mw').addEventListener('click', function () {
+    document.getElementById('s1-old-mw-note').hidden = false;
+    document.getElementById('s1-old-form-box').hidden = true;
+  });
+  document.getElementById('s1-old-form').addEventListener('click', function () {
+    document.getElementById('s1-old-form-box').hidden = false;
+    document.getElementById('s1-old-mw-note').hidden = true;
+  });
+  document.querySelectorAll('[data-lookup]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.s1Word = b.dataset.lookup;
+      state.s1Sense = LOOKUP_DATA[state.s1Word].senses[0].key;
+      state.s1PopoverOpen = true;
+      state.s1LastTrigger = b;
+      renderS1();
+      const saveBtn = document.getElementById('s1-save-btn');
+      if (saveBtn) saveBtn.focus();
+    });
+  });
+
+  // Phím tắt riêng trong ô tra Kịch bản 1 (chặn lan ra ngoài)
+  document.getElementById('s1-popover').addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const inField = e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+    const k = String(e.key || '').toLowerCase();
+    if (k === 'escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      s1ClosePopover();
+      return;
+    }
+    if (inField) return;
+    if (k === 'enter') {
+      if (e.target && e.target.tagName === 'BUTTON' && e.target.id !== 's1-save-btn') return;
+      e.preventDefault();
+      e.stopPropagation();
+      s1ToggleSave();
+    } else if (k === 'k') {
+      e.preventDefault();
+      e.stopPropagation();
+      s1ToggleKnown();
+    } else if (k === 'r') {
+      e.preventDefault();
+      e.stopPropagation();
+      s1PlayPron('US');
+    }
+  });
+
+  // Kịch bản 2
+  document.getElementById('s2-exam-days').addEventListener('input', function (e) {
+    state.s2ExamDays = Number(e.target.value);
+    renderS2();
+  });
+  document.getElementById('s2-budget-mode-btn').addEventListener('click', function () {
+    state.s2ExamBudgetMode = state.s2ExamBudgetMode === 'auto' ? 'off' : 'auto';
+    renderS2();
+  });
+  document.getElementById('s2-vacation-toggle').addEventListener('click', function () {
+    state.s2Vacation = !state.s2Vacation;
+    state.s2ForceToday = false;
+    renderS2();
+  });
+  document.getElementById('s2-easy-toggle').addEventListener('click', function () {
+    state.s2EasyDay = !state.s2EasyDay;
+    renderS2();
+  });
+  document.getElementById('s2-sim-clear').addEventListener('click', function () {
+    state.s2B1 = 12; state.s2B2 = 20; renderS2();
+  });
+  document.getElementById('s2-sim-reset').addEventListener('click', function () {
+    state.s2B1 = 28; state.s2B2 = 44; renderS2();
+  });
+  document.querySelectorAll('[data-cram]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.s2Cram = b.dataset.cram;
+      document.querySelectorAll('[data-cram]').forEach(function (x) {
+        x.setAttribute('aria-pressed', String(x.dataset.cram === state.s2Cram));
+      });
+    });
+  });
+  document.getElementById('s2-cram-start').addEventListener('click', function () {
+    const map = { wrong: '6 lỗi hay gặp', leech: state.s2Leeches.filter(function (l) { return l.paused && !l.suspended; }).length + ' từ hay quên', tsl: '10 từ TSL ưu tiên' };
+    document.getElementById('s2-cram-result').textContent = 'Đang mô phỏng lượt lọc tạm: ' + map[state.s2Cram] + '. Không đổi lịch ôn.';
+  });
+
+  // Kịch bản 3
+  document.getElementById('s3-old-flip').addEventListener('click', function () {
+    document.getElementById('s3-old-back').hidden = false;
+  });
+  document.querySelectorAll('[data-stage]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.s3Stage = b.dataset.stage;
+      state.s3ShownAt = Date.now();
+      renderS3();
+    });
+  });
+
+  // Kịch bản 4
+  document.getElementById('s4-probe-reset').addEventListener('click', function () {
+    state.s4Probe.forEach(function (p) { p.status = null; });
+    renderS4();
+  });
+  document.getElementById('s4-next5-btn').addEventListener('click', function () {
+    state.s4Next5Open = !state.s4Next5Open;
+    renderS4();
+  });
+
+  // Kịch bản 5 (cộng dồn tổng mục đã vớt, khôi phục đúng khi Hoàn tác)
+  document.getElementById('s5-harvest-save').addEventListener('click', function () {
+    const picked = state.s5Harvest.filter(function (x) { return x.checked; });
+    if (!picked.length) return;
+    const prevIds = state.s5HarvestSavedIds.slice();
+    const prevTotal = state.s5HarvestTotal;
+    const addedIds = picked.map(function (x) { return x.id; });
+    state.s5HarvestSavedIds = prevIds.concat(addedIds);
+    state.s5HarvestTotal = prevTotal + picked.length;
+    renderS5();
+    showToast('Đã vớt thêm ' + picked.length + ' mục (tổng: ' + state.s5HarvestTotal + ' mục).', 'Hoàn tác', function () {
+      state.s5HarvestSavedIds = prevIds;
+      state.s5HarvestTotal = prevTotal;
+      renderS5();
+      document.getElementById('s5-harvest-status').textContent = prevTotal > 0
+        ? 'Đã hoàn tác · Tổng đã vớt: ' + prevTotal + ' mục minh hoạ.'
+        : 'Đã hoàn tác lượt lưu.';
+    });
+  });
+  document.getElementById('s5-slash-btn').addEventListener('click', function () { state.s5Slash = !state.s5Slash; renderS5(); });
+  document.getElementById('s5-under-btn').addEventListener('click', function () { state.s5Underline = !state.s5Underline; renderS5(); });
+  document.getElementById('s5-1t-btn').addEventListener('click', function () { state.s5Mark1T = !state.s5Mark1T; renderS5(); });
+  document.querySelectorAll('[data-lk]').forEach(function (b) {
+    b.addEventListener('click', function () { triggerListenKey(b.dataset.lk); });
+  });
+
+  // Kịch bản 6
+  document.querySelectorAll('[data-phase]').forEach(function (b) {
+    b.addEventListener('click', function () { state.s6Phase = b.dataset.phase; renderS6(); });
+  });
+
+  // Phím tắt toàn cục theo ngữ cảnh (không bắt phím khi đang gõ)
+  document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const k = String(e.key || '').toLowerCase();
+
+    if (state.tab === '3' && state.s3Stage === 'intro' && k === 'enter') {
+      if (e.target && e.target.tagName === 'BUTTON') return;
+      e.preventDefault();
+      state.s3IntroDone = true;
+      renderS3();
+    } else if (state.tab === '3' && state.s3Stage === 't1') {
+      if (k === 'z' && state.s3T1History.length) {
+        e.preventDefault();
+        undoS3T1();
+      } else if (k === 'h') {
+        e.preventDefault();
+        s3ToggleHard();
+      } else if (k === 'n') {
+        e.preventDefault();
+        s3SuspendT1();
+      }
+    } else if (state.tab === '3' && state.s3Stage === 't2') {
+      if (k === '1' || k === '2' || k === '3' || k === '4') {
+        e.preventDefault();
+        const opt = T2_OPTIONS[Number(k) - 1];
+        if (opt) pickT2(opt.key);
+      } else if (k === ' ' || k === 'enter') {
+        // Tắt Space/Enter lật thẻ thường ở Tầng 2
+        if (!(e.target && e.target.tagName === 'BUTTON')) {
+          e.preventDefault();
+        }
+      }
+    } else if (state.tab === '5' && (k === 'a' || k === 's' || k === 'd' || k === 'q')) {
+      e.preventDefault();
+      triggerListenKey(k);
+    }
+  });
+
+  // Khởi tạo toàn bộ kịch bản
+  renderS1 = keepFocus(renderS1);
+  renderS2 = keepFocus(renderS2);
+  renderS3 = keepFocus(renderS3);
+  renderS4 = keepFocus(renderS4);
+  renderS5 = keepFocus(renderS5);
+  renderS1();
+  renderS2();
+  renderS3();
+  renderS4();
+  renderS5();
+  renderS6();
+  if (window.matchMedia('(max-width: 720px)').matches) setCompare('after');
+})();
+</script>
+</body>
+</html>
