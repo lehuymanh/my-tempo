@@ -1,4 +1,4 @@
-/** Ôn tập thẻ (#/review, ?session=ID): FSRS-6/SM-2, thẻ chính + thẻ thêm, màn làm quen; ảnh/emoji chỉ hiện ở mặt sau. */
+/** Ôn tập thẻ (#/review, ?session=ID): FSRS-6/SM-2, thẻ chính + thẻ thêm + thẻ tầng (chọn 4, gõ từ), màn làm quen; ảnh/emoji chỉ hiện ở mặt sau. */
 (function (TA) {
   'use strict';
 
@@ -7,6 +7,9 @@
   const V = TA.views;
 
   let run = null;
+  let loading = false;
+  const MAX_BACK = 3; // một thẻ quay lại tối đa 3 lần trong lượt
+  const EASIER = { produce: 'mc', context: 'cloze', main: 'flip' }; // vừa quên ở tầng nào thì hỏi lại dễ hơn một nấc
 
   // Ngày của lượt ôn đang dở, còn lại sau khi tải lại trang
   const OPEN_KEY = 'nhip:luot-on-do';
@@ -33,10 +36,29 @@
 
   /** Chữ và số thẻ mới còn chờ vì giới hạn mỗi ngày ({ wait: 0 } khi không có). */
   const NEW_MORE = 5;
-  const waitingNew = (q) => Math.max(0, q.totalNew - q.fresh.length);
+  const isTier = (c) => TA.srs.TIER_KINDS.includes(c.kind);
+  const waitingNew = (q) => Math.max(0, q.totalNew - q.fresh.filter((c) => !isTier(c)).length);
   const moreNewBtn = (wait, primary = false) => html`<button type="button" class="btn${primary ? ' btn--primary' : ''}" data-action="more-new">${TA.icon('spark')}Học thêm ${Math.min(NEW_MORE, wait)} thẻ mới</button>`;
 
-  function start(ctx, { practice = false, limit = 0, moreNew = 0, filtered = null, force = false } = {}) {
+  /** Tầng và thẻ điền từ cần lõi từ điển để nhận dạng bất quy tắc (go → went) và từ có thật (affect/effect). */
+  const needsDict = (state) => TA.srs.extraKind(state) === 'cloze' || (TA.srs.up(state).tiersEnabled
+    && (state.vocab || []).some((c) => !c.suspended && ((c.cards && (c.cards.context || c.cards.produce)) || (c.srs && c.srs.reps > 0 && c.srs.interval >= 7))));
+  /** Nạp lõi và kho học tập (lý do tiếng Việt); thiếu tệp thì vẫn ôn, chỉ nhận dạng theo quy tắc. */
+  const loadDict = () => Promise.all([TA.dict.ensureCore().catch(() => null), TA.dict.ensureLearner ? TA.dict.ensureLearner().catch(() => null) : null]);
+  const canLoad = () => !!TA.dict && !TA.dict.isLoaded() && typeof document !== 'undefined' && typeof document.createElement === 'function';
+
+  function start(ctx, opts = {}) {
+    if (loading) return;
+    if (canLoad() && needsDict(ctx.state)) {
+      loading = true;
+      const done = () => { loading = false; const cur = TA.router && TA.router.current; if (!cur || !cur.page || cur.page.id === 'review') startNow(ctx, opts); };
+      loadDict().then(done, done);
+      return;
+    }
+    startNow(ctx, opts);
+  }
+
+  function startNow(ctx, { practice = false, limit = 0, moreNew = 0, filtered = null, force = false } = {}) {
     const state = ctx.state;
     const filter = filterFor(ctx);
     let items, deferred = [];
@@ -46,7 +68,7 @@
       items = U.shuffle(TA.srs.buildFilteredQueue(state, { sessionId: ctx.query.session || null, limit: 20, ...filtered }));
     } else if (moreNew) {
       // Học thêm: lấy thẻ mới kế tiếp, vượt giới hạn mỗi ngày
-      items = plan({ due: [], fresh: TA.srs.buildQueue(state, { ignoreLimits: true, env: TA.speech.env() }).fresh.slice(0, moreNew) });
+      items = plan({ due: [], fresh: TA.srs.buildQueue(state, { ignoreLimits: true, env: TA.speech.env() }).fresh.filter((c) => !isTier(c)).slice(0, moreNew) });
     } else {
       const q = TA.srs.buildQueue(state, { filter, ignoreLimits: !!filter, env: TA.speech.env(), force });
       const due = limit > 0 ? q.due.slice(0, limit) : q.due;
@@ -90,7 +112,7 @@
     const snap = { items: r.items, idx: r.idx, done: r.done, dropped: r.dropped };
     const removed = r.items.slice(r.idx).filter((x) => x.id === id);
     const after = [...r.items.slice(0, r.idx), ...r.items.slice(r.idx).filter((x) => x.id !== id)];
-    Object.assign(r, { items: after, dropped: true, flipped: false, flipAnim: false, ms: null, cardStart: Date.now(), done: r.idx >= after.length });
+    Object.assign(r, { items: after, cur: null, dropped: true, flipped: false, flipAnim: false, ms: null, cardStart: Date.now(), done: r.idx >= after.length });
     return () => {
       if (run !== r) return;
       // Chưa đi tiếp thì về đúng chỗ cũ; đã đi tiếp thì xếp ngay sau thẻ đang xem
@@ -100,7 +122,7 @@
         items.splice(Math.min(r.idx + 1, items.length), 0, ...removed);
         Object.assign(r, { items, done: false });
       }
-      Object.assign(r, { flipped: false, flipAnim: false, ms: null, cardStart: Date.now() });
+      Object.assign(r, { cur: null, flipped: false, flipAnim: false, ms: null, cardStart: Date.now() });
     };
   }
 
@@ -159,18 +181,25 @@
     run.seconds += seconds;
     if (card) {
       const wasNew = TA.srs.isNew({ srs: TA.srs.srsOf(card, item.kind) });
-      run.past.push({ mark: TA.srs.mark(state, item.id), idx: run.idx, items: run.items.slice(), stats: { ...run.stats }, seconds: run.seconds - seconds, ms: run.ms });
-      const m = item.kind === 'listen' ? 'listen' : 'flip';
-      TA.store.update((s) => TA.srs.answer(s, item.id, g, { relearn: item.relearn, seconds, kind: item.kind, practice: !!item.practice, ms: run.ms, m }), { quiet: true });
+      run.past.push({ mark: TA.srs.mark(state, item.id), idx: run.idx, items: run.items.slice(), stats: { ...run.stats }, seconds: run.seconds - seconds, ms: run.ms, cur: { ...curOf(item) } });
+      const cur = curOf(item);
+      const face = cur.face || { mode: 'main' };
+      const m = face.mode === 'mc' ? 'mc' : face.mode === 'type' ? (cur.hint ? 'teach' : 'type') : item.kind === 'listen' ? 'listen' : 'flip';
+      const wrong = face.mode === 'mc' && cur.choice !== face.quiz.answerIndex ? face.quiz.options[cur.choice] : null;
+      TA.store.update((s) => {
+        if (wrong) TA.vocabQuiz.recordWrong(s, item.id, wrong, U.todayISO()); // sau mark() nên Hoàn tác gỡ được
+        TA.srs.answer(s, item.id, g, { relearn: item.relearn, seconds, kind: item.kind, practice: !!item.practice, ms: run.ms, m });
+      }, { quiet: true });
       if (!item.relearn) {
         run.stats.first += 1;
         if (g > 1) run.stats.remembered += 1; else run.stats.again += 1;
-        if (wasNew) run.stats.fresh += 1;
+        if (wasNew && !isTier(item)) run.stats.fresh += 1;
       } else if (g > 1) run.stats.relearned += 1;
-      if (g === 1) {
-        // Gặp lại sau 5–10 thẻ khác: đủ xa để phải nhớ lại thật, vẫn trong lượt này
+      if (g === 1 && run.items.filter((x) => x.back && x.id === item.id && x.kind === item.kind).length < MAX_BACK) {
+        // Gặp lại sau 5–10 thẻ khác: đủ xa để phải nhớ lại thật, vẫn trong lượt này. `as` chỉ đổi cách hỏi, lịch theo `kind`
         const at = TA.srs.reinsertAt(run.idx, run.items.length);
-        run.items.splice(at, 0, { id: item.id, kind: item.kind, relearn: true, practice: !!item.practice });
+        const as = EASIER[item.kind || 'main'];
+        run.items.splice(at, 0, { id: item.id, kind: item.kind, relearn: true, back: true, practice: !!item.practice, ...(as ? { as } : {}) });
       }
     }
     advance(ctx);
@@ -188,12 +217,74 @@
       ctx.rerender();
       return;
     }
-    Object.assign(run, { idx: last.idx, items: last.items, stats: last.stats, seconds: last.seconds, ms: last.ms, done: false, flipped: true, flipAnim: false, frontTop: null, flippedAt: Date.now(), cardStart: Date.now() });
+    Object.assign(run, { idx: last.idx, items: last.items, stats: last.stats, seconds: last.seconds, ms: last.ms, cur: last.cur, done: false, flipped: true, flipAnim: false, frontTop: null, flippedAt: Date.now(), cardStart: Date.now() });
     ctx.rerender();
     announce('Đã hoàn tác. Chấm lại thẻ này.');
   }
   const undoBtn = () => (run && run.past.length
     ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="undo">${TA.icon('undo')}Hoàn tác lượt vừa chấm <kbd>Z</kbd></button>` : '');
+
+  // ---------- Cách hỏi của mục đang xem ----------
+  /** Trạng thái riêng của mục đang xem (câu hỏi, lựa chọn, chữ đã gõ); mục mới thì làm mới. */
+  function curOf(item) {
+    if (!run.cur || run.cur.item !== item) run.cur = { item, face: null, choice: null, typed: '', fails: 0, hint: 0, msg: '', diff: null, result: null, score: null };
+    return run.cur;
+  }
+
+  const plainWord = (card) => String(card.word || '').replace(/[★*]|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  /** Đáp án của ô gõ và các cách viết cũng đúng ("lofty / towering", bỏ sb/sth). */
+  function typeAnswer(card) {
+    const word = plainWord(card);
+    const bare = (w) => w.replace(/\b(sb|sth|somebody|something|someone)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    const list = word.split(/[/;]/).map((w) => w.trim()).filter(Boolean);
+    const all = [...list, ...list.map(bare)].filter(Boolean);
+    return { answer: all[0] || word, variants: all.slice(1) };
+  }
+
+  /** Câu để hỏi: xoay theo số lần đã hỏi tầng này, để thuộc từ chứ không thuộc câu. */
+  const sentenceAt = (state, card, extra = 0) => TA.vocabQuiz.pickSentence(card, state, { today: U.todayISO(), offset: (card.cards?.context?.seen || 0) + extra });
+
+  function quizFor(state, card) {
+    const core = TA.dict && TA.dict.current && TA.dict.current();
+    if (!core) return null;
+    for (let i = 0; i < 4; i++) {
+      const sentence = sentenceAt(state, card, i);
+      if (!sentence) return null;
+      const quiz = TA.vocabQuiz.make({ card, sentence, state, core, today: U.todayISO() });
+      if (quiz) return { quiz, sentence: sentence.sentence };
+    }
+    return null;
+  }
+
+  /** { mode: 'main' | 'rev' | 'listen' | 'cloze' | 'forms' | 'mc' | 'type' | 'wait', quiz?, sentence? } của mục đang xem. */
+  function faceOf(state, item, card) {
+    const cur = curOf(item);
+    if (cur.face) return cur.face;
+    const kind = TA.vocab.isMistake(card) ? 'main' : item.kind || 'main';
+    const up = TA.srs.up(state);
+    let face;
+    if (kind === 'context' || kind === 'produce') {
+      const as = item.as || (kind === 'context' ? 'mc' : up.typingInTier3 ? 'type' : 'rev');
+      if (as === 'type') face = { mode: 'type' };
+      else if (as === 'rev') face = { mode: 'rev' };
+      else {
+        if (as === 'mc' && !cur.noCore && canLoad()) return { mode: 'wait' };
+        const mc = as === 'mc' ? quizFor(state, card) : null;
+        const s = mc ? null : sentenceAt(state, card);
+        face = mc ? { mode: 'mc', ...mc } : s ? { mode: 'cloze', sentence: s.sentence } : { mode: 'rev' };
+      }
+    } else face = { mode: kind, sentence: kind === 'cloze' ? card.example : undefined };
+    cur.face = face;
+    return face;
+  }
+
+  /** Câu ví dụ thêm ở mặt trước khi học lại thẻ lật; rỗng nếu câu lộ nghĩa. */
+  function frontExample(item, card) {
+    if (!item.relearn || item.as !== 'flip' || !card.example || TA.vocab.isMistake(card)) return '';
+    const low = card.example.toLowerCase();
+    const leak = String(card.meaning || '').toLowerCase().split(/[;,]/).map((x) => x.trim()).filter(Boolean).some((m) => low.includes(m));
+    return leak ? '' : card.example;
+  }
 
   // ---------- Thông báo một lần: chuyển sang FSRS ----------
   function fsrsNotice(state) {
@@ -313,7 +404,9 @@
     const total = q.due.length + q.fresh.length;
     const minutes = Math.max(1, Math.round((total * 9) / 60));
     const ret = TA.srs.retention(state);
-    const extras = [...q.due, ...q.fresh].filter((c) => c.kind).length;
+    const extras = [...q.due, ...q.fresh].filter((c) => c.kind && !isTier(c)).length;
+    const tiers = [...q.due, ...q.fresh].filter(isTier).length;
+    const newCount = q.fresh.filter((c) => !isTier(c)).length;
     const minM = state.settings?.habit?.minMinutes || 5;
     const cap = quickLimit(state);
     const canQuick = !ses && total > cap;
@@ -341,8 +434,9 @@
             <div><div class="stat__label">Cần ôn bây giờ</div><div class="big-number">${total}</div></div>
             <div class="row-wrap small">
               <span class="chip">${TA.icon('repeat')}${q.due.length} đến hạn${dueNote(state, q, today)}</span>
-              <span class="chip chip--info">${TA.icon('spark')}${q.fresh.length} thẻ mới${!ses ? freshNote(state, q) : ''}</span>
+              <span class="chip chip--info">${TA.icon('spark')}${newCount} thẻ mới${!ses ? freshNote(state, q) : ''}</span>
               ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
+              ${tiers ? html`<span class="chip chip--outline">${TA.icon('layers')}${tiers} thẻ chọn câu, gõ từ</span>` : ''}
               <span class="chip chip--outline">${TA.icon('clock')}khoảng ${minutes} phút</span>
             </div>
             ${lateBuckets(state, q, !filter)}
@@ -393,7 +487,7 @@
 
   const langOf = (card) => (card.meaningLang === 'en' ? TA.h.raw(' lang="en"') : '');
 
-  function frontFace(card, kind, isMistake) {
+  function frontFace(card, kind, isMistake, sentence = card.example, example = '') {
     const pos = TA.toeic.pos(card.pos);
     if (isMistake) return html`<div class="flash__prompt" lang="en">${card.word}</div><div class="flash__sub">Đáp án đúng là gì, và vì sao?</div>`;
     // Nghĩa (nhất là nghĩa tiếng Anh) hay chứa chính từ đích: che trước khi hỏi
@@ -413,7 +507,7 @@
     }
     if (kind === 'cloze') {
       // Che mọi lần từ xuất hiện trong câu (lần sau không được để lộ đáp án)
-      const parts = TA.vocab.clozeParts(card.example, card.word);
+      const parts = TA.vocab.clozeParts(sentence, card.word);
       if (parts) {
         return html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>` : p))}</div>
           <div class="flash__sub"><span>Điền từ còn thiếu</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>
@@ -426,10 +520,11 @@
       return html`<div class="flash__term" lang="en">${card.word}</div>
         <div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Các dạng cùng họ: ${slots.join(' · ')}</span></div>`;
     }
-    return html`<div class="flash__term" lang="en">${card.word}</div><div class="flash__sub">${pos ? html`<span>${pos.label}</span>` : ''}${TA.views.ipaText(card, 'flash__ipa')}</div>`;
+    return html`<div class="flash__term" lang="en">${card.word}</div><div class="flash__sub">${pos ? html`<span>${pos.label}</span>` : ''}${TA.views.ipaText(card, 'flash__ipa')}</div>
+      ${example ? html`<p class="flash__example" lang="en">${TA.vocab.highlight(example, card.word)}</p>` : ''}`;
   }
 
-  function backFace(state, card, kind, isMistake) {
+  function backFace(state, card, kind, isMistake, { sentence = card.example, srsKind = kind } = {}) {
     const emoji = !isMistake ? TA.vocab.emojiOf(card) : '';
     const meaning = html`<div class="flash__answer"${langOf(card)}>${emoji ? html`<span class="flash__emoji" aria-hidden="true">${emoji}</span>` : ''}${card.meaning || '—'}</div>`;
     const term = html`<div class="flash__term flash__term--back" lang="en">${card.word}</div>${card.ipa ? html`<div class="flash__sub">${TA.views.ipaText(card, 'flash__ipa')}</div>` : ''}`;
@@ -437,13 +532,13 @@
     if (isMistake) main = html`<div class="flash__answer">${card.meaning || '—'}</div>`;
     else if (kind === 'rev') main = html`${term}${emoji ? html`<div class="flash__emoji flash__emoji--solo" aria-hidden="true">${emoji}</div>` : ''}`;
     else if (kind === 'listen') main = html`${term}${meaning}`;
-    else if (kind === 'cloze' && TA.vocab.cloze(card.example, card.word)) {
-      const parts = TA.vocab.clozeParts(card.example, card.word);
-      main = html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p))} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
+    else if (kind === 'cloze' && TA.vocab.cloze(sentence, card.word)) {
+      const parts = TA.vocab.clozeParts(sentence, card.word);
+      main = html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p))} ${sentenceSpeak(sentence)}</div>${term}${meaning}`;
     } else if (kind === 'forms') main = html`${V.familyTable(card)}${meaning}`;
     else main = meaning;
-    const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
-    const recall = !isMistake ? V.recallText(state, card, kind) : '';
+    const showExample = card.example && !(kind === 'cloze' && sentence === card.example && TA.vocab.cloze(card.example, card.word));
+    const recall = !isMistake ? V.recallText(state, card, srsKind) : '';
     // Có ảnh thì chữ một cột, ảnh một cột (máy rộng): lật xong vẫn thấy cả ảnh lẫn các nút chấm
     const pic = !isMistake ? V.cardImage(card) : '';
     return html`<div class="flash__back"${pic ? TA.h.raw(' data-pic') : ''}>
@@ -460,6 +555,69 @@
       </div>
       ${pic}
     </div>`;
+  }
+
+  const cardKey = (item) => `${run.idx}:${item.id}:${item.kind || 'main'}`;
+
+  function mcFace(item, card, face) {
+    const cur = curOf(item);
+    const q = face.quiz;
+    const done = run.flipped;
+    const right = done && cur.choice === q.answerIndex;
+    const need = q.meaningLang === 'en' ? TA.h.raw(' lang="en"') : '';
+    return html`<div class="flash__cloze mc__sentence" lang="en">${q.parts.map((p, i) => (i % 2 ? (done ? html`<mark>${p}</mark>` : html`<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>`) : p))}${done ? sentenceSpeak(q.sentence) : ''}</div>
+      <p class="mc__need">Ý cần: <span${need}>${q.meaning}</span></p>
+      ${done
+        ? html`<p class="mc__verdict">${right ? 'Đúng.' : html`Chưa đúng. Đáp án: <b lang="en">${q.answer}</b>.`}</p>
+          <ol class="mc__opts mc__opts--done">${q.options.map((o, i) => html`<li class="mc__row${i === q.answerIndex ? ' is-right' : ''}${i === cur.choice ? ' is-picked' : ''}">
+            <span class="mc__word"><b lang="en">${o}</b>${i === q.answerIndex ? html` <span class="chip chip--accent">${TA.icon('check')}Đáp án</span>` : ''}${i === cur.choice ? html` <span class="chip chip--outline">Bạn chọn</span>` : ''}</span>
+            <span class="mc__reason">${q.reasons[i]}</span></li>`)}</ol>`
+        : html`<div class="mc__opts" role="group" aria-label="Chọn một trong bốn từ">${q.options.map((o, i) => html`<button type="button" class="mc__opt" data-choice="${i}" data-card="${cardKey(item)}"><kbd>${i + 1}</kbd><span lang="en">${o}</span></button>`)}</div>`}
+      <button type="button" class="link-btn mc__dual" data-action="dual">Câu này có hai đáp án đúng</button>`;
+  }
+
+  const diffHtml = (ops) => html`<span class="diff" lang="en" aria-hidden="true">${ops.map((o) => (o.op === 'del' ? html`<del class="diff-del">${o.text}</del>` : o.op === 'ins' ? html`<ins class="diff-ins">${o.text}</ins>` : o.text))}</span>`;
+  /** Câu đọc cho trình đọc màn hình: thiếu, thừa chữ gì (chữ bị che chỉ nói số chữ). */
+  function diffSpeech(typed, answer, ops) {
+    const pick = (op) => ops.filter((o) => o.op === op).map((o) => o.text).join('');
+    const ins = pick('ins'), del = pick('del');
+    const masked = ins.includes('·');
+    return [`Bạn gõ ${typed}`, masked ? '' : `đáp án ${answer}`, ins ? (masked ? `thiếu ${ins.length} chữ` : `thiếu chữ ${ins}`) : '', del ? `thừa chữ ${del}` : ''].filter(Boolean).join(', ');
+  }
+
+  function typeFace(state, item, card) {
+    const cur = curOf(item);
+    const pos = TA.toeic.pos(card.pos);
+    const { answer } = typeAnswer(card);
+    const prompt = html`<div class="flash__prompt"${langOf(card)}>${TA.vocab.maskWord(card.meaning, card.word)}</div>
+      <div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Gõ từ tiếng Anh</span></div>`;
+    const msg = cur.msg ? html`<p class="type__msg">${cur.msg}</p>` : '';
+    const diff = cur.diff ? html`<p class="type__diff">${diffHtml(cur.diff)}<span class="sr-only">${diffSpeech(cur.typed, answer, cur.diff)}</span></p>` : '';
+    if (run.flipped) return html`${prompt}<p class="type__verdict">${cur.result === 'dung' ? 'Đúng.' : 'Chưa đúng.'}</p>${diff}`;
+    return html`${prompt}
+      <form class="type" data-type-form novalidate>
+        <input class="input type__box" type="text" data-type-input data-card="${cardKey(item)}" data-autofocus value="${cur.typed}" aria-label="Gõ từ tiếng Anh" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="en">
+        <div class="type__acts">
+          <button type="submit" class="btn btn--primary">Kiểm tra</button>
+          <button type="button" class="btn" data-action="type-skip">Không nhớ</button>
+          ${TA.srs.up(state).teachMeHint && cur.hint < 2 ? html`<button type="button" class="btn btn--ghost" data-action="teach">Gợi ý ${cur.hint + 1}/2 (Teach Me)</button>` : ''}
+        </div>
+      </form>
+      ${cur.hint ? html`<p class="type__hint">Gợi ý: <span lang="en">${TA.typing.teachHint(answer, cur.hint)}</span></p>` : ''}
+      <div role="status">${msg}${diff}</div>`;
+  }
+
+  /** Nút của mặt chọn/gõ sau khi trả lời: điểm đã định sẵn; chọn đúng có thêm "Tôi đoán". */
+  function autoButtons(item, face, pv) {
+    const cur = curOf(item);
+    const right = face.mode === 'mc' && cur.choice === face.quiz.answerIndex;
+    const g = face.mode === 'mc' ? (right ? 3 : 1) : cur.score;
+    cur.score = g;
+    const note = g === 1 ? (run.items.filter((x) => x.back && x.id === item.id && x.kind === item.kind).length < MAX_BACK ? 'gặp lại trong lượt này' : 'tính là quên')
+      : pv ? U.fmtInterval(pv[g]) : 'tiếp tục';
+    return html`<div class="grades grades--${right ? 2 : 1}">
+      ${right ? html`<button type="button" class="grade grade--warn" data-grade="1"><b>Tôi đoán</b><small>tính là quên</small></button>` : ''}
+      <button type="button" class="grade grade--${g === 1 ? 'danger' : 'good'}" data-grade="${g}"><b>Tiếp tục</b><small>${note}</small><kbd>Enter</kbd></button></div>`;
   }
 
   const reviewTop = () => {
@@ -512,24 +670,33 @@
     const pv = item.relearn ? null : TA.srs.preview(ref, state);
     const isNew = TA.srs.isNew(ref);
     // Nút nghe ở góc: thẻ chính và dạng từ nghe được ngay; thẻ Việt → Anh, điền từ thì chỉ sau khi lật (tránh lộ đáp án)
-    const speakTop = (run.flipped || ['main', 'forms'].includes(kind)) && !(kind === 'listen' && !run.flipped);
-    const tag = item.relearn ? html`<span class="chip chip--warn">Học lại</span>`
+    const face = faceOf(state, item, card);
+    const auto = face.mode === 'mc' || face.mode === 'type';
+    const speakTop = (run.flipped || ['main', 'forms'].includes(face.mode)) && !(kind === 'listen' && !run.flipped);
+    const shown = { mc: 'context', type: 'produce', cloze: 'cloze', rev: 'rev' }[face.mode] || kind; // cách hỏi, không phải lịch
+    const label = TA.srs.EXTRA_LABELS[shown];
+    const tag = item.relearn ? html`<span class="chip chip--warn">Học lại</span>${kind !== 'main' ? html`<span class="chip chip--outline">${label}</span>` : ''}`
       : isMistake ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>`
-        : html`${isNew ? html`<span class="chip chip--info">${kind === 'main' ? 'Từ mới' : 'Thẻ mới'}</span>` : ''}${kind !== 'main' ? html`<span class="chip chip--outline">${TA.srs.EXTRA_LABELS[kind]}</span>` : ''}`;
+        : html`${isNew ? html`<span class="chip chip--info">${kind === 'main' ? 'Từ mới' : 'Thẻ mới'}</span>` : ''}${kind !== 'main' ? html`<span class="chip chip--outline">${label}</span>` : ''}`;
     const set = item.relearn ? null : TA.srs.gradeButtons(state.settings);
 
     return html`<div class="review-shell">
       ${reviewTop()}
 
-      <article class="flash${run.flipped ? (run.flipAnim ? ' flash--flip' : ' flash--static') : ''}${run.flipped && run.frontTop != null ? ' flash--anchored' : ''}" data-speak-scope${run.flipped ? TA.h.raw(' tabindex="-1" data-autofocus') : ''}${run.flipped && run.frontTop != null ? TA.h.raw(` style="--flash-top:${run.frontTop}px"`) : ''}>
+      <article class="flash${run.flipped ? (run.flipAnim ? ' flash--flip' : ' flash--static') : ''}${run.flipped && run.frontTop != null ? ' flash--anchored' : ''}" data-speak-scope${run.flipped || face.mode === 'mc' ? TA.h.raw(' tabindex="-1" data-autofocus') : ''}${run.flipped && run.frontTop != null ? TA.h.raw(` style="--flash-top:${run.frontTop}px"`) : ''}>
         <span class="flash__tag">${tag}</span>
         ${speakTop ? html`<span class="flash__speak">${V.speakButtons(card, { size: 'md' })}</span>` : ''}
-        ${frontFace(card, kind, isMistake)}
-        ${run.flipped ? backFace(state, card, kind, isMistake) : html`<div class="flash__hint">Nhớ ra rồi mới lật thẻ</div>`}
+        ${face.mode === 'wait' ? html`<p class="flash__hint" data-wait>Đang chuẩn bị câu hỏi…</p>`
+          : face.mode === 'mc' ? mcFace(item, card, face)
+            : face.mode === 'type' ? html`${typeFace(state, item, card)}${run.flipped ? backFace(state, card, 'rev', false, { srsKind: kind }) : ''}`
+              : html`${frontFace(card, face.mode, isMistake, face.sentence, face.mode === 'main' ? frontExample(item, card) : '')}
+                ${run.flipped ? backFace(state, card, face.mode, isMistake, { sentence: face.sentence, srsKind: kind }) : html`<div class="flash__hint">Nhớ ra rồi mới lật thẻ</div>`}`}
         <span class="speak-note speak-note--flash" data-speak-note hidden></span>
       </article>
 
-      ${!run.flipped
+      ${auto ? (run.flipped ? autoButtons(item, face, pv) : '')
+        : face.mode === 'wait' ? ''
+        : !run.flipped
         ? html`<button type="button" class="btn btn--primary btn--lg btn--block" style="margin-top:20px" data-action="flip" data-autofocus>Hiện đáp án <kbd style="margin-left:8px">Space</kbd></button>`
         : item.relearn
           ? html`<div class="grades grades--2">
@@ -633,9 +800,13 @@
       }
       TA.media.hydrate(root);
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
-      // Thẻ "Điền từ vào câu" cần từ điển để nhận dạng bất quy tắc (go → went)
-      if (!run && TA.srs.extraKind(ctx.state) === 'cloze' && TA.dict && !TA.dict.isLoaded()) {
-        TA.dict.ensureCore().then(() => { if (!run && root.isConnected) ctx.rerender(); }, () => { /* thiếu lõi: chỉ nhận dạng theo quy tắc */ });
+      // Thẻ "Điền từ vào câu" và thẻ tầng cần từ điển để nhận dạng bất quy tắc (go → went)
+      if (!run && canLoad() && needsDict(ctx.state)) {
+        loadDict().then(() => { if (!run && root.isConnected && TA.dict.isLoaded()) ctx.rerender(); });
+      }
+      if (run && !run.done && root.querySelector('[data-wait]') && canLoad()) {
+        const cur = run.cur;
+        loadDict().then(() => { if (!TA.dict.isLoaded()) cur.noCore = true; if (run && run.cur === cur && root.isConnected) ctx.rerender(); });
       }
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
@@ -670,19 +841,117 @@
       ctx.on('click', '[data-dismiss-notice]', (e, b) => dismissNotice(b.dataset.dismissNotice));
       // Lật thẻ rồi đọc đáp án cho trình đọc màn hình (nút “Hiện đáp án” đã bị thay nên tiêu điểm mất)
       // Chỉ gắn .flash--flip khi người học bấm chuột/chạm đơn (fromPointer); phím tắt lặp giữ tĩnh.
-      const flip = (fromPointer = false) => {
-        if (!run || run.done || run.flipped || run.items[run.idx].intro) return;
-        run.ms = clamp60(Date.now() - run.cardStart);
-        // Đo chỗ mặt trước đang đứng để mặt sau giữ từ ở đúng đó (thẻ dài ra phía dưới, không đẩy chữ lên)
+      // Đo chỗ mặt trước đang đứng để mặt sau giữ từ ở đúng đó (thẻ dài ra phía dưới, không đẩy chữ lên)
+      const reveal = (fromPointer) => {
         const fl = root.querySelector('.flash');
         const first = fl && [...fl.children].find((c) => !c.classList.contains('flash__tag') && !c.classList.contains('flash__speak'));
         run.frontTop = first ? Math.max(0, Math.round(first.getBoundingClientRect().top - fl.getBoundingClientRect().top)) : null;
         run.flippedAt = Date.now();
         run.flipped = true;
         run.flipAnim = Boolean(fromPointer);
+      };
+      const current = () => {
+        if (!run || run.done) return null;
+        const item = run.items[run.idx];
+        return item && !item.intro ? { item, cur: curOf(item), face: curOf(item).face } : null;
+      };
+      const choose = (i, fromPointer = false) => {
+        const c = current();
+        if (!c || run.flipped || c.face?.mode !== 'mc' || !(i >= 0 && i < 4)) return;
+        run.ms = clamp60(Date.now() - run.cardStart);
+        c.cur.choice = i;
+        reveal(fromPointer);
         ctx.rerender();
-        const c = run && TA.store.get().vocab.find((x) => x.id === run.items[run.idx]?.id);
-        if (c) announce(`${c.word}: ${c.meaning || ''}`);
+        const q = c.face.quiz;
+        announce(i === q.answerIndex ? q.reasons[i] : `Chưa đúng. Đáp án ${q.answer}. ${q.reasons[i]}`); // lý do đúng đã mở đầu bằng “Đúng:”
+      };
+      /** Chốt kết quả ô gõ: hiện đáp án, điểm sẽ ghi khi bấm Tiếp tục. */
+      const settle = (c, result, score, diff, said) => {
+        Object.assign(c.cur, { result, score, diff, msg: '' });
+        if (run.ms == null) run.ms = clamp60(Date.now() - run.cardStart);
+        reveal(false);
+        ctx.rerender();
+        announce(said);
+      };
+      const submitType = () => {
+        const c = current();
+        if (!c || run.flipped || c.face?.mode !== 'type' || c.cur.composing) return;
+        const card = itemOf(TA.store.get(), c.item);
+        const input = root.querySelector('[data-type-input]');
+        if (!card || !input) return;
+        c.cur.typed = input.value;
+        if (canLoad() && !c.cur.noCore) { // lõi chưa có thì "affect" thay "effect" bị tính là gần đúng
+          loadDict().then(() => { if (!TA.dict.isLoaded()) c.cur.noCore = true; if (run && run.cur === c.cur && root.isConnected) submitType(); });
+          return;
+        }
+        const { answer, variants } = typeAnswer(card);
+        const r = TA.typing.judge(c.cur.typed, answer, { variants, tries: c.cur.fails });
+        const say = (msg, diff = null) => {
+          Object.assign(c.cur, { msg, diff });
+          run.flipAnim = false;
+          ctx.rerender();
+          root.querySelector('[data-type-input]')?.focus();
+          announce(diff ? `${msg} ${diffSpeech(c.cur.typed, answer, diff)}` : msg);
+        };
+        if (r.result === 'trong') { say('Gõ từ, hoặc bấm Không nhớ.'); return; }
+        if (r.result === 'bo-go') { say('Bộ gõ tiếng Việt đang bật. Tắt rồi gõ lại nhé.'); return; }
+        if (run.ms == null) run.ms = clamp60(Date.now() - run.cardStart);
+        const helped = c.cur.hint > 0;
+        if (r.result === 'dung') { settle(c, 'dung', helped || c.cur.fails ? 2 : 3, null, `Đúng: ${answer}`); return; }
+        // Một lần thử lại: gần đúng, sai dạng; đã xem gợi ý nấc 1 thì mọi lần sai đầu đều được gõ lại
+        const again = c.cur.fails === 0 && (helped ? c.cur.hint < 2 : r.result !== 'sai');
+        if (again) {
+          c.cur.fails += 1;
+          const msg = r.result === 'sai-dang' ? 'Đúng từ rồi, nhưng cần dạng khác. Thử lại một lần.'
+            : r.result === 'gan' ? 'Gần đúng: xem chỗ lệch rồi thử lại một lần.'
+              : 'Chưa đúng. Xem gợi ý tiếp hoặc thử lại một lần.';
+          say(msg, r.result === 'gan' ? TA.typing.diff(c.cur.typed, answer, { mask: true }) : null);
+          root.querySelector('[data-type-input]')?.select();
+          return;
+        }
+        const diff = TA.typing.diff(c.cur.typed, answer);
+        settle(c, r.result, 1, diff, `Chưa đúng. ${diffSpeech(c.cur.typed, answer, diff)}`);
+      };
+      const skipType = () => {
+        const c = current();
+        const card = c && itemOf(TA.store.get(), c.item);
+        if (!card || run.flipped || c.face?.mode !== 'type') return;
+        settle(c, 'sai', 1, null, `Đáp án: ${typeAnswer(card).answer}`);
+      };
+      const teach = () => {
+        const c = current();
+        const card = c && itemOf(TA.store.get(), c.item);
+        if (!card || run.flipped || c.face?.mode !== 'type' || c.cur.hint >= 2) return;
+        c.cur.hint += 1;
+        c.cur.msg = '';
+        c.cur.diff = null;
+        run.flipAnim = false;
+        ctx.rerender();
+        root.querySelector('[data-type-input]')?.focus();
+        announce(`Gợi ý: ${TA.typing.teachHint(typeAnswer(card).answer, c.cur.hint)}`);
+      };
+      /** Câu có hai đáp án đúng: không ghi lượt. Chưa trả lời thì hỏi câu khác, trả lời rồi thì sang thẻ kế. */
+      const dual = () => {
+        const c = current();
+        if (!c || c.face?.mode !== 'mc') return;
+        const { sentence } = c.face;
+        TA.store.update((s) => { TA.vocabQuiz.reportDualAnswer(s, c.item.id, sentence); }, { quiet: true });
+        if (run.flipped) { run.dropped = true; advance(ctx); }
+        else {
+          run.cur = null;
+          run.cardStart = Date.now();
+          ctx.rerender();
+        }
+        TA.ui.toast('Đã ghi nhận, câu này không dùng nữa. Lượt này không tính.', { type: 'info' });
+      };
+      const flip = (fromPointer = false) => {
+        const c = current();
+        if (!c || run.flipped || ['mc', 'type', 'wait'].includes(c.face?.mode)) return;
+        run.ms = clamp60(Date.now() - run.cardStart);
+        reveal(fromPointer);
+        ctx.rerender();
+        const shown = run && TA.store.get().vocab.find((x) => x.id === run.items[run.idx]?.id);
+        if (shown) announce(`${shown.word}: ${shown.meaning || ''}`);
       };
       // Bấm chuột vào nút phụ xong thì trả tiêu điểm về nút chính để Space/Enter vẫn chạy tiếp
       const backToMain = (e) => { if (e && e.detail) root.querySelector('[data-action="flip"], [data-action="intro-ok"]')?.focus(); };
@@ -693,6 +962,16 @@
       // Tiêu điểm vừa chuyển sang nút chấm sau khi lật: Enter/Space còn đang nhấn hoặc bấm dội ngay sau lật không được chấm thay người học
       const justFlipped = (e) => !!e && e.detail === 0 && run && Date.now() - (run.flippedAt || 0) < 350;
       ctx.on('click', '[data-grade]', (e, b) => { if (!repeatClick(e) && !justFlipped(e)) grade(ctx, Number(b.dataset.grade)); });
+      ctx.on('click', '[data-choice]', (e, b) => { if (!repeatClick(e)) choose(Number(b.dataset.choice), Boolean(e && e.detail === 1)); });
+      ctx.on('click', '[data-action="dual"]', (e) => { if (!repeatClick(e)) dual(); });
+      ctx.on('submit', '[data-type-form]', (e) => { e.preventDefault(); submitType(); });
+      ctx.on('click', '[data-action="type-skip"]', (e) => { if (!repeatClick(e)) skipType(); });
+      ctx.on('click', '[data-action="teach"]', (e) => { if (!repeatClick(e)) teach(); });
+      ctx.on('input', '[data-type-input]', (e, el) => { const c = current(); if (c) c.cur.typed = el.value; });
+      // Telex: Enter lúc đang ghép chữ chỉ chốt chữ, không nộp
+      ctx.on('compositionstart', '[data-type-input]', () => { const c = current(); if (c) c.cur.composing = true; });
+      ctx.on('compositionend', '[data-type-input]', () => { const c = current(); if (c) c.cur.composing = false; });
+      ctx.on('keydown', '[data-type-input]', (e) => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229 || e.repeat)) e.preventDefault(); });
       ctx.on('click', '[data-action="speak"]', (e, b) => {
         TA.ui.speakFrom(b);
         backToMain(e);
@@ -735,6 +1014,18 @@
         if (!e.repeat && /^[hn]$/i.test(e.key)) { e.preventDefault(); if (e.key.toLowerCase() === 'h') toggleHard(ctx); else retire(ctx); return; }
         const intro = !!run.items[run.idx].intro;
         if (intro && e.key === 'Enter') { e.preventDefault(); introOk(ctx); return; }
+        const mode = intro ? '' : run.cur?.face?.mode;
+        // Mặt chọn và gõ: Space/Enter không lật; 1–4 chọn phương án thay vì chấm
+        if (mode === 'mc' || mode === 'type') {
+          if (!run.flipped && mode === 'mc' && /^[1-4]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) choose(Number(e.key) - 1); return; }
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            if (run.flipped && e.key === 'Enter' && !e.repeat && Date.now() - (run.flippedAt || 0) >= 350) grade(ctx, run.cur.score);
+            return;
+          }
+          if (e.key === 'Escape') root.querySelector('[data-action="exit"]')?.click();
+          if (e.key !== 'r' && e.key !== 'R') return;
+        }
         if ((e.key === ' ' || e.key === 'Enter') && !run.flipped && !intro) { e.preventDefault(); flip(); return; }
         // R nghe, Shift R nghe chậm (chỉ khi nút nghe đang hiện: thẻ Việt → Anh, điền từ chưa lật thì không)
         if (e.key === 'r' || e.key === 'R') {

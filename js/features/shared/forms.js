@@ -159,6 +159,18 @@
       <button type="button" class="btn btn--sm" data-split-sense="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách nghĩa này thành thẻ riêng</button></li>`)}</ul>` : '';
   }
 
+  const USE_TAG = 'nói-viết';
+  /** Nhãn "cần dùng khi Nói/Viết": mở thẻ gõ từ sớm, không đợi tầng chọn câu. */
+  function useTagBlock(item) {
+    if (TA.vocab.isMistake(item)) return '';
+    const on = (item.tags || []).includes(USE_TAG);
+    const noVi = item.meaningLang === 'en' || !String(item.meaning || '').trim();
+    return html`<div class="word-detail__use">
+      <button type="button" class="btn btn--sm" data-use-tag aria-pressed="${on}">${TA.icon(on ? 'check' : 'flag')}Tôi cần dùng từ này khi Nói/Viết</button>
+      <p class="xs muted">${noVi ? 'Cần ghi nghĩa tiếng Việt vào ô Nghĩa thì thẻ gõ từ mới mở.' : 'Bật thì sau khi bạn nhớ được từ, Nhịp sẽ hỏi gõ lại từ này sớm hơn (cần nghĩa tiếng Việt).'}</p>
+    </div>`;
+  }
+
   /** Khối chi tiết của một từ đã có: phát âm, khả năng nhớ, lịch ôn, thẻ thêm, họ từ, từ điển, ảnh (thêm, đổi, bỏ), ghi công. */
   function wordDetail(state, item, today = U.todayISO()) {
     const V = TA.views;
@@ -180,6 +192,7 @@
       </ul>
       ${item.suspended ? html`<button type="button" class="btn btn--sm" data-resume-card title="Đưa thẻ trở lại lượt ôn, giữ nguyên lịch">${TA.icon('repeat')}Ôn lại</button>` : ''}
       ${splitBlock(item)}
+      ${useTagBlock(item)}
       <details class="word-detail__more"><summary>Ảnh, họ từ, từ điển, thẻ thêm</summary>
         ${kind ? html`<p class="small muted">Thẻ thêm (${TA.srs.EXTRA_LABELS[kind]}): ${extraStatus(state, item, kind, today)}</p>` : ''}
         ${rec.length ? html`<p class="xs muted">Bản ghi giọng người thật: giọng ${rec.map((a) => TA.speech.NAME[a]).join(', ')}.</p>` : ''}
@@ -348,6 +361,16 @@
               return;
             }
             if (e.target.closest('[data-go-credits]')) { api.close(); return; }
+            if (e.target.closest('[data-use-tag]')) {
+              TA.store.update((s) => {
+                const it = s.vocab.find((v) => v.id === card.id);
+                if (!it) return;
+                const tags = it.tags || [];
+                TA.vocab.update(s, card.id, { tags: tags.includes(USE_TAG) ? tags.filter((t) => t !== USE_TAG) : [...tags, USE_TAG] });
+              });
+              draw();
+              return;
+            }
             if (e.target.closest('[data-resume-card]')) {
               let back = null;
               TA.store.update((s) => { back = TA.vocab.update(s, card.id, { suspended: false }); });

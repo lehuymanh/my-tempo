@@ -161,6 +161,8 @@
   'anal paral catal dial breathal'.split(' ').forEach((s) => {
     for (const [b, a] of [['yse', 'yze'], ['ysed', 'yzed'], ['yses', 'yzes'], ['ysing', 'yzing'], ['yser', 'yzer']]) pair(s + b, s + a);
   });
+  // Cặp bổ sung từ Whisper (js/domain/brit-am.js); bảng tay ở trên luôn thắng
+  for (const [b, a] of Object.entries(TA.britAm?.MAP || {})) if (!Object.hasOwn(BRIT_AM, b)) BRIT_AM[b] = a;
 
   /** Viết tắt ↔ từ đầy đủ: quy về từ đầy đủ để lỗi chính tả gần đúng vẫn nhận ra. */
   const ABBR = {
@@ -1403,6 +1405,6 @@
     PARAMS, CONTRACTIONS, BRIT_AM, NUMBER_WORDS, ORDINALS, FILLERS, ERROR_LABELS,
     normalize, words, displayText, alignWords, alignFirstMode, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
     splitSentences, segmentsFromTranscript, softWordLimit, silenceBoundaries, fitBoundaries, refineSegments,
-    hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, staleSources, signature,
+    hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, staleSources, signature, osa, isTypo,
   };
 })(window.TA);

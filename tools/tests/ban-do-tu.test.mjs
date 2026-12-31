@@ -435,6 +435,6 @@ test('hộp học 5 từ: cú bấm thứ hai sau khi bấm Thêm bị chặn tr
   assert.ok(blocked(2));
   assert.ok(blocked(1), 'chạm đúp trên điện thoại');
   assert.ok(!blocked(0));
-  await new Promise((r) => setTimeout(r, 450));
+  await new Promise((r) => setTimeout(r, 700)); // GUARD_MS 550
   assert.equal(clicks.size, 0);
 });

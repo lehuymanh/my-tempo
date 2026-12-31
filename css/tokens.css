@@ -104,6 +104,9 @@
   --info-soft: #ebf0fa;
   --good: var(--accent-700);   /* dùng làm chữ (số tăng, từ đúng): ≥ 4,5:1 trên mọi bề mặt; accent-600 chỉ 4,34:1 trên --surface-3 */
   --good-soft: var(--accent-50);
+  /* Chỗ lệch ở ô gõ (chữ thừa / chữ thiếu), luôn kèm gạch ngang / gạch chân */
+  --diff-del-bg: var(--danger-soft);  --diff-del-ink: var(--danger);
+  --diff-ins-bg: var(--good-soft);    --diff-ins-ink: var(--good);
 
   /* Biểu tượng trong toast (toast dùng nền --ink, chữ --surface) */
   --toast-ok: #7fd8bd;
@@ -233,6 +236,8 @@
     --info-soft: rgb(138 166 230 / 0.12);
     --good: #2cb08f;
     --good-soft: rgb(47 176 143 / 0.12);
+    --diff-del-ink: color-mix(in srgb, var(--danger) 75%, var(--ink));
+    --diff-ins-ink: color-mix(in srgb, var(--good) 65%, var(--ink));
     --toast-ok: #0d6a56;
     --toast-err: #b24a33;
     --scrim: rgb(0 0 0 / 0.55);
@@ -289,6 +294,8 @@
   --info-soft: rgb(138 166 230 / 0.12);
   --good: #2cb08f;
   --good-soft: rgb(47 176 143 / 0.12);
+  --diff-del-ink: color-mix(in srgb, var(--danger) 75%, var(--ink));
+  --diff-ins-ink: color-mix(in srgb, var(--good) 65%, var(--ink));
   --toast-ok: #0d6a56;
   --toast-err: #b24a33;
   --scrim: rgb(0 0 0 / 0.55);

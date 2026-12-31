@@ -94,6 +94,47 @@
 .clinic__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .clinic__actions .btn { min-height: 40px; }
 
+/* ---------- Ôn tập: mặt chọn 1 trong 4 (tầng 2) và gõ từ (tầng 3) ---------- */
+.mc__need { margin: 0; font-size: var(--fs-md); color: var(--ink-2); max-width: 48ch; overflow-wrap: anywhere; }
+.mc__verdict, .type__verdict { margin: 0; font-weight: 600; font-size: var(--fs-lg); }
+.mc__opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); width: 100%; max-width: 520px; margin: 0; padding: 0; list-style: none; }
+.mc__opts--done { grid-template-columns: minmax(0, 1fr); text-align: left; }
+.mc__opt { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.mc__opt:active { transform: scale(0.97); }
+.mc__opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .mc__opt:hover { background: var(--accent-soft); } }
+.mc__row { display: flex; flex-direction: column; gap: 4px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; }
+.mc__row.is-right { border-color: var(--accent); border-width: 2px; }
+.mc__row.is-picked:not(.is-right) { border-color: var(--danger); border-style: dashed; }
+.mc__word { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.mc__reason { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.mc__dual { min-height: 32px; font-size: var(--fs-xs); }
+
+.type { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; max-width: 420px; }
+.type__box { width: 100%; font-size: var(--fs-xl); text-align: center; }
+.type__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.type__acts .btn { min-height: 40px; }
+.type__hint { margin: 0; font-size: var(--fs-lg); letter-spacing: 0.08em; overflow-wrap: anywhere; }
+.type__msg { margin: 0; color: var(--ink-2); }
+.type__diff { margin: var(--sp-2) 0 0; }
+.diff { font-family: var(--font-serif); font-size: var(--fs-xl); overflow-wrap: anywhere; }
+.diff-del { background: var(--diff-del-bg); color: var(--diff-del-ink); text-decoration: line-through; }
+.diff-ins { background: var(--diff-ins-bg); color: var(--diff-ins-ink); text-decoration: underline; }
+.diff-del + .diff-ins, .diff-ins + .diff-del { margin-left: 0.35em; }
+.grades--1 { grid-template-columns: minmax(0, 1fr); }
+.word-detail__use { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.word-detail__use p { margin: 0; }
+.word-detail__use .btn[aria-pressed="true"] { background: var(--accent-soft); }
+
+@media (max-width: 420px) {
+  .mc__opts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .mc__opt, .mc__dual, .type__acts .btn, .type__box, .word-detail__use .btn { min-height: 44px; }
+}
+:root[data-motion="off"] .mc__opt:active { transform: none; }
+@media (prefers-reduced-motion: reduce) { .mc__opt:active { transform: none; } }
+
 /* ---------- Cài đặt → Cách học từ, tách nghĩa ở chi tiết từ ---------- */
 .vu-group { display: flex; flex-direction: column; gap: var(--sp-4); }
 .vu-row { display: flex; flex-direction: column; gap: 6px; }

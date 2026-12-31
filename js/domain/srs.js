@@ -1,5 +1,5 @@
 /**
- * Ôn tập ngắt quãng: FSRS-6 mặc định (fsrs.js) hoặc SM-2; thẻ thêm lưu ở `item.cards[kind]` (chỉ vào hàng đợi khi reps > 0).
+ * Ôn tập ngắt quãng: FSRS-6 mặc định (fsrs.js) hoặc SM-2; thẻ thêm và thẻ tầng lưu ở `item.cards[kind]`, mỗi loại một lịch.
  * Nhật ký ôn (tối đa LOG_CAP): { t, c, g, i, p, r, k?, x?, ms?, m?, late? }.
  */
 (function (TA) {
@@ -24,7 +24,10 @@
   /** Thẻ “Quên” quay lại sau 5–10 thẻ khác trong cùng lượt (successive relearning). */
   const RELEARN_GAP = [5, 10];
   const EXTRA_KINDS = ['rev', 'listen', 'cloze', 'forms'];
-  const EXTRA_LABELS = { rev: 'Việt → Anh', listen: 'Nghe → nghĩa', cloze: 'Điền từ vào câu', forms: 'Dạng từ' };
+  const TIER_KINDS = ['context', 'produce']; // tầng 2, 3: tự mở theo lịch, không phải thẻ thêm người học chọn
+  const ALL_KINDS = [...EXTRA_KINDS, ...TIER_KINDS];
+  const EXTRA_LABELS = { rev: 'Việt → Anh', listen: 'Nghe → nghĩa', cloze: 'Điền từ vào câu', forms: 'Dạng từ', context: 'Chọn từ cho câu', produce: 'Gõ từ' };
+  const TIER_OPEN_DAILY = 10;   // số thẻ tầng mới mỗi ngày, ngoài dailyNewLimit
   const UP_DEFAULTS = {
     onboarding15s: true, burySiblings: true, autoPauseNewAt: 40, leechLapses: 8, tiersEnabled: true, typingInTier3: true,
     teachMeHint: true, examBudgetMode: 'auto', vacationUntil: '', easyDays: [], lookupInline: true, slashReading: false,
@@ -115,7 +118,7 @@
   }
 
   // ---------- Thẻ ----------
-  const kindOf = (c) => (c && EXTRA_KINDS.includes(c.kind) ? c.kind : 'main');
+  const kindOf = (c) => (c && ALL_KINDS.includes(c.kind) ? c.kind : 'main');
   /** Lịch của một thẻ (thẻ chính hoặc thẻ thêm); null nếu thẻ thêm chưa được tạo. */
   const srsOf = (item, kind = 'main') => (kind === 'main' ? item.srs : (item.cards && item.cards[kind]) || null);
 
@@ -154,6 +157,9 @@
   function extraFor(item, kind, today, env) {
     if (!kind || !TA.vocab || !TA.vocab.extraOk(item, kind, env)) return null;
     if (srsOf(item, kind)) return extraRef(item, kind, today);
+    // Một kĩ năng một lịch: đã có thẻ tầng thì không mở thêm thẻ cùng kĩ năng
+    const tier = kind === 'cloze' ? 'context' : kind === 'rev' || kind === 'forms' ? 'produce' : null;
+    if (tier && srsOf(item, tier)) return null;
     const m = item.srs;
     if (!m || !m.last || !(m.reps > 0) || m.last >= today) return null;
     return extraRef(item, kind, today);
@@ -166,6 +172,52 @@
       if (c.srs && c.srs.introduced === today) n += 1;
       if (c.cards) for (const k of EXTRA_KINDS) if (c.cards[k] && c.cards[k].introduced === today) n += 1;
     }
+    return n;
+  }
+
+  const sentenceKey = (s) => String(s || '').normalize('NFC').replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 260);
+
+  /** Có câu chứa từ để hỏi tầng 2 (câu đã duyệt, câu ví dụ, câu trong bài đã làm), trừ badContexts. */
+  function hasSentence(item, state) {
+    const V = TA.vocab;
+    if (!V) return false;
+    const word = String(item.word || '').replace(/[★*]/g, '').trim();
+    const bad = new Set((item.badContexts || []).map(sentenceKey));
+    const usable = (s) => !!s && !bad.has(sentenceKey(s)) && !!V.clozeParts(s, word);
+    if ((item.contexts || []).some((c) => c && c.confirmed && usable(c.sentence))) return true;
+    if (usable(item.example)) return true;
+    return !!TA.contexts && TA.contexts.find(state, word, { limit: 25 }).items.some((c) => usable(c.text));
+  }
+
+  /** Tầng mở được hôm nay cho từ ('context' | 'produce'), hoặc null. Chỉ xét tầng chưa có lịch. */
+  function tierFor(item, state, today = U.todayISO()) {
+    if (!up(state).tiersEnabled || !TA.vocab || TA.vocab.isMistake(item)) return null;
+    if (item.suspended || (item.leech && item.leech.paused)) return null;
+    const m = item.srs;
+    if (!m || !(m.reps > 0)) return null;
+    const cards = item.cards || {};
+    const before = (s) => !!s.last && s.last < today; // mở từ ngày sau lượt làm đủ điều kiện
+    let sentence; // tra câu khá tốn nên chỉ tra khi cần, một lần
+    const has = () => (sentence === undefined ? (sentence = hasSentence(item, state)) : sentence);
+    if (!cards.context && !cards.cloze && m.interval >= 7 && before(m) && has()) return 'context';
+    if (cards.produce || cards.rev || cards.forms) return null;
+    if (item.meaningLang === 'en' || !String(item.meaning || '').trim()) return null;
+    if (cards.context && cards.context.interval >= 14 && before(cards.context)) return 'produce';
+    if ((item.tags || []).includes('nói-viết') && before(m)) return 'produce';
+    return m.interval >= 14 && before(m) && !has() ? 'produce' : null;
+  }
+
+  /** Tầng cao nhất từ đã có lịch (để hiển thị); không đọc item.tier. */
+  function tierOf(item) {
+    const c = (item && item.cards) || {};
+    if (c.produce || c.rev || c.forms) return 3;
+    return c.context || c.cloze ? 2 : 1;
+  }
+
+  /** Số thẻ tầng mở hôm nay. */
+  function tiersOpenedOn(state, today) {
+    let n = 0;
+    for (const c of state.vocab) if (c.cards) for (const k of TIER_KINDS) if (c.cards[k] && c.cards[k].introduced === today) n += 1;
     return n;
   }
 
@@ -199,9 +251,11 @@
 
   /**
    * Hàng đợi ôn:
-   *  - thẻ đến hạn (thẻ chính và thẻ thêm): mới trễ (1–7 ngày) → đúng hôm nay → trễ lâu (tối đa 20 thẻ/ngày)
+   *  - thẻ đến hạn (thẻ chính, thẻ thêm và thẻ tầng): mới trễ (1–7 ngày) → đúng hôm nay → trễ lâu (tối đa 20 thẻ/ngày)
    *  - thẻ mới: từ mới giữ theo khối ngày/buổi học (Brunmair & Richter, 2019: trộn lẫn
    *    không có lợi — thậm chí bất lợi — khi học từ vựng), rồi thẻ thêm mới; giới hạn mỗi ngày tính theo thẻ.
+   *  - thẻ tầng mới: cuối `fresh`, hạn mức riêng TIER_OPEN_DAILY; tierLeft là số chỗ còn lại hôm nay
+   *    (0 khi tắt tầng, đang hold, hoặc hôm nay không có gì liên quan tới việc mở tầng).
    * ignoreLimits: bỏ nghỉ và mọi giới hạn, vẫn chôn thẻ anh em; force: vẫn ôn ngày nghỉ; hold: lý do chặn mạnh nhất.
    * opts.env: { localVoice } cho thẻ nghe (mặc định hỏi TA.speech).
    */
@@ -219,7 +273,18 @@
         if (ref) extras.push(ref);
       }
     }
-    let dueAll = U.sortBy([...cards.filter((c) => isDue(c, today)), ...extras.filter((c) => isDue(c, today))],
+    const tierDue = [];
+    let newTier = [];
+    if (u.tiersEnabled) {
+      for (const c of cards) {
+        for (const k of TIER_KINDS) if (c.srs && c.srs.reps > 0 && srsOf(c, k)) tierDue.push(extraRef(c, k, today));
+        const k = tierFor(c, state, today);
+        if (k) newTier.push(extraRef(c, k, today));
+      }
+      newTier = U.sortBy(newTier, (c) => `${c.date}|${c.createdAt || ''}`);
+    }
+    const tierWaiting = newTier.length;
+    let dueAll = U.sortBy([...cards, ...extras, ...tierDue].filter((c) => isDue(c, today)),
       (c) => `${c.srs.due}|${c.date}|${kindOf(c) === 'main' ? 0 : 1}`);
     // Thẻ mới chưa có nghĩa chưa vào ôn (mặt sau trống thì không tự chấm được); thêm nghĩa là vào hàng đợi
     let newMain = U.sortBy(cards.filter((c) => isNew(c) && c.date <= today && String(c.meaning || '').trim()),
@@ -234,10 +299,10 @@
 
     let buried = 0;
     if (u.burySiblings) {
-      const all = [...dueAll, ...newMain, ...newExtra];
+      const all = [...dueAll, ...newMain, ...newExtra, ...newTier];
       const keep = oneFacePerWord(cards, all, today);
       buried = all.length - keep.size;
-      [dueAll, newMain, newExtra] = [dueAll, newMain, newExtra].map((list) => list.filter((c) => keep.has(c)));
+      [dueAll, newMain, newExtra, newTier] = [dueAll, newMain, newExtra, newTier].map((list) => list.filter((c) => keep.has(c)));
     }
 
     const recent = dueAll.filter((c) => c.srs.due < today && lateDays(c) <= LATE_DAYS);
@@ -263,13 +328,19 @@
     const vacation = !ignoreLimits && !force && today <= u.vacationUntil;
     if (vacation) { due = []; fresh = []; }
     const hold = vacation ? 'vacation' : backlog ? 'backlog' : easy ? 'easy' : null;
+
+    // Chỉ nghỉ, tồn đọng, ngày nhẹ chặn mở tầng; hết từ mới (newLeft = 0) thì tầng vẫn mở
+    const opened = tiersOpenedOn(state, today);
+    const blocked = !u.tiersEnabled || vacation || backlog || easy || (!tierWaiting && !opened);
+    const tierLeft = blocked ? 0 : Math.max(0, TIER_OPEN_DAILY - opened);
+    if (!vacation) fresh = fresh.concat(newTier.slice(0, ignoreLimits ? Infinity : tierLeft));
     return {
       due, fresh, totalDue: dueAll.length, totalNew: newMain.length + newExtra.length,
-      overdue, late7, late8, buried, hold, tierLeft: 0,
+      overdue, late7, late8, buried, hold, tierLeft,
     };
   }
 
-  const askOf = (c) => ({ id: c.id, kind: kindOf(c), relearn: false });
+  const askOf = (c) => ({ id: c.id, kind: kindOf(c), relearn: false, ...(c.as ? { as: c.as } : {}) }); // as: cách hỏi, kind: lịch
   const needsIntro = (c) => kindOf(c) === 'main' && isNew(c) && !c.introDone && !(TA.vocab && TA.vocab.isMistake(c));
 
   /**
@@ -335,8 +406,8 @@
   function answer(state, cardId, grade, { today = U.todayISO(), relearn = false, seconds = 0, kind = 'main', practice = false, ms = null, m = null } = {}) {
     const item = state.vocab.find((c) => c.id === cardId);
     if (!item) return null;
-    const k = EXTRA_KINDS.includes(kind) ? kind : 'main';
-    const srs = srsOf(item, k) || newSrs(today); // thẻ thêm: tạo ở lượt trả lời đầu tiên
+    const k = ALL_KINDS.includes(kind) ? kind : 'main';
+    const srs = srsOf(item, k) || newSrs(today); // thẻ thêm, thẻ tầng: tạo ở lượt trả lời đầu tiên
     const ref = { id: item.id, kind: k, srs };
     const wasNew = isNew(ref);
     const prevIvl = srs.interval || 0;
@@ -358,6 +429,7 @@
     }
     if (k === 'main') item.srs = next;
     else (item.cards || (item.cards = {}))[k] = next;
+    if (TIER_KINDS.includes(k)) item.tier = tierOf(item); // chỉ cho công cụ ngoài đọc
 
     const entry = { t: Date.now(), c: cardId, g: grade, i: next.interval, p: prevIvl, r: relearn ? 1 : 0 };
     if (k !== 'main') entry.k = k;
@@ -371,7 +443,7 @@
     const d = state.daily[today] || (state.daily[today] = { rv: 0, ag: 0, nw: 0, sec: 0 });
     d.rv += 1;
     if (grade === 1) d.ag += 1;
-    if (wasNew && scheduled) d.nw += 1;
+    if (wasNew && scheduled && !TIER_KINDS.includes(k)) d.nw += 1;
     d.sec += Math.round(seconds);
     if (scheduled && grade === 1) flagLeech(state, item, today);
     return item;
@@ -412,11 +484,12 @@
     return true;
   }
 
-  /** Dự báo số thẻ đến hạn trong N ngày tới (thẻ quá hạn dồn vào hôm nay), gồm thẻ thêm đang bật. */
+  /** Dự báo số thẻ đến hạn trong N ngày tới (thẻ quá hạn dồn vào hôm nay), gồm thẻ thêm và thẻ tầng đang bật. */
   function forecast(state, days = 14, today = U.todayISO()) {
     const out = Array.from({ length: days }, (_, i) => ({ date: U.addDays(today, i), count: 0 }));
     const kind = extraKind(state);
     const env = kind ? defaultEnv() : null;
+    const tiers = up(state).tiersEnabled;
     const add = (s) => {
       const k = Math.max(0, U.diffDays(today, s.due));
       if (k < days) out[k].count += 1;
@@ -426,6 +499,7 @@
       if (!isNew(c)) add(c.srs);
       const ex = kind && srsOf(c, kind);
       if (ex && ex.last && TA.vocab && TA.vocab.extraOk(c, kind, env)) add(ex);
+      if (tiers && c.srs && c.srs.reps > 0) for (const k of TIER_KINDS) { const t = srsOf(c, k); if (t && t.last) add(t); }
     }
     return out;
   }
@@ -439,10 +513,10 @@
     return { pct: Math.round((ok / rows.length) * 1000) / 10, n: rows.length };
   }
 
-  /** Số lần gặp từ: thẻ chính (tính cả lúc thêm từ) cộng các lượt ôn của thẻ thêm. */
+  /** Số lần gặp từ: thẻ chính (tính cả lúc thêm từ) cộng các lượt ôn của thẻ thêm, thẻ tầng. */
   function encounters(item) {
     let n = (item.srs && item.srs.seen) || 1;
-    if (item.cards) for (const k of EXTRA_KINDS) if (item.cards[k]) n += Math.max(0, (item.cards[k].seen || 1) - 1);
+    if (item.cards) for (const k of ALL_KINDS) if (item.cards[k]) n += Math.max(0, (item.cards[k].seen || 1) - 1);
     return n;
   }
 
@@ -454,10 +528,10 @@
   }
 
   TA.srs = {
-    GRADES, GRADES2, MATURE_DAYS, ENCOUNTER_TARGET, LOG_CAP, RELEARN_GAP, EXTRA_KINDS, EXTRA_LABELS,
+    GRADES, GRADES2, MATURE_DAYS, ENCOUNTER_TARGET, LOG_CAP, RELEARN_GAP, EXTRA_KINDS, TIER_KINDS, ALL_KINDS, EXTRA_LABELS, TIER_OPEN_DAILY,
     algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday, reviewsToday,
     gradeButtons, gradeForKey, reinsertAt, kindOf, srsOf, extraKind, extraFor,
     buildQueue, answer, justForgot, mark, undo, forecast, retention, encounters, recall,
-    up, planRun, buildFilteredQueue, endClinic,
+    up, planRun, buildFilteredQueue, endClinic, tierFor, tierOf,
   };
 })(window.TA);

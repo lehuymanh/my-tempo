@@ -18,6 +18,11 @@
       const st = state.settings;
       const q = TA.srs.buildQueue(state, { today });
       const reviewCount = q.due.length + q.fresh.length;
+      // Thẻ chọn câu, gõ từ mới mở không phải từ mới
+      const newTier = q.fresh.filter((c) => TA.srs.TIER_KINDS.includes(c.kind)).length;
+      const newWords = q.fresh.length - newTier;
+      const title = !newTier ? (q.due.length ? `Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}` : `Học ${q.fresh.length} từ mới`)
+        : [q.due.length ? `Ôn ${q.due.length} thẻ đến hạn` : '', newWords ? `${newWords} từ mới` : '', `${newTier} thẻ luyện câu mới`].filter(Boolean).join(' + ');
       const upcoming = TA.sessions.sorted(state).find((s) => s.date >= today && s.status !== 'off');
       const todays = TA.sessions.byDate(state, today);
       const pend = TA.exercises.pending(state, today);
@@ -34,7 +39,7 @@
       if (reviewCount) {
         items.push(html`<li class="today-item today-item--primary">
           <span class="today-item__icon">${TA.icon('repeat')}</span>
-          <div class="today-item__text"><div class="today-item__title">${q.due.length ? `Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}` : `Học ${q.fresh.length} từ mới`}</div>
+          <div class="today-item__text"><div class="today-item__title">${title}</div>
           <div class="today-item__sub">Khoảng ${Math.max(1, Math.round((reviewCount * 9) / 60))} phút · tự nhớ trước khi lật thẻ</div></div>
           ${reviewCount > tp.quickCards
             ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Nhịp ${tp.minMinutes}p</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`

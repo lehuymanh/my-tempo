@@ -153,7 +153,7 @@
   }
 
   // ---------- Học 5 từ TSL tiếp theo ----------
-  const GUARD_MS = 350;
+  const GUARD_MS = 550; // qua ngưỡng bấm đúp 500 ms mặc định của Windows
   /** Chặn cú chuột hoặc chạm kế tiếp trong chốc lát, để bấm đúp không xuyên qua hộp đang đóng. */
   function guardClickThrough() {
     const path = TA.router && TA.router.current && TA.router.current.path;
