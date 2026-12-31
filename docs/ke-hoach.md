@@ -53,6 +53,7 @@
 | Học từ mới chủ động hơn | Nghiên cứu cách học và ứng dụng khác (`docs/nghien-cuu-hoc-tu-chu-dong.md`); thiết kế và demo (`docs/thiet-ke-hoc-tu-moi.md`, `.html`) | #84 | Bản nháp, đã thay bằng đặc tả Hướng B ở dòng dưới |
 | Nâng cấp toàn diện học từ vựng (Hướng B) | Đặc tả 4 pha từ `main` (`b157420`) và demo Trước/Sau (`docs/dac-ta-nang-cap-hoc-tu-vung.md`, `docs/demo-nang-cap-hoc-tu-vung.html`) | | Người học đã chốt đặc tả và demo (chọn mở lại lô thử 50 từ, `v7-4`), sẵn sàng triển khai mã |
 | Xây lại Từ điển và Thêm từ vựng | Lấy nhanh 1 chạm từ nguồn mở, Merriam-Webster chỉ xem trong RAM, dán câu báo + GOV.UK (OGL v3.0), vá 8 lỗi bộ đọc từ điển (`docs/dac-ta-tu-dien-va-them-tu.md`, `docs/demo-tu-dien-va-them-tu.html`) | | Người học đã chốt đặc tả và demo (chọn A cho cả 4 mục), sẵn sàng triển khai mã |
+| Kế hoạch kiểm thử toàn diện đa persona | 8 persona (V1–V8), 239 ca kiểm thử, hạ tầng 4 tầng và điều phối 3 sóng subagent Claude (`docs/ke-hoach-kiem-thu-hoc-tu-vung.md`) | | Người học đã duyệt, sẵn sàng dùng khi triển khai mã |
 | Rà soát giao diện và chuyển động 30/12 | 30 trang, lớp nổi, phông, chuyển động ở năm khung màn hình (`docs/thu-nghiem/2026-12-30-giao-dien/bao-cao.html`) | #84, #85 | Tìm được 109 mục, 11 nặng. Đã sửa cả 11 mục nặng và 8-10 (đổi thứ tự); còn 97 mục, chờ người học chọn đợt |
 | Linh vật mộc, mũm mĩm | Bỏ trang phục, đạo cụ của tám con, bơm tròn thân và má (`docs/ADR-008-linh-vat.md`) | #86 | Xong, người học đã duyệt hình |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
