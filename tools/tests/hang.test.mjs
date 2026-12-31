@@ -45,6 +45,7 @@ test('Treo: tra phiên âm, từ điển, chính tả qua máy chủ có hạn c
   const W = TA.wordTools;
   TA.storage.mode = 'server';
   W.LIMIT.net = 80;
+  W.LIMIT.dict = 80;
   W.LIMIT.spell = 40;
   // Hẹn giờ của AbortSignal.timeout trong Node không giữ vòng sự kiện (unref): giữ bằng một hẹn giờ thường trong lúc chờ
   const keep = setInterval(() => {}, 1000);

@@ -18,6 +18,7 @@ function tmpProject() {
   fs.copyFileSync(PATHS.schema, path.join(root, 'content', 'schema', 'session.schema.json'));
   fs.mkdirSync(path.join(root, 'content', 'sessions'), { recursive: true });
   fs.cpSync(PATHS.examples, path.join(root, 'content', 'examples'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'js'), path.join(root, 'js'), { recursive: true }); // nhip_lookup_word xếp hạng bằng TA.dictRank
   fs.mkdirSync(path.join(root, 'docs', 'agent'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'docs', 'agent', 'them-bai-hoc.md'), path.join(root, 'docs', 'agent', 'them-bai-hoc.md'));
   return { dir, root };

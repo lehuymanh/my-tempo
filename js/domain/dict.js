@@ -225,8 +225,15 @@
       family: familyOf(hit.key, core),
       synonyms: arr(e.sy), antonyms: arr(e.an), examples: arr(e.x),
       level: levelOf(hit.key, core),
-      pron: { us: pronOf(hit.key, 'us', core), uk: pronOf(hit.key, 'uk', core), ...(ukw.length ? { ukw } : {}) },
+      pron: { us: lemmaPron(hit, 'us', pos, core), uk: lemmaPron(hit, 'uk', pos, core), ...(ukw.length ? { ukw } : {}) },
     };
+  }
+
+  /** Phiên âm của đầu mục để hiển thị: động từ resume không nhận cách đọc của résumé. */
+  function lemmaPron(hit, accent, pos, core) {
+    const list = pronOf(hit.key, accent, core);
+    if (!TA.dictRank) return list;
+    return TA.dictRank.verbPron(list, { word: hit.key, also: accentIndex(core).get(hit.key), pos, parts: arr(hit.entry.p) });
   }
 
   // ---------- Khối "dict" từ lõi (như mergeDict({ core }) của tools/lib/dict.mjs) ----------
@@ -245,6 +252,8 @@
   const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product|venue|expenses|refund|seminar|applicant|warehouse)\b/i;
   const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function scoreExample(text, word = '', { forms = null, collocations = null } = {}) {
+    // Bản chung ở dict-rank.js; phần dưới chỉ chạy khi trang hoặc test không nạp tệp đó
+    if (TA.dictRank) return TA.dictRank.scoreExample(text, word, forms, { collocations });
     const s = String(text || '').replace(/\s+/g, ' ').trim();
     if (!s) return -100;
     const words = s.split(/\s+/).filter(Boolean);

@@ -34,7 +34,7 @@ const FILES = [
   ...(fs.existsSync(path.join(ROOT, 'js/domain/mermaid-lite.js')) ? ['js/domain/mermaid-lite.js'] : []),
   'js/domain/mindmap-edit.js',
   'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/sample-exam.js', 'js/domain/seed.js', 'js/domain/first-session.js', 'js/domain/exam.js', 'js/domain/exam-script.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js', 'js/domain/sw-queue.js',
+  'js/domain/sample-exam.js', 'js/domain/seed.js', 'js/domain/first-session.js', 'js/domain/exam.js', 'js/domain/exam-script.js', 'js/domain/dictation-engine.js', 'js/domain/dict-rank.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js', 'js/domain/sw-queue.js',
 ];
 
 const RUN = new WeakMap(); // TA → hàm chạy thêm mã trong cùng ngữ cảnh vm
@@ -332,7 +332,7 @@ test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ
   assert.deepEqual(clone(d.dictations), []);
   assert.deepEqual(clone(d.settings.dictation), { speed: 1, mode: 'full', hints: true, showVideo: false });
   assert.deepEqual(clone(d.settings.exam), { showEstimate: true, scaleTable: 'pltmax-2024', strict: true });
-  assert.deepEqual(clone(d.settings.dict), { online: false, autoLookup: false });
+  assert.deepEqual(clone(d.settings.dict), { online: false, autoLookup: false, fillMode: 'vi' });
   const v3 = {
     version: 3, meta: { createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-30T00:00:00.000Z' },
     settings: { name: 'Hiếu', srsAlgorithm: 'fsrs', extraCard: 'rev', speech: { accent: 'uk', speed: 0.8 } },
@@ -349,7 +349,7 @@ test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ
   for (const k of ['dictation', 'exam', 'dict']) assert.deepEqual(clone(m.settings[k]), clone(d.settings[k]), k);
   assert.deepEqual(clone(TA.store.migrate(clone(m))), clone(m), 'chạy lại trên bản 4 không đổi gì');
   const raw = TA.store.migrations[4]({ settings: { dict: [] } });
-  assert.deepEqual([clone(raw.dictations), clone(raw.settings.dict), raw.settings.dictation.mode], [[], { online: false, autoLookup: false }, 'full']);
+  assert.deepEqual([clone(raw.dictations), clone(raw.settings.dict), raw.settings.dictation.mode], [[], { online: false, autoLookup: false, fillMode: 'vi' }, 'full']);
   // Giá trị hỏng (sửa tay, bản lỗi) về mặc định; giá trị đúng giữ nguyên
   const bad = TA.store.migrate({ version: 4, settings: {
     dictation: { speed: 3, mode: 'karaoke', hints: 'yes', showVideo: 1 },
@@ -358,7 +358,7 @@ test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ
   } });
   assert.deepEqual(clone(bad.settings.dictation), { speed: 1, mode: 'full', hints: true, showVideo: false });
   assert.deepEqual(clone(bad.settings.exam), { showEstimate: true, scaleTable: 'pltmax-2024', strict: true });
-  assert.deepEqual(clone(bad.settings.dict), { online: false, autoLookup: false });
+  assert.deepEqual(clone(bad.settings.dict), { online: false, autoLookup: false, fillMode: 'vi' });
   const good = TA.store.migrate({ version: 4, settings: {
     dictation: { speed: '0.6', mode: 'cloze', hints: false, showVideo: true },
     exam: { showEstimate: false, scaleTable: 'ets-2025', strict: false },
@@ -366,7 +366,7 @@ test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ
   } });
   assert.deepEqual(clone(good.settings.dictation), { speed: 0.6, mode: 'cloze', hints: false, showVideo: true });
   assert.deepEqual(clone(good.settings.exam), { showEstimate: false, scaleTable: 'ets-2025', strict: false });
-  assert.deepEqual(clone(good.settings.dict), { online: true, autoLookup: true });
+  assert.deepEqual(clone(good.settings.dict), { online: true, autoLookup: true, fillMode: 'vi' });
   assert.equal(TA.store.migrate({ dictations: [null, 1, [], { id: 'd1' }] }).dictations.length, 1, 'phần tử hỏng bị lọc như các mảng khác');
   assert.deepEqual(clone(TA.store.migrate({ version: 4, dictations: 'x' }).dictations), []);
 });

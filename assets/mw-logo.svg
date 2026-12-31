@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50" role="img" aria-label="Merriam-Webster">
+  <!-- Bản giữ chỗ tự vẽ, không phải logo chính thức: khi đăng ký khoá, thay bằng tệp logo do Merriam-Webster cấp -->
+  <circle cx="25" cy="25" r="24" fill="#10426d"/>
+  <path d="M8 33V17l6 10 6-10v16M24 17l4 16 5-11 5 11 4-16" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

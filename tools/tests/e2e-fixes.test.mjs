@@ -214,9 +214,9 @@ test('CSS: css/dict.css và css/dictation.css không định nghĩa chung tên l
   assert.ok(dictionary.size >= 8 && dictation.size >= 30, 'đọc được cả hai tệp');
   assert.deepEqual([...dictionary].filter((c) => dictation.has(c)), [], 'tên lớp dict-* định nghĩa ở cả dict.css và dictation.css');
   // Mã của mỗi bên chỉ dùng lớp của bên mình
-  const dictView = used('js/features/shared/dict-view.js');
+  const dictView = new Set([...used('js/features/shared/dict-view.js'), ...used('js/features/shared/dict-engine.js')]);
   assert.ok(dictView.has('dict-entry'), 'thẻ từ điển dùng dict-entry');
-  assert.deepEqual([...dictView].filter((c) => dictation.has(c)), [], 'dict-view.js dùng lớp của màn chép chính tả');
+  assert.deepEqual([...dictView].filter((c) => dictation.has(c)), [], 'mã từ điển dùng lớp của màn chép chính tả');
   const dictationJs = used('js/features/dictation.js');
   assert.ok(dictationJs.has('dict-card'), 'thẻ chép chính tả vẫn là .card dict-card');
   assert.deepEqual([...dictationJs].filter((c) => dictionary.has(c)), [], 'dictation.js dùng lớp của thẻ từ điển');

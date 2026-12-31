@@ -11,8 +11,8 @@ const FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js', 'js/core/router.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
-  'js/domain/exercises.js', 'js/domain/notes.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js',
-  'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js',
+  'js/domain/exercises.js', 'js/domain/notes.js', 'js/domain/dict.js', 'js/domain/dict-rank.js', 'js/domain/vocab-packs.js',
+  'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js',
   'js/features/shared/forms.js', 'js/features/vocab.js',
 ];
 

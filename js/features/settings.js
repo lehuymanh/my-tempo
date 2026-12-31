@@ -331,10 +331,14 @@
           <label class="check"><input type="checkbox" data-dict-opt="autoLookup" aria-describedby="dict-auto-note"${attr('checked', di.autoLookup)}> Tự tra từ điển khi thêm từ mới</label>
           <p class="field__hint" id="dict-auto-note">Rời ô “Từ” là hiện kết quả tra ngay bên dưới. Chỉ tra từ điển trên máy, trừ khi bật cả tra trực tuyến.</p>
         </div>
+        <label class="field">
+          <span class="field__label">Chọn một nghĩa thì điền vào ô Nghĩa</span>
+          <select class="input" data-dict-fill>${[['vi', 'Nghĩa tiếng Việt (thiếu thì lấy nghĩa tiếng Anh)'], ['en', 'Nghĩa tiếng Anh']].map(([v, l]) => html`<option value="${v}"${attr('selected', (di.fillMode === 'en' ? 'en' : 'vi') === v)}>${l}</option>`)}</select>
+        </label>
         ${TA.storage.mode === 'server' ? html`<div>
           <label class="check"><input type="checkbox" data-dict-opt="online" aria-describedby="dict-online-note"${attr('checked', di.online)}> Tra trực tuyến mỗi lần tra từ điển</label>
-          <p class="field__hint" id="dict-online-note">Thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, từ đồng nghĩa và cụm từ hay đi kèm của Datamuse. Cần có mạng; chỉ từ tiếng Anh đang tra được gửi đi, kết quả lưu trên máy 180 ngày. Tắt thì vẫn bấm được “Tra trực tuyến” cho từng từ.</p>
-        </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, Datamuse) chỉ có khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`}
+          <p class="field__hint" id="dict-online-note">Thêm nghĩa, ví dụ, phiên âm và cụm từ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, câu trích từ văn bản chính phủ Anh (GOV.UK). Cần có mạng; chỉ từ tiếng Anh đang tra được gửi đi, kết quả lưu trên máy 180 ngày. Tắt thì vẫn bấm được “Tra trực tuyến” cho từng từ.</p>
+        </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, GOV.UK) chỉ có khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`}
       </div>
     </section>`;
   }
@@ -945,6 +949,9 @@
       });
       ctx.on('change', '[data-dict-opt]', (e, el) => TA.store.update((s) => {
         s.settings.dict = { ...(s.settings.dict || {}), [el.dataset.dictOpt]: el.checked };
+      }, { quiet: true }));
+      ctx.on('change', '[data-dict-fill]', (e, el) => TA.store.update((s) => {
+        s.settings.dict = { ...(s.settings.dict || {}), fillMode: el.value === 'en' ? 'en' : 'vi' };
       }, { quiet: true }));
       // Chép chính tả: cho phép nhúng YouTube (chỉ lưu khi bật), lưu ngay, không vẽ lại trang
       ctx.on('change', '[data-dictation-opt="youtubeConsent"]', (e, el) => TA.store.update((s) => {

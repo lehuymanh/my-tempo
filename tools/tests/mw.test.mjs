@@ -149,8 +149,8 @@ function fakeTimers() {
 
 const CORE = ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js', 'js/core/events.js',
   'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js'];
-const DOMAIN = ['js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/exercises.js'];
-const UI = ['js/features/shared/views.js', 'js/features/shared/dict-view.js'];
+const DOMAIN = ['js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/exercises.js', 'js/domain/dict-rank.js'];
+const UI = ['js/features/shared/views.js', 'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js'];
 
 /**
  * Nạp ứng dụng (core, domain, thẻ từ điển, mw.js) trong vm với DOM giả. Kho giả: get/update trên một trạng thái trong bộ nhớ
@@ -218,7 +218,7 @@ const ptr = (a, el, type, x = 0, y = 0, extra = {}) => dispatch(el, type, { poin
 const key = (a, el, k, init = {}) => dispatch(el, 'keydown', { key: k, code: '', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...init });
 const altM = (a, init = {}) => key(a, a.doc.activeElement, 'm', { altKey: true, code: 'KeyM', ...init });
 const MW = 'https://www.merriam-webster.com/dictionary/';
-const LD = 'https://www.learnersdictionary.com/definition/';
+const LD = 'https://www.britannica.com/dictionary/';
 
 // ---------- Hàm thuần: từ tra, địa chỉ, bôi đen ----------
 test('clean: cắt khoảng trắng, dấu nháy cong thành thẳng, bỏ ký tự rộng 0, ghép chữ; chỉ chữ cái tiếng Anh, dấu cách, dấu nháy, gạch nối, tối đa 60 ký tự', () => {
@@ -1127,35 +1127,31 @@ test('TA.mw.button, TA.mw.row: nút "Merriam-Webster" cho đúng từ, escape, t
   assert.equal(String(a.TA.mw.row('be 2 late')), '');
 });
 
-test('dict-view: thẻ kết quả "Tra từ điển" có nút Merriam-Webster cho chính từ đó; chi tiết từ có hàng nút (cả khi chưa có từ điển); chưa nạp mw.js thì như cũ', () => {
+test('Liên kết Merriam-Webster của thẻ từ điển chỉ nằm trong "Mở rộng" (một lần); chi tiết từ không lặp hàng nút; chưa nạp mw.js thì không có', () => {
   const a = load();
   const D = a.TA.dictView;
-  const merged = a.TA.vocab.dictOf({ dict: { retrieved: '2026-10-02', senses: [{ pos: 'n', en: 'a written account', source: 'wiktionary' }] } });
-  const r = { word: 'record', core: { via: 'lemma', lemma: 'record', pron: { us: [], uk: [] } }, merged, online: false };
-  const out = String(D.results(r, { canOnline: true }));
-  assert.equal((out.match(/data-mw-word="record"/g) || []).length, 1);
-  assert.ok(out.indexOf('data-mw-word') < out.indexOf('data-dict-online') && out.indexOf('data-dict-online') < out.indexOf('data-dict-close'), 'nút nằm cạnh "Tra trực tuyến", trước nút đóng');
-  assert.match(text(out), /Merriam-Webster Tra trực tuyến/);
-  // Từ chưa có trong từ điển trên máy: thẻ vẫn có nút; từ không tra được thì không
-  assert.match(String(D.results({ word: 'xyzzy', core: null, merged: null }, { canOnline: false })), /data-mw-word="xyzzy"/);
-  assert.doesNotMatch(String(D.results({ word: 'be 2 late', core: null, merged: null }, { canOnline: false })), /data-mw-word/);
-  assert.equal(String(D.results({ word: 'a<b', core: null, merged: null })).includes('data-mw-word'), false);
-  // Chi tiết từ: khối Từ điển (gấp sẵn) giữ nguyên đầu, thêm hàng nút ở cuối
-  const card = { id: 'w1', word: 'record', meaning: 'hồ sơ', dict: merged, srs: a.TA.srs.newSrs('2026-10-02') };
-  const blk = String(D.block(card));
-  assert.match(blk, /^<details class="dict-block">/);
-  assert.match(blk, /<\/details><div class="mw-row"><button[^>]*data-mw-word="record"/);
-  // Chưa tra từ điển trên máy: chỉ có hàng nút
-  const bare = String(D.block({ id: 'w2', word: 'agenda', meaning: 'chương trình' }));
-  assert.match(bare, /^<div class="mw-row"><button[^>]*data-mw-word="agenda"/);
-  assert.doesNotMatch(bare, /<details/);
-  assert.equal(String(D.block({ word: 'be 2 late' })), '');
+  const E = a.TA.dictEngine;
+  const dict = a.TA.vocab.dictOf({ dict: { retrieved: '2026-10-02', senses: [{ pos: 'n', en: 'a written account', source: 'wiktionary' }] } });
+  const card = { id: 'w1', word: 'record', meaning: 'hồ sơ', dict, srs: a.TA.srs.newSrs('2026-10-02') };
+  const entry = (T, word) => {
+    const p = T.dictEngine.panel({ mode: 'dialog' });
+    p.set(T.dictEngine.build(null, word));
+    return String(T.dictEngine.entry(p, { canOnline: true }));
+  };
+  const out = entry(a.TA, 'record');
+  assert.equal(out.split(`href="${MW}record"`).length - 1, 1, 'đúng một liên kết MW');
+  assert.ok(out.indexOf('class="de-more"') < out.indexOf(`${MW}record`), 'nằm trong khối Mở rộng');
+  assert.ok(entry(load({ mw: { site: 'learners' } }).TA, 'record').includes(`href="${LD}record"`), 'theo trang đã chọn trong Cài đặt');
+  assert.doesNotMatch(out, /data-mw-word|mw-btn/);
+  assert.equal(typeof E.entry, 'function');
+  // Chi tiết từ: khối Từ điển không còn hàng nút và dải liên kết
+  assert.match(String(D.block(card)), /^<details class="dict-block">[\s\S]*<\/details>$/);
+  assert.doesNotMatch(String(D.block(card)), /mw-row|data-mw-word|dict-ext/);
+  assert.equal(String(D.block({ id: 'w2', word: 'agenda', meaning: 'chương trình' })), '');
   assert.equal(String(D.block(null)), '');
-  // Chưa nạp mw.js (như test từ điển): không có nút, đầu ra giữ như trước
+  // Chưa nạp mw.js (như test từ điển): không có liên kết MW
   const none = load({ withMw: false });
-  assert.equal(String(none.TA.dictView.block({ word: 'x' })), '');
-  assert.doesNotMatch(String(none.TA.dictView.results(r, { canOnline: true })), /data-mw-word|mw-btn/);
-  assert.match(String(none.TA.dictView.block(card)), /^<details class="dict-block">[\s\S]*<\/details>$/);
+  assert.doesNotMatch(entry(none.TA, 'record'), /britannica|merriam-webster|data-mw-word/);
 });
 
 test('Bấm nút data-mw-word ở bất kỳ đâu trong trang: mw.js nhận ở cấp tài liệu và tra đúng từ đó (panel từ, chi tiết từ không cần mã riêng)', () => {
@@ -1262,7 +1258,7 @@ test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ hai gốc
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.src\s*=|<iframe|<script|importScripts|navigator\.serviceWorker/);
   const urls = [...code.matchAll(/https?:\/\/[^\s'"`)]+/g)].map((m) => m[0]);
-  assert.deepEqual(urls.sort(), ['https://www.learnersdictionary.com/definition/', 'https://www.merriam-webster.com/dictionary/']);
+  assert.deepEqual(urls.sort(), ['https://www.britannica.com/dictionary/', 'https://www.merriam-webster.com/dictionary/']);
   // innerHTML chỉ nhận biểu tượng do mã tạo ra (TA.icon), không bao giờ từ người học: một chỗ gán duy nhất (el()), mọi html: là TA.icon
   assert.equal((code.match(/innerHTML\s*=/g) || []).length, 1, 'chỉ một chỗ gán innerHTML (trong el())');
   const htmlProps = [...code.matchAll(/\bhtml: ([^\n]+)/g)].map((m) => m[1]);

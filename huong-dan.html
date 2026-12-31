@@ -217,7 +217,7 @@
           <tr><td>Phòng thi, phiếu trả lời, đề in PDF hoặc ảnh</td><td>Có</td><td>Có</td></tr>
           <tr><td>Tạo đề thi thử ngay trong ứng dụng</td><td>Có</td><td>Không: chép tệp vào <code>content/_inbox/</code> rồi nhờ trợ lý</td></tr>
           <tr><td>Từ điển trên máy: nút <span class="ui">Tra từ điển</span>, huy hiệu phiên âm, nhãn mức CEFR</td><td>Có</td><td>Có</td></tr>
-          <tr><td>Tra trực tuyến (Wiktionary, Datamuse) và nút <span class="ui">Tìm phiên âm</span></td><td>Có, khi bạn bấm hoặc bật (cần mạng)</td><td>Không</td></tr>
+          <tr><td>Tra trực tuyến (Wiktionary, vi.wiktionary, GOV.UK) và nút <span class="ui">Tìm phiên âm</span></td><td>Có, khi bạn bấm hoặc bật (cần mạng)</td><td>Không</td></tr>
           <tr><td>Gợi ý chính tả khi thêm từ</td><td>Có</td><td>Không</td></tr>
         </tbody>
       </table>
@@ -339,26 +339,31 @@
     </ul>
 
     <h2 id="tu-dien">Từ điển</h2>
-    <p>Khi thêm từ, nút <span class="ui">Tra từ điển</span> điền giúp bạn nghĩa theo từ loại, dạng từ (số nhiều, quá khứ…), họ từ, đồng nghĩa, trái nghĩa, câu ví dụ và mức CEFR. Từ điển có sẵn trên máy nên <strong>không cần mạng</strong>, dùng được cả khi mở bằng <code>index.html</code>. Muốn xem từ điển đầy đủ của Merriam-Webster ngay khi đang học thì dùng ô tra nhanh ở mục <a href="#tra-nhanh-mw">Tra nhanh Merriam-Webster</a> (phần đó <strong>cần mạng</strong>).</p>
+    <p>Khi thêm từ, nút <span class="ui">Tra từ điển</span> điền giúp bạn nghĩa theo từ loại, phiên âm, câu ví dụ và cho xem dạng từ, họ từ, đồng nghĩa, trái nghĩa, mức CEFR. Từ điển có sẵn trên máy nên <strong>không cần mạng</strong>, dùng được cả khi mở bằng <code>index.html</code>. Muốn xem trang Merriam-Webster đầy đủ ngay khi đang học thì dùng <a href="#tra-nhanh-mw">Tra nhanh Merriam-Webster</a> (phần đó <strong>cần mạng</strong>).</p>
     <h3 id="tra-mot-tu">Tra một từ</h3>
     <ol class="steps">
       <li>Mở bảng thêm từ: ở tab <span class="ui">Từ vựng</span> của buổi học bấm <span class="ui">Thêm với đầy đủ chi tiết</span>, hoặc ở trang <span class="ui">Từ vựng</span> bấm <span class="ui">Thêm từ</span>.</li>
       <li>Gõ từ tiếng Anh vào ô <span class="ui">Từ / cụm từ</span>, rồi bấm <span class="ui">Tra từ điển</span> ngay bên cạnh.</li>
-      <li>Hộp <span class="ui">Từ điển: …</span> hiện ra bên dưới. Bấm chọn một nghĩa: Nhịp điền nghĩa và từ loại vào hai ô tương ứng. Ô nào bạn đã gõ chữ thì Nhịp hỏi trước khi thay. Nghĩa bằng tiếng Anh (có nhãn <span class="ui">tiếng Anh</span>) thì khác: Nhịp chỉ điền khi ô <span class="ui">Nghĩa</span> còn trống, và không bao giờ thay chữ bạn đã có.</li>
-      <li>Các mục khác dùng khi bạn cần: <span class="ui">Dùng ví dụ này</span> điền câu ví dụ; <span class="ui">Dùng</span> (mục <span class="ui">Đi với</span>) thêm cụm từ đi kèm; <span class="ui">Thêm vào ghi chú</span> chép dạng từ, họ từ, đồng nghĩa hay trái nghĩa vào ô Ghi chú.</li>
-      <li>Bấm lưu: kết quả tra được cất cùng từ, xem lại ở khối <span class="ui">Từ điển</span> trong chi tiết của từ.</li>
+      <li>Kết quả hiện cạnh form (màn hẹp thì ở trên). Bấm <span class="ui">Chọn nghĩa này</span>: Nhịp điền <span class="ui">Nghĩa</span>, <span class="ui">Từ loại</span>, <span class="ui">Câu ví dụ</span> và phiên âm. Ô trống hoặc ô Nhịp vừa điền thì thay luôn. Ô nào bạn đã tự gõ thì Nhịp hỏi một lần: <span class="ui">Thay hết</span>, <span class="ui">Chỉ điền ô trống</span> hoặc <span class="ui">Huỷ</span>. Sau khi điền có nút <span class="ui">Hoàn tác</span> trong 8 giây; chữ bạn gõ thêm sau đó được giữ.</li>
+      <li>Bấm lưu: nghĩa đã chọn cùng dạng từ, họ từ, mức độ được cất theo từ, xem lại ở khối <span class="ui">Từ điển</span> trong chi tiết của từ.</li>
     </ol>
+    <p>Kết quả chia bốn tầng:</p>
     <ul>
-      <li><strong>Định nghĩa học tập TOEIC có cấu trúc (offline):</strong> với các từ TOEIC trọng tâm (kho <code>data/tu-dien-hoc-tap.js</code>), hộp kết quả hiện sẵn nghĩa tiếng Việt theo từng tầng nghĩa, 1 câu giải thích dễ hiểu, câu ví dụ song ngữ Anh–Việt kèm nút <span class="ui">Ẩn ví dụ</span> để tự ôn, mục <span class="ui">Cụm từ &amp; cấu trúc TOEIC</span> có dịch nghĩa, và hộp <span class="ui">Lưu ý sử dụng</span>. Bấm <span class="ui">Dùng nghĩa &amp; VD</span> để điền 1 chạm vào thẻ. Nếu từ đó xuất hiện trong bài học hay bài chép chính tả của chính bạn, Nhịp tự gợi ý thêm mục <span class="ui">Từ chính bài học của bạn</span>.</li>
-      <li><strong>Tra thêm trên từ điển chuẩn (cần mạng):</strong> cuối hộp tra từ và chi tiết từ có sẵn dải <span class="ui">Tra thêm</span> mở tab mới tới Cambridge Anh–Việt, Oxford Learner's và YouGlish (tự ẩn khi đang ở chế độ Thi thật).</li>
-      <li><strong>Nghĩa trong từ điển trên máy bằng tiếng Anh</strong> (lấy từ WordNet), mỗi nghĩa có nhãn <span class="ui">tiếng Anh</span>. Chọn một nghĩa tiếng Anh khi ô <span class="ui">Nghĩa</span> còn trống: Nhịp điền vào và nhắc rằng đây là nghĩa tiếng Anh; bạn ghi thêm hoặc đổi sang nghĩa tiếng Việt ngay trong ô đó. Ô <span class="ui">Nghĩa</span> đã có chữ thì Nhịp giữ nguyên (nghĩa tiếng Anh vẫn được lưu cùng từ, xem lại ở khối <span class="ui">Từ điển</span>). Muốn có sẵn nghĩa tiếng Việt, hãy tra trực tuyến (có thể có nghĩa tiếng Việt, xem dưới).</li>
-      <li><strong>Từ điển không tự thay nghĩa, ví dụ hay phiên âm của giáo viên.</strong> Nội dung của tài liệu lớp luôn được giữ nguyên; từ điển chỉ gợi ý và chỉ điền khi bạn chọn. Mỗi mục ghi rõ nguồn (WordNet, Wiktionary…).</li>
-      <li>Từ điển trên máy có hơn 11.000 từ thông dụng. Từ chuyên ngành hay tên riêng có thể chưa có: hộp ghi "Từ điển trên máy chưa có …".</li>
+      <li><strong>Đầu thẻ:</strong> mức độ, công tắc <span class="ui">Việt</span> / <span class="ui">Anh</span> (nghĩa điền vào ô <span class="ui">Nghĩa</span> bằng tiếng nào), tab từ loại, phiên âm Mỹ và Anh, nút nghe.</li>
+      <li><strong>Nghĩa:</strong> tối đa 3 nghĩa, <span class="ui">Xem thêm</span> mở tối đa 6; mỗi nghĩa ghi nguồn. Nghĩa Việt chưa ghép được với nghĩa Anh nằm ở nhóm <span class="ui">Nghĩa Việt chưa khớp</span>, nút <span class="ui">Dùng</span> chỉ điền Nghĩa và Từ loại.</li>
+      <li><strong>Câu trích:</strong> câu bạn đã dán, rồi câu trong bài học của bạn, rồi câu trong văn bản chính phủ Anh (GOV.UK, cần mạng). <span class="ui">Dùng câu này</span> điền vào ô Câu ví dụ.</li>
+      <li><strong>Mở rộng</strong> (bấm để mở): dạng từ, họ từ, đồng nghĩa, trái nghĩa, cụm từ (nút <span class="ui">+</span> thêm cụm vào ô Cụm từ), lưu ý sử dụng, và liên kết <span class="ui">Tra thêm</span> tới Cambridge, Oxford Learner's, YouGlish, Merriam-Webster (cần mạng, tự ẩn khi Thi thật).</li>
+    </ul>
+    <ul>
+      <li><strong>Dán câu và link:</strong> gặp câu hay trên báo thì bấm <span class="ui">Dán câu và link</span>. Câu tối đa 260 ký tự, link phải là <code>https</code>; tên báo được suy từ link và sửa được. Câu dán được lưu cùng từ, không qua bộ lọc câu khó. Câu chưa có dạng của từ thì Nhịp nhắc, vẫn lưu.</li>
+      <li><strong>Từ điển không tự thay nghĩa, ví dụ hay phiên âm của giáo viên.</strong> Từ điển chỉ gợi ý và chỉ điền khi bạn chọn. Mỗi mục ghi rõ nguồn (WordNet, Wiktionary…).</li>
+      <li><strong>Nghĩa trong từ điển trên máy bằng tiếng Anh</strong> (lấy từ WordNet), có nhãn <span class="ui">tiếng Anh</span>. Muốn nghĩa tiếng Việt: tra trực tuyến, hoặc tự gõ vào ô Nghĩa.</li>
+      <li>Từ điển trên máy có hơn 11.000 từ thông dụng. Từ chuyên ngành hay tên riêng có thể chưa có: hộp ghi "Chưa có trong từ điển".</li>
       <li>Trợ lý AI cũng gắn kết quả tra từ điển vào các từ của cả buổi khi bạn nhờ. Mặc định trợ lý chỉ dùng từ điển trên máy, chỉ tra mạng khi bạn đồng ý, và không đổi nghĩa hay ví dụ của giáo viên.</li>
     </ul>
 
     <h3 id="tra-truc-tuyen">Tra trực tuyến (chỉ khi mở bằng Nhip.cmd)</h3>
-    <p>Muốn thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, từ đồng nghĩa và cụm từ hay đi kèm của Datamuse, bấm <span class="ui">Tra trực tuyến</span> trong hộp kết quả. Nút này chỉ có khi mở bằng <code>Nhip.cmd</code> hoặc lối tắt <span class="ui">Nhịp TOEIC</span>.</p>
+    <p>Muốn thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, liên kết từ của Wikidata và câu trích của GOV.UK, bấm <span class="ui">Tra trực tuyến</span> trong hộp kết quả. Nút này chỉ có khi mở bằng <code>Nhip.cmd</code> hoặc lối tắt <span class="ui">Nhịp TOEIC</span>.</p>
     <ul>
       <li>Cần mạng. Nhịp chỉ gửi đi đúng từ tiếng Anh bạn đang tra, và chỉ khi bạn bấm (hoặc đã bật tra tự động bên dưới). Kết quả được lưu trên máy 180 ngày nên tra lại không cần mạng.</li>
       <li>Nhịp giữ khoảng cách giữa các lần gọi mạng để không làm quá tải các trang này, nên một lần tra có thể mất đến vài chục giây.</li>
@@ -369,9 +374,11 @@
     <h3 id="o-tra">Ô tra tại chỗ</h3>
     <p>Bôi đen 1–4 từ tiếng Anh ngoài ô nhập, bấm <span class="ui">Tra</span>: ô nhỏ hiện cạnh chữ, không che trang và không cần mạng. Nghĩa lấy lần lượt từ sổ của bạn, bài học, từ điển trên máy.</p>
     <ul>
+      <li>Nghĩa đầu được chọn sẵn để <kbd>Enter</kbd> lưu ngay, trừ khi chỉ có nghĩa của WordNet (hay lệch nghĩa TOEIC): lúc đó bạn bấm chọn hoặc nhấn <kbd>1</kbd>–<kbd>3</kbd>. Nút <span class="ui">Lưu nghĩa này</span> lưu đúng nghĩa đó; <span class="ui">Xem thêm</span> mở thêm nghĩa, kể cả của từ loại chưa có trong sổ.</li>
       <li><kbd>Enter</kbd> lưu vào sổ kèm câu đang đọc; bấm lần nữa thì bỏ lưu (chỉ khi thẻ chưa ôn, chưa sửa). Câu còn chỗ trống (___) không được lấy làm ví dụ.</li>
       <li><kbd>K</kbd> đánh dấu "Đã biết" (không tạo thẻ); <kbd>R</kbd> nghe; <kbd>1</kbd>–<kbd>3</kbd> chọn nghĩa; <kbd>Esc</kbd> đóng.</li>
       <li>Chưa có nghĩa tiếng Việt: gõ vào ô <span class="ui">Nghĩa tiếng Việt</span>, hoặc để trống thì thẻ dùng nghĩa tiếng Anh và vẫn vào ôn.</li>
+      <li>Mở bằng <code>Nhip.cmd</code> mà không bật tra trực tuyến tự động: nút <span class="ui">Tra trực tuyến</span> trong ô tra hỏi mạng cho riêng từ đang xem.</li>
       <li>Phiên âm ghi <span class="ui">WikiPron · không ghi trọng âm</span> là giọng Anh thiếu dấu trọng âm.</li>
       <li>Ô tra không mở khi đang Thi thật. Tắt ở <span class="ui">Cài đặt</span> → <span class="ui">Ôn tập</span> → <span class="ui">Cách học từ</span> thì về nút <span class="ui">+ Thẻ</span> và biểu tượng Merriam-Webster.</li>
     </ul>
@@ -382,8 +389,8 @@
       <li><strong>Nút tròn nổi:</strong> ở góc dưới bên phải màn hình có một nút tròn (hình chữ A và kính lúp). Bấm vào, gõ từ tiếng Anh vào ô <span class="ui">Tra từ tiếng Anh</span>, nhấn <kbd>Enter</kbd>: cửa sổ nhỏ của Merriam-Webster hiện ra bên cạnh, và lần tra sau dùng lại chính cửa sổ đó. Ô còn liệt kê vài từ bạn vừa tra để bấm lại (nút <span class="ui">Xoá</span> xoá danh sách này); <kbd>Esc</kbd> đóng ô.</li>
       <li><strong>Đổi chỗ nút:</strong> giữ chuột (hoặc ngón tay) kéo nút đi; thả ra thì nút bám vào mép trái hoặc phải gần nhất. Dùng bàn phím thì nhấn <kbd>Tab</kbd> tới nút rồi dùng phím mũi tên. Nhịp nhớ vị trí trên máy này.</li>
       <li><strong>Bôi đen chữ:</strong> bôi đen một đến bốn từ tiếng Anh trong bài học, ghi chú hay các trang khác (không tính trong ô nhập), một biểu tượng nhỏ hiện cạnh chữ; bấm vào là tra ngay (biểu tượng này chỉ hiện khi đã tắt <a href="#o-tra">Ô tra tại chỗ</a>). Ở khung <span class="ui">Xem</span> hay chế độ <span class="ui">Đọc</span>, nhấp đúp một từ là chọn từ đó; muốn lấy cả cụm thì giữ chuột kéo qua chữ để bôi đen. Nhấp đúp vào chỗ trống mới chuyển sang <span class="ui">Viết</span>.</li>
-      <li><strong>Phím tắt <kbd>Alt</kbd> <kbd>M</kbd></strong> mở (hoặc đóng) ô tra từ bất kỳ trang nào; đang bôi đen chữ thì chữ đó được điền sẵn, chỉ cần nhấn <kbd>Enter</kbd>. Cũng có thể nhấn <kbd>Ctrl</kbd> <kbd>K</kbd> rồi chọn <span class="ui">Tra Merriam-Webster</span>.</li>
-      <li><strong>Từ đang xem:</strong> hộp <span class="ui">Từ điển: …</span> (khi thêm từ) và chi tiết của từ có nút <span class="ui">Merriam-Webster</span> để tra đúng từ đó.</li>
+      <li><strong>Phím tắt <kbd>Alt</kbd> <kbd>M</kbd></strong>: đang bôi đen chữ thì mở ngay <a href="#o-tra">Ô tra tại chỗ</a> cho chữ đó; không bôi đen chữ thì mở (hoặc đóng) ô <span class="ui">Tra từ tiếng Anh</span> từ bất kỳ trang nào. Đã tắt Ô tra tại chỗ thì chữ đang bôi đen được điền sẵn vào ô này, chỉ cần nhấn <kbd>Enter</kbd>. Cũng có thể nhấn <kbd>Ctrl</kbd> <kbd>K</kbd> rồi chọn <span class="ui">Tra Merriam-Webster</span>.</li>
+      <li><strong>Từ đang xem:</strong> phần <span class="ui">Mở rộng</span> của kết quả tra có liên kết <span class="ui">Mở MW ↗</span> cho đúng từ đó.</li>
     </ul>
     <div class="note">
       <p style="margin:0"><strong>Gửi gì đi đâu:</strong> chỉ từ bạn tra được gửi tới Merriam-Webster (nằm trong địa chỉ trang, ví dụ <code>merriam-webster.com/dictionary/agenda</code>), và chỉ khi bạn bấm tra. Nhịp không gửi gì khác, không tải gì từ trang đó về, không tra ngầm. Bài học, ghi chú và dữ liệu học của bạn không rời khỏi máy. Trang Merriam-Webster mở trong cửa sổ riêng của trình duyệt và do họ quản lý (kể cả quảng cáo của họ).</p>
@@ -394,8 +401,12 @@
       <li>Nút, biểu tượng và phím tắt tự ẩn khi bạn đang thi ở chế độ <span class="ui">Thi thật</span> trong phòng thi (chế độ <span class="ui">Luyện</span> thì vẫn dùng được), và không in ra giấy.</li>
     </ul>
 
+    <h3 id="the-mw">Thẻ Merriam-Webster trong kết quả tra (cần khoá riêng)</h3>
+    <p>Có khoá API của Merriam-Webster thì kết quả tra có thêm lựa chọn <span class="ui">Nguồn mở</span> / <span class="ui">MW</span>. Đăng ký khoá ở <code>dictionaryapi.com</code>, rồi tự tạo tệp <code>du-lieu/.mw-key</code> gồm một hoặc hai dòng <code>learners=…</code>, <code>collegiate=…</code>. Chỉ có khi mở bằng <code>Nhip.cmd</code> và có mạng.</p>
+    <p>Thẻ MW <strong>chỉ để xem</strong>: Nhịp không lưu nghĩa hay ví dụ của Merriam-Webster vào sổ, bản sao lưu hay đĩa. Nút <span class="ui">Thêm từ này</span> chỉ điền Từ và Từ loại; nghĩa bạn tự gõ hoặc lấy từ Nguồn mở.</p>
+
     <h3 id="huy-hieu-phien-am">Huy hiệu phiên âm</h3>
-    <p>Cạnh ô <span class="ui">Phiên âm</span> (trong <span class="ui">Thêm chi tiết</span>) có một huy hiệu cho biết phiên âm đã được đối chiếu với hai từ điển phát âm độc lập có sẵn trên máy: CMUdict (giọng Mỹ) và Britfone (giọng Anh). Huy hiệu áp dụng cho mọi phiên âm: của giáo viên, bạn tự gõ, hay Nhịp tìm giúp bằng nút <span class="ui">Tìm phiên âm</span>. Nhịp không bao giờ tự sửa phiên âm của giáo viên.</p>
+    <p>Cạnh ô <span class="ui">Phiên âm</span> (trong <span class="ui">Tuỳ chọn khác</span>) có một huy hiệu cho biết phiên âm đã được đối chiếu với hai từ điển phát âm độc lập có sẵn trên máy: CMUdict (giọng Mỹ) và Britfone (giọng Anh). Huy hiệu áp dụng cho mọi phiên âm: của giáo viên, bạn tự gõ, hay Nhịp tìm giúp bằng nút <span class="ui">Tìm phiên âm</span>. Nhịp không bao giờ tự sửa phiên âm của giáo viên.</p>
     <div class="table-scroll">
       <table class="t-wrap">
         <thead><tr><th>Huy hiệu</th><th>Nghĩa là</th></tr></thead>
@@ -412,7 +423,7 @@
     <p>Cạnh từ có một nhãn nhỏ như <span class="chip">B1</span>: mức khó theo thang CEFR. A1, A2 là cơ bản; B1, B2 trung cấp; C1, C2 nâng cao. Từ không có mức CEFR thì hiện hạng tần suất, ví dụ <span class="chip">#1090</span> (hạng 1090 trong tiếng Anh viết; số càng nhỏ càng thông dụng). Rê chuột vào nhãn để đọc giải thích. Nhãn chỉ là gợi ý để bạn chọn từ nên ưu tiên.</p>
 
     <h3 id="nguon-giay-phep">Cài đặt, nguồn và giấy phép</h3>
-    <p><span class="ui">Cài đặt</span> → <span class="ui">Từ điển</span> có hai công tắc nói ở trên và liên kết <span class="ui">Nguồn và giấy phép</span> (trang này cũng mở được bằng <kbd>Ctrl</kbd> <kbd>K</kbd>). Mục <span class="ui">Từ điển</span> của trang đó ghi từng nguồn dữ liệu (WordNet, CMUdict, Britfone, CEFR-J, Wiktionary, Datamuse…) cùng giấy phép của chúng. Phông chữ Be Vietnam Pro (giấy phép SIL OFL 1.1, tệp đi kèm ở <code>assets/fonts/</code>) cũng được ghi ở đó.</p>
+    <p><span class="ui">Cài đặt</span> → <span class="ui">Từ điển</span> có công tắc <span class="ui">Việt</span> / <span class="ui">Anh</span>, hai công tắc nói ở trên và liên kết <span class="ui">Nguồn và giấy phép</span> (trang này cũng mở được bằng <kbd>Ctrl</kbd> <kbd>K</kbd>). Mục <span class="ui">Từ điển</span> của trang đó ghi từng nguồn dữ liệu (WordNet, CMUdict, Britfone, CEFR-J, Wiktionary, Wikidata, GOV.UK, Merriam-Webster…) cùng giấy phép của chúng. Phông chữ Be Vietnam Pro (giấy phép SIL OFL 1.1, tệp đi kèm ở <code>assets/fonts/</code>) cũng được ghi ở đó.</p>
 
     <h2 id="chep-chinh-ta">Nghe chép chính tả</h2>
     <p>Nghe từng câu, gõ lại điều bạn nghe được; Nhịp so từng từ rồi cho bạn làm lại câu sai. Cách luyện này giúp tai quen với dòng âm liền, dạng yếu và nối âm của người bản ngữ.</p>
@@ -762,6 +773,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
         <tbody>
           <tr><td>Mọi trang</td><td><kbd>Ctrl</kbd> <kbd>K</kbd> hoặc <kbd>/</kbd></td><td>Tìm nhanh từ, buổi học, lệnh</td></tr>
           <tr><td>Mọi trang (bôi đen 1–4 từ tiếng Anh)</td><td>Bấm nút <span class="ui">Tra</span></td><td>Mở <a href="#o-tra">ô tra tại chỗ</a></td></tr>
+          <tr><td>Hộp Thêm / Sửa từ</td><td><kbd>Enter</kbd> / <kbd>Ctrl</kbd> <kbd>Enter</kbd> / <kbd>1</kbd>–<kbd>3</kbd> / <kbd>R</kbd></td><td>Lưu / lưu rồi thêm từ khác / chọn nghĩa / nghe (hai phím sau khi không đứng trong ô nhập)</td></tr>
           <tr><td>Ô tra tại chỗ</td><td><kbd>Enter</kbd> / <kbd>K</kbd> / <kbd>R</kbd> / <kbd>1</kbd>–<kbd>3</kbd> / <kbd>Esc</kbd></td><td>Lưu (lần nữa: bỏ lưu) / Đã biết / nghe / chọn nghĩa / đóng</td></tr>
           <tr><td>Mọi trang</td><td><kbd>Alt</kbd> <kbd>M</kbd></td><td>Mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster</span> (chữ đang bôi đen được điền sẵn); không dùng được khi đang thi ở chế độ Thi thật</td></tr>
           <tr><td>Từ điển Hình ảnh</td><td><kbd>←</kbd> <kbd>→</kbd> / <kbd>H</kbd></td><td>Lật trang sách tranh / Bật tắt chế độ <span class="ui">Tấm lọc đỏ</span> (ẩn hoặc hiện nghĩa tiếng Việt trong ô từ; ở trang Oxford: ẩn hoặc hiện danh sách từ)</td></tr>

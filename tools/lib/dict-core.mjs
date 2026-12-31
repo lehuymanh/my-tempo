@@ -4,10 +4,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadDomain, LoaderError } from './domain-loader.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const CORE_FILE = path.join(ROOT, 'data', 'tu-dien-loi.js');
 export const CORE_VERSION = 1;
+
+/** TA.dictRank của ứng dụng cho phía Node (ném LoaderError khi bản sao không có js/). */
+export const dictRank = () => (rankLib ||= loadDomain(['js/core/namespace.js', 'js/domain/dict-rank.js']).dictRank);
+let rankLib = null;
 const PREFIX = 'window.TA_DICT_CORE = ';
 
 /** Nội dung tệp lõi → đối tượng. Ném lỗi khi không đúng dạng. */
@@ -175,6 +180,17 @@ export function lookupCore(core, word, pos = '') {
     family: familyOf(core, hit.key),
     synonyms: arr(e.sy), antonyms: arr(e.an), examples: arr(e.x),
     level: levelOf(core, hit.key),
-    pron: { us: pronOf(core, hit.key, 'us'), uk: pronOf(core, hit.key, 'uk'), ...(ukw.length ? { ukw } : {}) },
+    pron: { us: lemmaPron(core, hit, 'us', pos), uk: lemmaPron(core, hit, 'uk', pos), ...(ukw.length ? { ukw } : {}) },
   };
+}
+
+/** Phiên âm đầu mục như TA.dict.lookupCore: động từ resume không nhận cách đọc của résumé. */
+function lemmaPron(core, hit, accent, pos) {
+  const list = pronOf(core, hit.key, accent);
+  try {
+    return [...dictRank().verbPron(list, { word: hit.key, also: accentIndex(core).get(hit.key), pos, parts: arr(hit.entry.p) })];
+  } catch (e) {
+    if (e instanceof LoaderError) return list;
+    throw e;
+  }
 }

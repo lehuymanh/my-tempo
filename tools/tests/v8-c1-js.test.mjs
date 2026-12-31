@@ -703,12 +703,10 @@ test('Lỗi 20a & 20b: stats.js fourStrands cộng output cho s.notes.summary v�
 test('Lỗi 20c: dict-view.js dùng icon spark (không dùng sparkle)', () => {
   const { TA } = loadFiles([
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js',
-    'js/domain/toeic.js', 'js/domain/dict.js', 'js/features/shared/dict-view.js',
+    'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/vocab.js', 'js/domain/dict.js', 'js/features/shared/dict-view.js',
   ]);
-  const html = String(TA.dictView.results({
-    word: 'confirm',
-    learner: { senses: [{ pos: 'v', vi: 'xác nhận', explain: 'Làm rõ', examples: [] }], phrases: [] },
-  }));
+  TA.dict.lookupLearner = () => ({ senses: [{ pos: 'v', vi: 'xác nhận', explain: 'Làm rõ', examples: [] }], phrases: [] });
+  const html = String(TA.dictView.block({ word: 'confirm', pos: 'v' }));
   assert.ok(html.includes(String(TA.icon('spark', { size: 15 }))), "dict-view.js phải dùng TA.icon('spark', ...) thay vì 'sparkle'");
 });
 
@@ -798,8 +796,8 @@ test('Lỗi 20e: dictation.js dọn shadowAudio/recorder khi sang bài khác, v�
 test('Lỗi 20f: forms.js kiểm tra pos khi đổi từ loại / sửa thẻ và gỡ bindSpell khi đóng panel', async () => {
   const { TA, document } = loadFiles([
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js',
-    'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/dict.js',
-    'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/features/shared/forms.js',
+    'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/dict.js', 'js/domain/dict-rank.js',
+    'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js', 'js/features/shared/forms.js',
   ]);
 
   const c1 = { id: '1', word: 'book', pos: 'n', meaning: 'sách', date: '2026-12-14' };

@@ -248,9 +248,9 @@
   // ---------- Hộp xác nhận ----------
   /**
    * → Promise<boolean>. choices (tuỳ chọn): [{ name, label, hint?, checked? }] hiện thành ô tick dưới lời nhắn; khi đó bấm
-   * đồng ý trả về đối tượng { [name]: boolean } (truthy, nên `if (!ok) return` vẫn đúng), huỷ trả false.
+   * đồng ý trả về đối tượng { [name]: boolean } (truthy, nên `if (!ok) return` vẫn đúng), huỷ trả false. altLabel: nút giữa, trả 'alt'.
    */
-  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false, choices = null, focusCancel = danger }) {
+  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', altLabel = '', danger = false, choices = null, focusCancel = danger }) {
     return new Promise((resolve) => {
       // Tên và mô tả cho trình đọc màn hình: đọc câu hỏi và cảnh báo trước nút
       const id = TA.util.uid('dlg');
@@ -264,6 +264,7 @@
           </div>
           <div class="dialog__foot">
             <button type="button" class="btn btn--ghost" value="cancel">${cancelLabel}</button>
+            ${altLabel ? html`<button type="button" class="btn" value="alt">${altLabel}</button>` : ''}
             <button type="button" class="btn ${danger ? 'btn--danger-solid' : 'btn--primary'}" value="ok">${confirmLabel}</button>
           </div>
         </dialog>`);
@@ -289,7 +290,7 @@
         dlg.querySelectorAll('input[data-choice]').forEach((el) => { out[el.getAttribute('data-choice')] = !!el.checked; });
         return out;
       };
-      dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok' && (choices && choices.length ? picked() : true))));
+      dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'alt' ? 'alt' : b.value === 'ok' && (choices && choices.length ? picked() : true))));
       dlg.showModal();
       dlg.querySelector(focusCancel ? 'button[value=cancel]' : 'button[value=ok]').focus();
     });

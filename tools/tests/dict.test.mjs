@@ -321,7 +321,7 @@ test('Từ điển, hợp nhất: khối dict đúng schema, mọi mục có ngu
   assert.deepEqual(d.family, [{ word: 'recording', pos: 'n' }, { word: 'recorder', pos: 'n' }]);
   assert.deepEqual(d.collocations.slice(0, 2).map((c) => [c.text, c.source, c.score]), [['criminal record', 'datamuse', 1], ['world record', 'datamuse', 1]]);
   assert.ok(d.collocations.some((c) => c.text === 'keep a record' && c.source === 'wiktionary' && c.score === undefined));
-  assert.deepEqual(d.examples.map((x) => x.source), ['wiktionary', 'wiktionary', 'oewn']);
+  assert.deepEqual(d.examples.map((x) => x.source), ['wiktionary', 'wiktionary']); // có Wiktionary: tối đa 2 ví dụ
   assert.deepEqual(d.level, { cefr: 'A2', gb: 1089 });
   assert.ok(d.synonyms.includes('register') && d.synonyms.includes('tape'));
   assert.deepEqual(dictProblems(d), []);
@@ -390,6 +390,7 @@ function cliProject(dir, core = CORE_REC) {
   fs.mkdirSync(path.join(root, 'content', 'schema'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'content', 'schema', 'session.schema.json'), path.join(root, 'content', 'schema', 'session.schema.json'));
   if (core) put(root, 'data/tu-dien-loi.js', serializeCore(core));
+  fs.cpSync(path.join(ROOT, 'js'), path.join(root, 'js'), { recursive: true }); // lệnh dict xếp hạng bằng TA.dictRank
   const file = path.join(root, 'content', 'sessions', '2026-10-01-tu', 'session.json');
   put(root, 'content/sessions/2026-10-01-tu/session.json', JSON.stringify({ date: '2026-10-01', title: 'Từ vựng', vocab: [
     { word: 'record', meaning: 'hồ sơ (của cô)', example: 'Keep a record of every call.', family: [{ word: 'recorder', pos: 'n' }] },
@@ -471,6 +472,7 @@ test('CLI: dict --online thêm nghĩa tiếng Việt, collocation Datamuse (mạ
     const fixture = path.join(dir, 'mang.json');
     const dm = JSON.parse(fx('record.datamuse.json'));
     fs.writeFileSync(fixture, JSON.stringify({ en: { record: fx('record.en.wiki') }, vi: { record: fx('record.vi.wiki') }, datamuse: dm }));
+    put(p.root, 'du-lieu/.datamuse-key', 'khoa-gia-0123456789'); // Datamuse chỉ được hỏi khi có khoá
     let r = p.cli(['dict', '2026-10-01-tu', '--online', '--word', 'record'], { NHIP_NET_FIXTURE: fixture });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /đã điền 1\/1 từ · 6 yêu cầu mạng/, 'en + vi theo lô, Datamuse: đồng nghĩa, trái nghĩa, tính từ đứng trước, từ đứng sau');

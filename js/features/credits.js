@@ -20,8 +20,32 @@
   ];
   const DICT_ONLINE = [
     { name: 'Wiktionary tiếng Anh và tiếng Việt', url: 'https://en.wiktionary.org/', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'nghĩa, ví dụ, nghĩa tiếng Việt, phiên âm' },
-    { name: 'Datamuse API', url: 'https://www.datamuse.com/api/', license: 'dịch vụ miễn phí, ghi nguồn', use: 'từ đồng nghĩa, cụm từ hay đi kèm và độ phổ biến' },
+    { name: 'Wikidata', url: 'https://www.wikidata.org/', license: 'CC0 1.0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', use: 'nghĩa tiếng Việt của danh từ khi Wiktionary không có' },
+    { name: 'GOV.UK (văn bản chính phủ Anh)', url: 'https://www.gov.uk/', license: 'Open Government Licence v3.0', licenseUrl: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/', use: 'câu trích. Contains public sector information licensed under the Open Government Licence v3.0.' },
+    { name: 'Merriam-Webster', url: 'https://www.merriam-webster.com/', license: 'bản quyền Merriam-Webster, khoá API cá nhân', use: 'chỉ để xem khi bạn chọn MW; Nhịp không lưu nghĩa hay ví dụ' },
+    { name: 'Datamuse API', url: 'https://www.datamuse.com/api/', license: 'dịch vụ miễn phí, ghi nguồn', use: 'từ đồng nghĩa, cụm từ đã lưu trên thẻ trước đây; lệnh dòng lệnh có khoá riêng' },
   ];
+
+  // Ba nguồn phiên âm tự lấy, mỗi nguồn một giấy phép
+  const IPA_FROM = [
+    ['wiktionary', 'Wiktionary', 'https://en.wiktionary.org/', 'CC BY-SA 4.0 (người đóng góp Wiktionary)', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+    ['cmudict', 'CMU Pronouncing Dictionary', 'https://github.com/cmusphinx/cmudict', 'BSD 2 điều khoản', ''],
+    ['britfone', 'Britfone (Jose Llarena)', 'https://github.com/JoseLlarena/Britfone', 'MIT', ''],
+  ];
+
+  function ipaSection(state) {
+    const by = TA.vocab.ipaCreditsBySource(state);
+    const rows = IPA_FROM.filter(([id]) => by[id]);
+    if (!rows.length) return '';
+    return html`<section class="span-12 card">
+      <div class="card__head"><h2 class="card__title">${TA.icon('book')}Phiên âm</h2><span class="card__hint">lấy tự động</span></div>
+      <p class="small">Phiên âm có gạch chấm bên dưới được lấy tự động. Phiên âm không có gạch chấm là của tài liệu lớp hoặc do bạn gõ.</p>
+      <ul class="credits">${rows.map(([id, name, url, license, licenseUrl]) => html`<li>
+        <a class="credits__word" href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>
+        <span class="credits__text">${by[id]} từ · ${licenseUrl ? html`<a href="${licenseUrl}" target="_blank" rel="noopener noreferrer">${license}</a>` : license}</span>
+      </li>`)}</ul>
+    </section>`;
+  }
 
   function sourceList(rows) {
     return html`<ul class="credits">${rows.map((r) => html`<li>
@@ -67,10 +91,7 @@
             <div class="card__head"><h2 class="card__title">${TA.icon('image')}Ảnh</h2><span class="card__hint">${image.length} từ</span></div>
             ${list(image, 'ảnh')}
           </section>
-          ${TA.vocab.ipaCredits(ctx.state) ? html`<section class="span-12 card">
-            <div class="card__head"><h2 class="card__title">${TA.icon('book')}Phiên âm</h2><span class="card__hint">${TA.vocab.ipaCredits(ctx.state)} từ</span></div>
-            <p class="small">Phiên âm có gạch chấm bên dưới được lấy tự động từ <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a>, theo giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> (người đóng góp Wiktionary). Phiên âm không có gạch chấm là của tài liệu lớp hoặc do bạn gõ.</p>
-          </section>` : ''}
+          ${ipaSection(ctx.state)}
           <section class="span-12 card" id="tu-dien">
             <div class="card__head"><h2 class="card__title">${TA.icon('book')}Từ điển</h2><span class="card__hint">nút “Tra từ điển”, huy hiệu phiên âm</span></div>
             <p class="small">Từ điển trên máy (tệp <code>data/tu-dien-loi.js</code>, phân phối theo <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; thông báo bản quyền đầy đủ trong <code>data/tu-dien-loi.NOTICE.md</code>) dựng từ:</p>
@@ -78,7 +99,7 @@
             <p class="small" style="margin-top:var(--sp-3)"><strong>Từ điển học tập TOEIC có cấu trúc</strong> (tệp <code>data/tu-dien-hoc-tap.js</code>, thông báo trong <code>data/tu-dien-hoc-tap.NOTICE.md</code>): giải thích dễ hiểu, ví dụ song ngữ chuẩn GDEX, cụm từ và lưu ý sử dụng do dự án Nhịp biên soạn mới nguyên bản dựa trên danh sách từ công khai TSL / BSL / NGSL và kiểm định tự động — không sao chép nội dung từ các từ điển thương mại.</p>
             <p class="small" style="margin-top:var(--sp-3)">Khi tra trực tuyến (chỉ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>, bạn bấm “Tra trực tuyến” hoặc bật trong Cài đặt → Từ điển):</p>
             ${sourceList(DICT_ONLINE)}
-            <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
+            <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Nhịp TOEIC…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
           <section class="span-12 card" id="linh-vat-nguon">
             <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">các con vật đi dạo và nhạc báo thức</span></div>

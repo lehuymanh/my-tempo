@@ -11,8 +11,9 @@ import * as setupAi from './lib/setup-ai.mjs';
 import { createSpellWorker } from './lib/spell.mjs';
 import { lookupIpa } from './lib/ipa.mjs';
 import { loadCore, lookupCore } from './lib/dict-core.mjs';
-import { mergeDict } from './lib/dict.mjs';
-import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/dict-online.mjs';
+import { buildView, trimView, PARSER_VERSION } from './lib/dict.mjs';
+import { onlineClients, lookupOnline, CACHE_DAYS, DEADLINE_MS } from './lib/dict-online.mjs';
+import { lookupMw, mwHasKey, fetchMwAudio, fetchGovUk } from './lib/mw-press.mjs';
 import { createClient, NetError, wikidataSearch, wikidataEntities, commonsFiles, commonsImageSearch, openverseSearch, openverseImage, fileTitle, imageKind, THUMB_WIDTH, OPENVERSE_ID } from './lib/wikimedia.mjs';
 import { resolveConcept, rankCandidates, autoChoice, cleanImage, assessVisualizability, meaningParts } from './lib/image-pick.mjs';
 import { creditText } from './lib/audio.mjs';
@@ -21,7 +22,7 @@ import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { createAiFind } from './lib/ai-find.mjs';
 import { findClaude } from './lib/claude-code.mjs';
 import { createAiCompose, COMPOSE_EXT, IMAGE_EXT as COMPOSE_IMAGE_EXT, MAX_FILES as COMPOSE_MAX_FILES, MAX_IMAGE_BYTES } from './lib/ai-compose.mjs';
-import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
+import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, parseRange, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
@@ -99,8 +100,8 @@ export const safeName = (s) => {
 // words: { spell(texts) → Promise<{ available, results }>, ipa(word, pos, accent) → Promise<kết quả>,
 //   dict(word, pos) → Promise<{ wikt, vi, datamuse }> (phần tra trực tuyến) } thay cho mặc định (test)
 // upload: { limits: { file, media }, freeSpace(dir) → byte, ttl, maxActive } thay cho mặc định (test; tools/lib/stream.mjs)
-// dictNet: { fetch, minIntervalMs } thay cho fetch thật của phần tra từ điển trực tuyến mặc định (test: không ra mạng); khoá Datamuse
-//   của người học đọc từ <dataDir>/.datamuse-key mỗi lần tra (tools/lib/dict-online.mjs readDatamuseKey)
+// dictNet: { fetch, minIntervalMs, deadlineMs } thay cho fetch thật của tra từ điển, MW, GOV.UK (test: không ra mạng); khoá MW của
+//   người học đọc từ <dataDir>/.mw-key mỗi lần tra (tools/lib/mw-press.mjs readMwKeys)
 // engine: { command, args, cwd, env, … } của bộ máy Nói & Viết (tools/lib/engine.mjs createEngine); không có thì không chạy bộ máy
 //   (test), main() truyền defaultCommand(ROOT)
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
@@ -650,6 +651,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
     }
     if (p === '/api/dict' && m === 'GET') return apiDict(res, url);
+    if (p === '/api/mw' || p === '/api/mw/audio' || p === '/api/press') {
+      if (m !== 'GET') return fail(res, 405, 'chỉ dùng GET');
+      return p === '/api/mw' ? apiMw(res, url) : p === '/api/press' ? apiPress(res, url) : apiMwAudio(req, res, url);
+    }
     if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
@@ -893,17 +898,65 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép ----------
   const cacheGet = h.db.prepare('SELECT json, fetched_at AS at FROM dict_cache WHERE word = ? AND pos = ?');
   const cachePut = h.db.prepare('INSERT INTO dict_cache (word, pos, json, fetched_at) VALUES (?, ?, ?, ?) ON CONFLICT(word, pos) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at');
+  // Bản đệm của từ (mọi từ loại, ưu tiên đúng pos): đổi n./v. không phải gọi lại
+  const cacheWord = h.db.prepare("SELECT json, fetched_at AS at FROM dict_cache WHERE word = ? AND pos != '~govuk' ORDER BY pos = ? DESC, fetched_at DESC");
   async function dictOnline(w, pos) {
     const key = w.toLowerCase();
-    const hit = cacheGet.get(key, pos);
-    if (hit && Date.now() - Date.parse(hit.at) < CACHE_DAYS * DAY_MS) return { data: JSON.parse(hit.json), cached: true };
-    const data = await wordTools().dict(w, pos);
-    cachePut.run(key, pos, JSON.stringify(data), new Date().toISOString());
-    return { data, cached: false };
+    const rows = cacheWord.all(key, pos).flatMap((r) => { try { return [{ at: r.at, data: JSON.parse(r.json) }]; } catch { return []; } });
+    const hit = rows.find((r) => r.data && r.data.pv === PARSER_VERSION && Date.now() - Date.parse(r.at) < CACHE_DAYS * DAY_MS);
+    if (hit) return { data: hit.data, cached: true };
+    // Tra lại không được (hoặc thiếu nguồn) mà còn bản cũ thì dùng bản cũ, không đóng dấu pv mới lên nó
+    const old = rows[0] && rows[0].data;
+    let data;
+    try { data = await wordTools().dict(w, pos); } catch (e) {
+      if (old) return { data: old, cached: true };
+      throw e;
+    }
+    if (data && data.missing && data.missing.length) return old ? { data: old, cached: true } : { data, cached: false };
+    const stamped = data && { ...data, pv: PARSER_VERSION };
+    cachePut.run(key, pos, JSON.stringify(stamped), new Date().toISOString());
+    return { data: stamped, cached: false };
+  }
+  const DICT_POS = new Set(['', 'n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr']);
+  const askedWord = (url) => String(url.searchParams.get('w') || '').normalize('NFC').trim().slice(0, 80);
+  const mwNet = { fetch: dictNet.fetch, minIntervalMs: dictNet.minIntervalMs };
+  async function apiMw(res, url) {
+    const w = askedWord(url);
+    if (!w) return send(res, 200, { hasKey: mwHasKey(dataDir) });
+    try {
+      return send(res, 200, { word: w, ...(await lookupMw(w, { dataDir, ...mwNet })), hasKey: mwHasKey(dataDir) });
+    } catch (e) {
+      return fail(res, e.status || 502, e instanceof NetError ? e.message : 'không tra được Merriam-Webster');
+    }
+  }
+  async function apiMwAudio(req, res, url) {
+    let buf;
+    try { buf = await fetchMwAudio(url.searchParams.get('f'), mwNet); } catch (e) {
+      return fail(res, e.status || 502, e instanceof NetError ? e.message : 'không tải được âm thanh');
+    }
+    const r = req.headers['if-range'] ? null : parseRange(req.headers.range, buf.length);
+    const base = { 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', ...SECURITY_HEADERS, 'Content-Type': 'audio/mpeg' };
+    if (r === 'unsatisfiable') {
+      res.writeHead(416, { ...base, 'Content-Range': `bytes */${buf.length}`, 'Content-Length': 0 });
+      return res.end();
+    }
+    const body = r ? buf.subarray(r.start, r.end + 1) : buf;
+    res.writeHead(r ? 206 : 200, { ...base, 'Content-Length': body.length, ...(r ? { 'Content-Range': `bytes ${r.start}-${r.end}/${buf.length}` } : {}) });
+    return res.end(body);
+  }
+  async function apiPress(res, url) {
+    const w = askedWord(url);
+    if (!w) return fail(res, 400, 'thiếu từ');
+    try {
+      return send(res, 200, await fetchGovUk(w, { db: h.db, ...mwNet }));
+    } catch (e) {
+      return fail(res, 502, e instanceof NetError ? e.message : 'không tra được GOV.UK');
+    }
   }
   async function apiDict(res, url) {
-    const w = String(url.searchParams.get('w') || '').normalize('NFC').trim().slice(0, 80);
-    const pos = String(url.searchParams.get('pos') || '').slice(0, 5);
+    const w = askedWord(url);
+    const asked = url.searchParams.get('pos') || '';
+    const pos = DICT_POS.has(asked) ? asked : '';
     if (!w) return fail(res, 400, 'thiếu từ');
     const t0 = performance.now();
     const core = loadCore(path.join(root, 'data', 'tu-dien-loi.js'));
@@ -917,8 +970,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
     }
     const t2 = performance.now();
-    const merged = mergeDict({ core: c, wikt: on && on.wikt, vi: on && on.vi, datamuse: on && on.datamuse, pos, retrieved: dayOf() });
-    return send(res, 200, { word: w, coreAvailable: !!core, core: c, online: on, cached, merged }, {
+    const built = buildView({ core: c, wikt: on && on.wikt, vi: on && on.vi, wikidata: on && on.wikidata, pos, word: w,
+      pron: on && on.pron, online: on ? (cached ? 'cache' : 'network') : 'none', missing: (on && on.missing) || [] });
+    // Trần 8192 byte tính cho cả phản hồi: trừ phần bọc { word, cached }
+    const view = trimView(built, 8192 - Buffer.byteLength(JSON.stringify({ word: w, cached, view: 0 }), 'utf8') + 1);
+    return send(res, 200, { word: w, cached, view }, {
       // Đầu mục HTTP chỉ nhận ASCII: none (không gọi mạng) · cache (bộ đệm SQLite) · network
       'Server-Timing': `core;dur=${(t1 - t0).toFixed(1)}, online;desc="${on ? (cached ? 'cache' : 'network') : 'none'}";dur=${(t2 - t1).toFixed(1)}`,
     });
@@ -1309,8 +1365,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     let dictClients = null;
     tools = {
       async dict(w, pos) {
-        dictClients ||= onlineClients({ ...dictNet, datamuseKey: () => readDatamuseKey(fs, path.join(dataDir, '.datamuse-key')) });
-        return (await lookupOnline(dictClients, [{ word: w, pos }])).get(w) || null;
+        dictClients ||= onlineClients(dictNet); // không đưa khoá: máy chủ không gọi Datamuse
+        const core = loadCore(path.join(root, 'data', 'tu-dien-loi.js'));
+        return (await lookupOnline(dictClients, [{ word: w, pos }], { deadlineMs: dictNet.deadlineMs || DEADLINE_MS, core, ipa: true, wikidata: true })).get(w) || null;
       },
       spell: (texts) => worker.check(texts),
       async ipa(w, pos, accent) {

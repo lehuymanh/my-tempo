@@ -23,9 +23,9 @@ const FILES = [
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/dict.js',
+  'js/domain/seed.js', 'js/domain/dict.js', 'js/domain/dict-rank.js',
 ];
-const UI = ['js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js'];
+const UI = ['js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js', 'js/features/shared/dict-engine.js'];
 
 function loadApp({ files = FILES, globals = {} } = {}) {
   const window = { addEventListener() {}, TA_CONTENT: null };
@@ -352,36 +352,46 @@ const SAMPLE = {
   level: { cefr: 'A2', gb: 1089 },
 };
 
-test('Giao diện từ điển: thẻ kết quả (nghĩa chọn được, dạng từ, họ từ, đi với có thanh điểm, ví dụ, nguồn), khối chi tiết, huy hiệu, nhãn mức độ', () => {
+/** view của GET /api/dict (chỉ để hiển thị) dựng từ mẫu trên. */
+const VIEW = {
+  word: 'record', lemma: 'record', tabs: ['n', 'v'], level: { cefr: 'A2', gb: 1089 },
+  pron: { us: '/ˈrekərd/', uk: '/ˈrekɔːd/', ukw: '', safe: false, usSource: 'cmudict', ukSource: 'britfone', byPos: {} },
+  senses: [
+    { pos: 'n', en: SAMPLE.senses[0].en, enSource: 'wiktionary', vi: '', viSource: '', labels: [], example: { en: 'Keep a record of your expenses.', vi: '', source: 'wiktionary' } },
+    { pos: 'n', en: '', enSource: '', vi: SAMPLE.senses[1].vi, viSource: 'vi-wiktionary', labels: [], example: null },
+    { pos: 'v', en: SAMPLE.senses[2].en, enSource: 'oewn', vi: '', viSource: '', labels: [], example: null },
+  ],
+  looseVi: [], extra: { forms: SAMPLE.forms, family: SAMPLE.family, synonyms: SAMPLE.synonyms, antonyms: SAMPLE.antonyms, collocations: SAMPLE.collocations },
+  status: { online: 'full', missing: [] }, also: [],
+};
+
+test('Giao diện từ điển: thẻ kết quả (nghĩa chọn được, dạng từ, họ từ, cụm từ, ví dụ, nguồn), khối chi tiết, huy hiệu, nhãn mức độ', () => {
   const { TA, window } = loadUi();
   const D = TA.dictView;
+  const E = TA.dictEngine;
   const merged = TA.vocab.dictOf({ dict: SAMPLE });
-  const r = { word: 'record', core: { via: 'lemma', lemma: 'record', pron: { us: ['/ˈrekərd/'], uk: ['/ˈrekɔːd/'] } }, merged, online: false };
-  const out = String(D.results(r, { canOnline: true }));
-  const radios = out.match(/<input type="radio"[^>]*>/g) || [];
-  assert.equal(radios.length, 3, 'mỗi nghĩa một ô chọn');
-  assert.ok(radios.every((x) => x.includes(`form="${D.NO_FORM}"`) && /data-dict-sense="\d"/.test(x)), 'ô chọn nghĩa không thuộc form của panel (không lọt vào formValues)');
-  assert.ok(!out.includes('<img'), 'chữ của từ điển được escape');
-  assert.ok(out.includes('&lt;img'));
+  const entry = (word, { view = VIEW, tab = '', ...opts } = {}) => {
+    const panel = E.panel({ mode: 'dialog' });
+    panel.set(E.build(null, word, { view }));
+    if (tab) panel.click({ closest: (sel) => (sel === '[data-de-tab]' ? { dataset: { deTab: tab } } : null) });
+    return String(E.entry(panel, opts));
+  };
+  const out = entry('record', { canOnline: true });
+  assert.ok(!out.includes('<input type="radio"'), 'chọn nghĩa bằng nút, không còn ô chọn');
+  assert.equal((out.match(/data-dict-sense="\d"/g) || []).length, 1, 'tab danh từ: một thẻ nghĩa Việt, nghĩa chỉ có tiếng Anh nằm sau "Xem thêm"');
+  assert.match(out, /data-de-more>Xem thêm \(1 nghĩa\)</);
   const t = text(out);
-  for (const s of ['Từ điển: record', 'n. tiếng Anh a written account of events Wiktionary', 'n. hồ sơ, bản ghi vi.wiktionary', 'records (số nhiều)', 'recorded (quá khứ)',
-    'recording n. · recorder n. WordNet', 'Đồng nghĩa document , register', 'Trái nghĩa erase', 'criminal record', 'Dùng ví dụ này', 'Thêm vào ghi chú',
-    'Mức CEFR A2', 'Phiên âm đối chiếu: Mỹ /ˈrekərd/ CMUdict · Anh /ˈrekɔːd/ Britfone', 'Tra trực tuyến', 'Nguồn và giấy phép']) assert.ok(t.includes(s), `thiếu "${s}" trong: ${t}`);
-  // Nghĩa chỉ có tiếng Anh mang nhãn "tiếng Anh" (2 trong 3 nghĩa của mẫu); nghĩa tiếng Việt không có nhãn
-  assert.equal((out.match(/<span class="dict-lang">tiếng Anh<\/span>/g) || []).length, 2);
-  assert.ok(!t.includes('tiếng Anh hồ sơ'), 'nghĩa tiếng Việt không mang nhãn "tiếng Anh"');
+  for (const s of ['Từ điển: record', 'hồ sơ, bản ghi', 'records (số nhiều)', 'recorded (quá khứ)', 'recording n. · recorder n.',
+    'Đồng nghĩa document , register', 'Trái nghĩa erase', 'criminal record', 'Mỹ /ˈrekərd/', 'Anh /ˈrekɔːd/', 'Tra trực tuyến', 'Nguồn và giấy phép']) assert.ok(t.includes(s), `thiếu "${s}" trong: ${t}`);
   assert.match(out, /<span lang="vi">hồ sơ, bản ghi<\/span>/);
-  assert.match(out, /<span lang="en">a written account of events<\/span>/);
-  assert.match(t, /nghĩa tiếng Anh chỉ điền khi ô Nghĩa còn trống/, 'lời chú của danh sách nghĩa nói rõ nghĩa tiếng Anh chỉ điền vào ô trống');
-  assert.match(out, /role="progressbar"[^>]*aria-valuenow="80"/, 'collocation có điểm: thanh điểm');
-  assert.equal((out.match(/data-dict-colloc="\d"/g) || []).length, 2);
-  assert.ok(!String(D.results({ ...r, online: true }, { canOnline: true })).includes('data-dict-online'), 'đã tra trực tuyến: không còn nút');
-  assert.ok(!String(D.results(r, { canOnline: false })).includes('data-dict-online'), 'mở bằng index.html: không có nút tra trực tuyến');
-  assert.match(text(D.results({ word: 'xyzzy', core: null, merged: null }, { canOnline: true })), /Từ điển trên máy chưa có “ xyzzy ”\. Bấm “Tra trực tuyến”/);
-  assert.equal(D.noteLine(merged, 'forms'), 'Dạng từ: records, recorded, recorded, recording');
-  assert.equal(D.noteLine(merged, 'family'), 'Họ từ: recording (n.), recorder (n.)');
-  assert.equal(D.noteLine(merged, 'synonyms'), 'Đồng nghĩa: document, register');
-  assert.equal(D.noteLine({}, 'forms'), '');
+  assert.equal((out.match(/data-de-colloc="\d"/g) || []).length, 2);
+  // Nghĩa chỉ có tiếng Anh mang nhãn "tiếng Anh", chữ của từ điển được escape
+  const verb = entry('record', { tab: 'v' });
+  assert.match(verb, /<span class="dict-lang">tiếng Anh<\/span>/);
+  assert.ok(!verb.includes('<img') && verb.includes('&lt;img'), 'chữ của từ điển được escape');
+  assert.ok(!entry('record', { canOnline: true, onlineDone: true }).includes('data-dict-online'), 'đã tra trực tuyến: không còn nút');
+  assert.ok(!entry('record', { canOnline: false }).includes('data-dict-online'), 'mở bằng index.html: không có nút tra trực tuyến');
+  assert.match(text(entry('xyzzy', { view: null, canOnline: true })), /Chưa có trong từ điển: bấm “Tra trực tuyến”/);
   // Khối "Từ điển" ở chi tiết từ: gấp sẵn, nghĩa theo từ loại, không lặp họ từ (đã có bảng họ từ)
   const card = { id: 'w1', word: 'record', meaning: 'hồ sơ', dict: merged, srs: TA.srs.newSrs('2026-10-02') };
   const b = text(D.block(card));
@@ -410,38 +420,32 @@ test('Giao diện từ điển: thẻ kết quả (nghĩa chọn được, dạn
   assert.equal(text(V.levelChip(bare)), 'Mức độ: A2 · TSL #412');
 });
 
-test('Chọn nghĩa (planSense): nghĩa chỉ có tiếng Anh chỉ điền vào ô Nghĩa trống và không bao giờ thay chữ đã có; nghĩa tiếng Việt thay chữ người học gõ thì hỏi', () => {
+test('Chọn nghĩa (planFill): ô trống hay chữ máy vừa điền thì điền; ô người học gõ thì gom vào một lần hỏi; nghĩa tiếng Anh đánh dấu meaningLang', () => {
   const { TA } = loadUi();
   const D = TA.dictView;
-  const en = { pos: 'v', en: 'make a record of', source: 'oewn' };
-  const vi = { pos: 'n', vi: 'hồ sơ, bản ghi', source: 'vi-wiktionary' };
-  const both = { pos: 'n', en: 'a record', vi: 'bản ghi', source: 'wiktionary' };
-  const plan = (s, cur, auto) => clone(D.planSense(s, cur, auto));
-  const off = { fillMeaning: false, askMeaning: false, keepMeaning: false, fillPos: false, askPos: false };
+  const E = TA.dictEngine;
+  const en = { pos: 'v', en: 'make a record of' };
+  const vi = { pos: 'n', vi: 'hồ sơ, bản ghi' };
+  const both = { pos: 'n', en: 'a record', vi: 'bản ghi' };
+  const plan = (s, cur, auto, mode) => clone(E.planFill(s, cur, auto, mode));
   // senseOf: ưu tiên tiếng Việt; chỉ có en thì đánh dấu en
   assert.deepEqual(clone(D.senseOf(en)), { text: 'make a record of', en: true });
   assert.deepEqual(clone(D.senseOf(vi)), { text: 'hồ sơ, bản ghi', en: false });
   assert.deepEqual(clone(D.senseOf(both)), { text: 'bản ghi', en: false });
   assert.deepEqual(clone(D.senseOf(null)), { text: '', en: false });
-  // Ô Nghĩa trống: điền cả nghĩa tiếng Anh (có đánh dấu en để hiện gợi ý) lẫn nghĩa tiếng Việt
-  assert.deepEqual(plan(en, { meaning: '', pos: '' }, {}), { ...off, value: 'make a record of', en: true, fillMeaning: true, fillPos: true });
-  assert.deepEqual(plan(vi, { meaning: '  ', pos: '' }, {}), { ...off, value: 'hồ sơ, bản ghi', en: false, fillMeaning: true, fillPos: true });
-  // Chữ người học đã gõ: nghĩa tiếng Anh không bao giờ thay (không hỏi, giữ nguyên); nghĩa tiếng Việt thì hỏi
-  assert.deepEqual(plan(en, { meaning: 'ghi lại', pos: 'v' }, {}), { ...off, value: 'make a record of', en: true, keepMeaning: true });
-  assert.deepEqual(plan(vi, { meaning: 'ghi lại', pos: 'n' }, {}), { ...off, value: 'hồ sơ, bản ghi', en: false, askMeaning: true });
-  assert.deepEqual(plan(en, { meaning: 'make a record of', pos: 'v' }, {}), { ...off, value: 'make a record of', en: true }, 'đã đúng chữ đó: không có gì để thay hay báo');
-  // Chữ vừa điền từ từ điển (người học chưa sửa): nghĩa tiếng Anh thay được nghĩa tiếng Anh tự điền, nhưng không thay nghĩa tiếng Việt tự điền
-  assert.equal(plan(en, { meaning: 'x', pos: '' }, { meaning: 'x', en: true }).fillMeaning, true);
-  assert.deepEqual([plan(en, { meaning: 'x', pos: '' }, { meaning: 'x', en: false }).fillMeaning, plan(en, { meaning: 'x', pos: '' }, { meaning: 'x', en: false }).keepMeaning], [false, true]);
-  assert.deepEqual([plan(vi, { meaning: 'x', pos: '' }, { meaning: 'x', en: true }).fillMeaning, plan(vi, { meaning: 'x', pos: '' }, { meaning: 'x', en: true }).askMeaning], [true, false], 'nghĩa tiếng Việt thay nghĩa tiếng Anh tự điền không cần hỏi');
-  assert.equal(plan(vi, { meaning: 'x đã sửa', pos: '' }, { meaning: 'x', en: true }).askMeaning, true, 'người học đã sửa chữ tự điền: là chữ của họ');
-  // Từ loại: trống hoặc vừa tự điền thì điền; người học đã chọn loại khác thì hỏi; trùng thì thôi
-  assert.deepEqual([plan(en, { meaning: '', pos: 'n' }, {}).fillPos, plan(en, { meaning: '', pos: 'n' }, {}).askPos], [false, true]);
-  assert.deepEqual([plan(en, { meaning: '', pos: 'n' }, { pos: 'n' }).fillPos, plan(en, { meaning: '', pos: 'n' }, { pos: 'n' }).askPos], [true, false]);
-  assert.deepEqual([plan(en, { meaning: '', pos: 'v' }, {}).fillPos, plan(en, { meaning: '', pos: 'v' }, {}).askPos], [false, false]);
-  // Nghĩa không có chữ, không có nghĩa: không điền gì
-  assert.deepEqual(plan({ pos: 'n', source: 'oewn' }, { meaning: '', pos: '' }, {}).fillMeaning, false);
-  assert.equal(plan(null, {}, {}).value, '');
+  // Ô trống: điền hết, nghĩa tiếng Anh kèm meaningLang
+  assert.deepEqual(plan(en, { meaning: '', pos: '' }, {}), { values: { meaning: 'make a record of', pos: 'v' }, fill: ['meaning', 'pos'], ask: [], meaningLang: 'en' });
+  assert.deepEqual(plan(vi, { meaning: '  ', pos: '' }, {}), { values: { meaning: 'hồ sơ, bản ghi', pos: 'n' }, fill: ['meaning', 'pos'], ask: [], meaningLang: '' });
+  // Chữ người học đã gõ: hỏi, kể cả khi nghĩa mới là tiếng Anh
+  assert.deepEqual(plan(en, { meaning: 'ghi lại', pos: 'v' }, {}), { values: { meaning: 'make a record of', pos: 'v' }, fill: [], ask: ['meaning'], meaningLang: 'en' });
+  assert.deepEqual(plan(vi, { meaning: 'ghi lại', pos: 'v' }, {}).ask, ['meaning', 'pos']);
+  // Còn đúng chữ máy vừa điền thì thay không hỏi; người học sửa rồi thì là chữ của họ
+  assert.deepEqual(plan(vi, { meaning: 'x', pos: 'v' }, { meaning: 'x', pos: 'v' }).fill, ['meaning', 'pos']);
+  assert.deepEqual(plan(vi, { meaning: 'x đã sửa', pos: '' }, { meaning: 'x' }).ask, ['meaning']);
+  // Ô đã đúng giá trị, nghĩa không có chữ, không có nghĩa: không làm gì
+  assert.deepEqual(plan(en, { meaning: 'make a record of', pos: 'v' }, {}), { values: { meaning: 'make a record of', pos: 'v' }, fill: [], ask: [], meaningLang: '' });
+  assert.deepEqual(plan({ pos: 'n' }, { meaning: '', pos: 'n' }, {}).fill, []);
+  assert.deepEqual(plan(null, {}, {}), { values: {}, fill: [], ask: [], meaningLang: '' });
 });
 
 /** Phần tử giả đủ cho onMount của panel từ: giá trị, sự kiện, hidden, textContent; querySelector trả phần tử giả theo từng bộ chọn. */
@@ -457,13 +461,14 @@ class FakeEl {
 }
 const settle = () => new Promise((r) => setImmediate(r));
 
-test('Panel từ: chọn nghĩa tiếng Anh chỉ điền khi ô Nghĩa trống (kèm gợi ý, mất khi người học sửa ô), không bao giờ thay nghĩa đã có; nghĩa tiếng Việt thay chữ người học gõ thì hỏi', async () => {
+test('Panel từ: chọn nghĩa điền ô trống và chữ máy vừa điền (kèm gợi ý nghĩa tiếng Anh); chữ người học gõ thì hỏi một lần ba lựa chọn', async () => {
   const { TA } = loadUi({ files: [...FILES, ...UI, 'js/features/shared/forms.js'] });
   const panels = [], toasts = [], asked = [];
   let answer = true;
-  TA.ui = { canSpeak: () => false, panel: (o) => panels.push(o), toast: (m, o) => toasts.push([m, (o && o.type) || 'ok']), confirm: async (o) => { asked.push(o.message); return answer; } };
-  // Tra từ điển cho kết quả mẫu: [0] tiếng Anh (n), [1] tiếng Việt (n), [2] tiếng Anh (v)
-  TA.wordTools.dict = async (word) => ({ word, core: null, merged: TA.vocab.dictOf({ dict: SAMPLE }), online: true });
+  TA.ui = { canSpeak: () => false, panel: (o) => panels.push(o), toast: (m, o) => toasts.push([m, (o && o.type) || 'ok']), confirm: async (o) => { asked.push(o); return answer; } };
+  const view = { ...VIEW, senses: VIEW.senses.map((x) => ({ ...x, example: null })), pron: { byPos: {} } };
+  // Thứ tự thẻ: [0] tiếng Việt (n), [1] tiếng Anh (v), [2] tiếng Anh (n, sau "Xem thêm")
+  TA.wordTools.dict = async (word) => ({ word, core: null, view, online: true, learner: null, sessionEx: [] });
   TA.forms.vocab();
   assert.match(String(panels[0].body), /<p class="field__hint" data-meaning-note hidden aria-live="polite"><\/p>/, 'gợi ý nghĩa tiếng Anh có sẵn trong panel, ẩn');
   const el = new FakeEl();
@@ -473,80 +478,63 @@ test('Panel từ: chọn nghĩa tiếng Anh chỉ điền khi ô Nghĩa trống 
   const dictBox = el.querySelector('[data-dict-box]');
   const note = el.querySelector('[data-meaning-note]');
   const pick = async (i) => {
-    await dictBox.fire('change', { target: { closest: (sel) => (sel === '[data-dict-sense]' ? { dataset: { dictSense: String(i) } } : null) } });
+    await dictBox.fire('click', { target: { closest: (sel) => (sel === '[data-dict-sense]' ? { dataset: { dictSense: String(i) } } : null) } });
     await settle();
   };
   const type = async (v) => { form.meaning.value = v; await form.meaning.fire('input'); };
   const last = () => toasts[toasts.length - 1];
+  const EN_V = SAMPLE.senses[2].en, EN_N = SAMPLE.senses[0].en, VI = SAMPLE.senses[1].vi;
   form.word.value = 'record';
   await el.querySelector('[data-dict-lookup]').fire('click');
-  assert.ok(!dictBox.hidden && dictBox.innerHTML.includes('class="dict-lang"'), 'danh sách nghĩa hiện, nghĩa tiếng Anh có nhãn');
+  assert.ok(!dictBox.hidden && dictBox.innerHTML.includes('data-dict-sense="0"'), 'danh sách nghĩa hiện');
 
-  // Ô trống + nghĩa tiếng Anh: điền, hiện gợi ý "đây là nghĩa tiếng Anh, có thể ghi thêm tiếng Việt"
-  await pick(0);
-  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden], [SAMPLE.senses[0].en, 'n', false]);
-  assert.match(note.textContent, /^Đây là nghĩa tiếng Anh\. Bạn có thể ghi thêm nghĩa tiếng Việt/);
-  assert.deepEqual(last(), ['Đã điền nghĩa tiếng Anh và từ loại', 'ok']);
-  // Chữ vừa tự điền (chưa sửa): chọn nghĩa tiếng Anh khác thì thay, không hỏi
-  await pick(2);
-  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], [SAMPLE.senses[2].en, 'v', false, 0]);
-  // Nghĩa tiếng Việt thay nghĩa tiếng Anh tự điền: không hỏi, gợi ý biến mất
+  // Ô trống + nghĩa tiếng Anh: điền, hiện gợi ý
   await pick(1);
-  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], ['hồ sơ, bản ghi', 'n', true, 0]);
-  assert.deepEqual(last(), ['Đã điền nghĩa và từ loại', 'ok']);
-  // Nghĩa tiếng Anh không đè nghĩa tiếng Việt vừa điền, cũng không hỏi; từ loại vẫn theo nghĩa vừa chọn
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden], [EN_V, 'v', false]);
+  assert.match(note.textContent, /^Đây là nghĩa tiếng Anh\. Bạn có thể ghi thêm nghĩa tiếng Việt/);
+  assert.deepEqual(last(), ['Đã điền nghĩa tiếng Anh, từ loại', 'ok']);
+  // Chữ vừa tự điền (chưa sửa): thay không hỏi; sang nghĩa Việt thì gợi ý biến mất
   await pick(2);
-  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], ['hồ sơ, bản ghi', 'v', true, 0]);
-  assert.deepEqual(last(), ['Đã điền từ loại. Ô Nghĩa giữ nguyên vì đã có chữ', 'ok']);
-
-  // Người học tự gõ nghĩa và chọn từ loại: nghĩa tiếng Anh không bao giờ thay nghĩa (kể cả khi hỏi); chỉ từ loại khác mới hỏi
-  await type('ghi chép');
-  form.pos.value = 'adj'; // người học tự chọn, khác từ loại tự điền ('v') và khác từ loại của nghĩa [0] ('n')
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], [EN_N, 'n', false, 0]);
   await pick(0);
-  assert.equal(asked.length, 1);
-  assert.ok(!/nghĩa “/.test(asked[0]) && /từ loại/.test(asked[0]), `chỉ hỏi về từ loại: ${asked[0]}`);
-  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden], ['ghi chép', 'n', true]);
-  assert.deepEqual(last(), ['Đã điền từ loại. Ô Nghĩa giữ nguyên vì đã có chữ', 'ok']);
-  // Từ loại đã trùng, không có gì để điền: chỉ báo ô Nghĩa giữ nguyên, nghĩa tiếng Anh vẫn nằm trong khối Từ điển khi lưu
-  form.pos.value = 'v';
-  const before = toasts.length;
-  await pick(2);
-  assert.deepEqual([form.meaning.value, form.pos.value, asked.length, toasts.length], ['ghi chép', 'v', 1, before + 1]);
-  assert.deepEqual(last(), ['Ô Nghĩa đã có chữ nên giữ nguyên. Nghĩa tiếng Anh này vẫn được lưu cùng từ, xem ở mục Từ điển.', 'info']);
-  // Nghĩa tiếng Việt thay chữ người học gõ: hỏi; không đồng ý thì giữ nguyên cả nghĩa lẫn từ loại, đồng ý thì thay
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], [VI, 'n', true, 0]);
+
+  // Người học tự gõ nghĩa: một hộp hỏi duy nhất gồm mọi ô sẽ đổi; Huỷ thì không ô nào đổi
+  await type('ghi chép');
   answer = false;
   await pick(1);
-  assert.deepEqual([form.meaning.value, form.pos.value, asked.length], ['ghi chép', 'v', 2]);
-  assert.match(asked[1], /nghĩa “ghi chép” bằng “hồ sơ, bản ghi”/);
+  assert.equal(asked.length, 1);
+  assert.deepEqual([asked[0].confirmLabel, asked[0].altLabel, asked[0].cancelLabel], ['Thay hết', 'Chỉ điền ô trống', 'Huỷ']);
+  assert.ok(asked[0].message.includes('nghĩa “ghi chép”'), asked[0].message);
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden], ['ghi chép', 'n', true]);
+  // Chỉ điền ô trống: ô Nghĩa giữ nguyên, không đặt gợi ý nghĩa tiếng Anh; từ loại máy điền thì vẫn đổi
+  answer = 'alt';
+  await pick(1);
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], ['ghi chép', 'v', true, 2]);
+  // Thay hết
   answer = true;
   await pick(1);
-  assert.deepEqual([form.meaning.value, form.pos.value, asked.length, note.hidden], ['hồ sơ, bản ghi', 'n', 3, true]);
-
-  // Sửa ô Nghĩa sau khi điền nghĩa tiếng Anh: gợi ý biến mất, chữ đã sửa là của người học
-  await type('');
-  await pick(0);
-  assert.deepEqual([form.meaning.value, note.hidden], [SAMPLE.senses[0].en, false]);
-  await type(`${SAMPLE.senses[0].en}; ghi lại`);
+  assert.deepEqual([form.meaning.value, form.pos.value, note.hidden, asked.length], [EN_V, 'v', false, 3]);
+  // Sửa ô Nghĩa sau khi điền: gợi ý biến mất, chữ đã sửa là của người học
+  await type(`${EN_V}; ghi lại`);
   assert.equal(note.hidden, true);
+  answer = false;
   await pick(2);
-  assert.equal(form.meaning.value, `${SAMPLE.senses[0].en}; ghi lại`, 'chữ người học đã sửa không bị nghĩa tiếng Anh tự điền thay');
-  assert.equal(asked.length, 3, 'từ đầu đến cuối chỉ hỏi khi nghĩa tiếng Việt hoặc từ loại sẽ thay chữ của người học');
+  assert.deepEqual([form.meaning.value, asked.length], [`${EN_V}; ghi lại`, 4]);
 });
 
 test('TA.wordTools.dict: lõi trong trang khi offline; /api/dict?online=1 chỉ khi mở bằng Nhip.cmd và được yêu cầu, kết quả qua dictOf, có đệm', async () => {
   const calls = [];
   const fetch = async (url) => {
     calls.push(String(url));
-    return { ok: true, status: 200, json: async () => ({ word: 'record', core: { lemma: 'record', via: 'lemma' }, online: { wikt: {} }, cached: false,
-      merged: { senses: [{ pos: 'n', vi: 'hồ sơ', source: 'vi-wiktionary' }, { pos: 'n', en: 'x', source: 'la' }] } }) };
+    return { ok: true, status: 200, json: async () => ({ word: 'record', cached: false, view: VIEW }) };
   };
   const { TA, window, st } = loadUi({ globals: { fetch } });
   window.TA_DICT_CORE = MINI; // đã nạp: ensureCore không cần trang
   const W = TA.wordTools;
   let r = await W.dict('records', 'n', { online: true });
   assert.equal(calls.length, 0, 'mở bằng index.html: không bao giờ gọi máy chủ');
-  assert.deepEqual([r.core.lemma, r.core.via, r.online], ['record', 'form', false]);
-  assert.deepEqual(clone(r.merged), clone(TA.dict.fromCore('records', 'n', { today: TA.util.todayISO() })));
+  assert.deepEqual([r.core.lemma, r.core.via, r.online, r.view], ['record', 'form', false, null]);
   assert.equal(await W.dict('  '), null);
   TA.storage.mode = 'server';
   assert.equal(W.onlineAllowed(), false, 'mặc định tắt tra trực tuyến');
@@ -554,8 +542,8 @@ test('TA.wordTools.dict: lõi trong trang khi offline; /api/dict?online=1 chỉ 
   assert.equal(calls.length, 0, 'không yêu cầu trực tuyến: chỉ tra lõi');
   r = await W.dict('record', 'n', { online: true });
   assert.deepEqual(calls, ['/api/dict?w=record&pos=n&online=1']);
-  assert.deepEqual(clone(r.merged), { senses: [{ pos: 'n', vi: 'hồ sơ', source: 'vi-wiktionary' }] }, 'qua dictOf: mục nguồn lạ bị bỏ');
-  assert.equal(r.online, true);
+  assert.deepEqual(clone(r.view), VIEW, 'view lấy thẳng từ máy chủ, không đi qua dictOf');
+  assert.deepEqual([r.core.lemma, r.online, r.cached], ['record', true, false]);
   await W.dict('record', 'n', { online: true });
   assert.equal(calls.length, 1, 'đệm trong trang');
   st.settings.dict = { online: true, autoLookup: false };
@@ -567,7 +555,7 @@ test('TA.wordTools.dict: lõi trong trang khi offline; /api/dict?online=1 chỉ 
 test('Panel từ, Cài đặt, trang Nguồn, index.html: nút Tra từ điển, huy hiệu phiên âm, lưu dict và ipa2 đúng từ; mục Từ điển; ghi công đủ nguồn', () => {
   const forms = read('js/features/shared/forms.js');
   assert.match(forms, /data-dict-lookup[^>]*>Tra từ điển</);
-  assert.match(forms, /<div data-dict-box hidden><\/div>/);
+  assert.match(forms, /<div data-dict-box tabindex="-1" hidden><\/div>/);
   assert.match(forms, /data-ipa-check/);
   assert.match(forms, /TA\.dict\.ensureCore\(\)/, 'mở panel từ là nạp lõi (lười)');
   assert.match(forms, /looked && same\(looked\.word, v\.word\) \? TA\.vocab\.dictOf\(/, 'chỉ lưu kết quả tra của đúng từ đang lưu');

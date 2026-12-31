@@ -67,7 +67,7 @@
       speech: defaultSpeech(),
       dictation: { speed: 1, mode: 'full', hints: true, showVideo: false },
       exam: { showEstimate: true, scaleTable: 'pltmax-2024', strict: true },
-      dict: { online: false, autoLookup: false }, // online: tra Wiktionary, Datamuse (gửi từ ra mạng) chỉ khi bật
+      dict: { online: false, autoLookup: false, fillMode: 'vi' }, // online: tra Wiktionary (gửi từ ra mạng) chỉ khi bật; fillMode: điền nghĩa 'vi' | 'en'
       mw: { fab: true, selection: true, site: 'mw' },
       vocabUpgrade: {
         onboarding15s: true,    // bước Làm quen
@@ -166,7 +166,7 @@
       scaleTable: typeof ex.scaleTable === 'string' && SCALE_TABLE_RE.test(ex.scaleTable) ? ex.scaleTable : d.exam.scaleTable,
       strict: bool(ex.strict, d.exam.strict),
     };
-    st.dict = { online: di.online === true, autoLookup: di.autoLookup === true };
+    st.dict = { online: di.online === true, autoLookup: di.autoLookup === true, fillMode: di.fillMode === 'en' ? 'en' : 'vi' };
     st.ai = { composeConsent: obj(st.ai).composeConsent === true, findConsent: obj(st.ai).findConsent === true };
     const mw = obj(st.mw);
     st.mw = { fab: bool(mw.fab, d.mw.fab), selection: bool(mw.selection, d.mw.selection), site: MW_SITES.includes(mw.site) ? mw.site : d.mw.site };

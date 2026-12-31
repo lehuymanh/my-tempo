@@ -840,7 +840,9 @@
 .word-detail__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .word-detail__term { font-family: var(--font-serif); font-size: var(--fs-xl); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .word-detail__emoji { font-size: 1.6rem; line-height: 1; }
-.word-detail__stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--ink-2); }
+.word-detail__stats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); font-size: var(--fs-sm); color: var(--ink-2); }
+.word-detail__more > summary { min-height: 28px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.word-detail__more > * + * { margin-top: var(--sp-3); }
 .word-detail__stats .recall { font-size: var(--fs-sm); }
 .word-detail .family { margin: 0; }
 .word-detail .card-img { align-items: flex-start; }
