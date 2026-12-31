@@ -231,20 +231,43 @@ test('9. thẻ dạng biến đổi → lemma; một thẻ vững thì Vững; t
 });
 
 test('10. nextFive: ba lô đầu, ưu tiên nghĩa Việt, từ liên quan không chung lô (cả hai chiều)', () => {
-  const st = fresh();
-  const lots = [];
-  for (let i = 0; i < 3; i++) {
-    const lot = words(st);
-    lots.push(lot.join(' '));
-    for (const w of lot) card(st, w);
-  }
-  assert.deepEqual(lots, ['vacation client airport memo reservation', 'logical fax sincerely sometime supervisor', 'refund goods workshop downtown deadline']);
-
   const L = P.lists(core);
+  const st = fresh();
+  const seen = new Set();
+  const expectedVi = (pool, skip) => {
+    const picked = [];
+    for (const x of pool) {
+      if (skip.has(x.key)) continue;
+      if (picked.some((w) => P.related(w, x.key, core))) continue;
+      picked.push(x.key);
+      if (picked.length === 5) break;
+    }
+    return picked;
+  };
+  const viPool = L.tsl.filter((x) => viWord(x.key));
+  for (let i = 0; i < 3; i++) {
+    const lotFull = P.nextFive(st, { core, learner });
+    const lot = lotFull.map((x) => x.word);
+    assert.equal(lot.length, 5);
+    assert.ok(lotFull.every((x) => x.hasVi === true));
+    assert.deepEqual(j(lot), expectedVi(viPool, seen));
+    for (let a = 0; a < lot.length; a++) {
+      assert.ok(!seen.has(lot[a]));
+      for (let b = a + 1; b < lot.length; b++) assert.ok(!P.related(lot[a], lot[b], core));
+    }
+    for (const w of lot) { seen.add(w); card(st, w); }
+  }
+
   const allVi = fresh();
   for (const x of L.tsl) if (viWord(x.key)) know(allVi, x.key);
   const rest = P.nextFive(allVi, { core, learner });
-  assert.deepEqual(j(rest.map((x) => `${x.word} (${x.rank})`)), ['mister (1)', 'e-book (4)', "o'clock (10)", 'résumé (26)', 'instructor (90)']);
+  const noViExpected = [];
+  for (const x of L.tsl.filter((y) => !viWord(y.key))) {
+    if (noViExpected.some((y) => P.related(y.key, x.key, core))) continue;
+    noViExpected.push(x);
+    if (noViExpected.length === 5) break;
+  }
+  assert.deepEqual(j(rest.map((x) => `${x.word} (${x.rank})`)), noViExpected.map((x) => `${x.key} (${x.rank})`));
   assert.ok(rest.every((x) => x.hasVi === false));
 
   assert.ok(P.related('receipt', 'reception', core) && P.related('reception', 'receipt', core));
@@ -276,9 +299,12 @@ test('11. addWords: 4/5 → 4 thẻ mới; nghĩa gõ không meaningLang, để 
     const c = card(st, `zz${i}`);
     Object.assign(c.srs, { reps: 1, interval: 1, last: '2020-01-01', due: '2020-01-02' });
   }
+  const L = P.lists(core);
+  const noVi = L.tsl.filter((x) => !viWord(x.key) && Object.values(core.w[x.key]?.g || {}).some((a) => a.length)).slice(0, 2).map((x) => x.key);
+  assert.equal(noVi.length, 2);
   const before = st.vocab.length;
-  const picks = ['vacation', 'mister', 'instructor', 'client'];
-  const rows = picks.map((w, i) => ({ word: w, fill: { ...fillOf(st, w, i === 1 ? 'ông' : ''), source: { exerciseId: 'e' }, tags: ['lỗi sai'] } }));
+  const picks = ['vacation', noVi[0], noVi[1], 'client'];
+  const rows = picks.map((w, i) => ({ word: w, fill: { ...fillOf(st, w, i === 1 ? 'nghĩa tự gõ' : ''), source: { exerciseId: 'e' }, tags: ['lỗi sai'] } }));
   const ids = P.addWords(st, rows, { today: TODAY, core });
   assert.equal(ids.length, 4);
   assert.equal(st.vocab.length, before + 4);
@@ -289,9 +315,9 @@ test('11. addWords: 4/5 → 4 thẻ mới; nghĩa gõ không meaningLang, để 
   }
   const by = Object.fromEntries(made.map((c) => [c.word, c]));
   assert.equal(by.vacation.meaningLang, undefined);
-  assert.equal(by.mister.meaning, 'ông');
-  assert.equal(by.mister.meaningLang, undefined);
-  assert.equal(by.instructor.meaningLang, 'en');
+  assert.equal(by[noVi[0]].meaning, 'nghĩa tự gõ');
+  assert.equal(by[noVi[0]].meaningLang, undefined);
+  assert.equal(by[noVi[1]].meaningLang, 'en');
   assert.equal(TA.srs.buildQueue(st, { today: TODAY }).hold, 'backlog');
   assert.equal(P.addWords(st, rows, { today: TODAY, core }).length, 0);
   assert.equal(P.addWords(st, [{ word: 'memos', fill: {} }, { word: 'memo', fill: {} }], { today: TODAY, core }).length, 1);
@@ -413,7 +439,8 @@ test('hộp học 5 từ: chưa bấm Thêm thì không ghi; thêm đúng từ �
   el.querySelector('[data-vn-pick="4"]').checked = false;
   el.querySelector('[data-vn-add]').fire('click', { detail: 1 });
   assert.equal(u.updates(), 1);
-  assert.deepEqual(j(u.st.vocab.map((v) => v.word)), ['vacation', 'client', 'airport', 'memo']);
+  const expected4 = j(P.nextFive(fresh(), { core, learner }).slice(0, 4).map((x) => x.word));
+  assert.deepEqual(j(u.st.vocab.map((v) => v.word)), expected4);
   assert.ok(u.opened().closed);
   assert.match(u.toasts.at(-1), /Đã thêm 4 từ/);
 });

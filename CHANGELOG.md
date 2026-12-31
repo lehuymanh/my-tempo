@@ -6,6 +6,9 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Từ điển học tập TOEIC (lô thử 50 từ `v7-4`)
+- Bổ sung 50 từ TOEIC tần suất cao (13 từ mẫu công sở + 37 từ TSL hạng 1–123) kèm nghĩa tiếng Việt, câu ví dụ ngữ cảnh TOEIC, cụm từ đi kèm và lưu ý sử dụng vào `data/tu-dien-hoc-tap.js` (tổng 150 từ, 274 câu ví dụ; 0 lỗi GDEX).
+
 ### Ngày thi, phím nghe và hỗ trợ đọc (Pha 4)
 - Còn không quá 30 ngày tới ngày thi thì bớt thẻ mới (7 ngày cuối: không thêm), đưa từ sai và từ khó lên trước, có mẫu lọc **Lỗi hay gặp**; nút **Tắt điều chỉnh** và công tắc trong Cài đặt.
 - Phím nghe một tay `A` `S` `D` `Q` (kèm bốn nút) ở chép chính tả, đọc theo và xem lại đề; không có khi thi.
