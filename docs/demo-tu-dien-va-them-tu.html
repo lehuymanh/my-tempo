@@ -1,0 +1,3320 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Demo Trước ↔ Sau: Từ điển &amp; Thêm từ vựng — Nhịp</title>
+<style>
+/* Phông Be Vietnam Pro nội bộ (đường dẫn tương đối, 10/10 tệp cốt lõi, không gọi mạng) */
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 100 500;
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Arial");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 600;
+  src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 700 900;
+  src: local("Segoe UI Bold"), local("SegoeUI-Bold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Cascadia Mono"), local("Consolas"), local("SF Mono"), local("Menlo"), local("Courier New");
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/* Token sáng/tối chuẩn từ css/tokens.css (+ --diff-del-* / --diff-ins-*) */
+:root {
+  color-scheme: light;
+  --bg: #f7f6f2;
+  --bg-grid: rgb(60 55 40 / 0.028);
+  --surface: #ffffff;
+  --surface-2: #f3f2ed;
+  --surface-3: #ebe9e2;
+  --line: #e7e4dc;
+  --line-strong: #d7d3c8;
+  --field-border: #8f8b80;
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --ink-3: #60656d;
+  --ink-4: #9a9ea5;
+
+  --accent-50: #eef7f3;
+  --accent-100: #d6ede4;
+  --accent-200: #acdac9;
+  --accent-300: #74c0a7;
+  --accent-400: #36a084;
+  --accent-500: #0f8a70;
+  --accent-600: #0f7a63;
+  --accent-700: #0d6a56;
+  --accent-800: #0b5445;
+  --accent: var(--accent-600);
+  --accent-ink: #ffffff;
+  --accent-soft: var(--accent-50);
+  --accent-text: var(--accent-700);
+  --selection: var(--accent-100);
+
+  --danger: #ac4630;
+  --danger-soft: #fbece7;
+  --on-danger: #ffffff;
+  --warn: #8c5c0e;
+  --warn-soft: #fbf2df;
+  --info: #3b5ba5;
+  --info-soft: #ebf0fa;
+  --good: var(--accent-700);
+  --good-soft: var(--accent-50);
+
+  --diff-del-bg: var(--danger-soft);
+  --diff-del-ink: var(--danger);
+  --diff-ins-bg: var(--good-soft);
+  --diff-ins-ink: var(--good);
+
+  --toast-ok: #7fd8bd;
+  --toast-err: #f3a08c;
+  --scrim: rgb(20 18 12 / 0.34);
+  --shade: #000000;
+  --paper: #ffffff;
+  --track: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  --chevron-color: #60656d;
+
+  --viz-1: #0f8a70;
+  --viz-2: #c96f1c;
+  --viz-grid: #ebe9e2;
+  --viz-axis: #cfcbc0;
+
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ipa: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.3125rem;
+  --fs-2xl: 1.75rem;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  --shadow-1: 0 1px 0 rgb(60 50 30 / 0.04), 0 1px 2px rgb(60 50 30 / 0.06);
+  --shadow-2: 0 1px 2px rgb(60 50 30 / 0.05), 0 8px 24px -12px rgb(60 50 30 / 0.18);
+  --shadow-3: 0 2px 6px rgb(60 50 30 / 0.06), 0 24px 48px -20px rgb(60 50 30 / 0.28);
+  --ring: 0 0 0 3px rgb(15 122 99 / 0.28);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 280ms;
+
+  --z-header: 10;
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131517;
+    --bg-grid: rgb(255 255 255 / 0.025);
+    --surface: #1b1d1f;
+    --surface-2: #222528;
+    --surface-3: #2a2d31;
+    --line: #2c3034;
+    --line-strong: #3a3f44;
+    --field-border: #6b7178;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --ink-3: #9aa0a6;
+    --ink-4: #6f757c;
+    --accent-soft: rgb(47 176 143 / 0.12);
+    --accent: #2cb08f;
+    --accent-ink: #0b1411;
+    --accent-text: #5fcbad;
+    --selection: rgb(44 176 143 / 0.35);
+    --danger: #ea8c75;
+    --danger-soft: rgb(226 124 99 / 0.12);
+    --on-danger: #1b0f0b;
+    --warn: #d9a44a;
+    --warn-soft: rgb(217 164 74 / 0.12);
+    --info: #8aa6e6;
+    --info-soft: rgb(138 166 230 / 0.12);
+    --good: #2cb08f;
+    --good-soft: rgb(47 176 143 / 0.12);
+    --diff-del-bg: rgb(226 124 99 / 0.18);
+    --diff-del-ink: #f3a08c;
+    --diff-ins-bg: rgb(47 176 143 / 0.18);
+    --diff-ins-ink: #5fcbad;
+    --toast-ok: #0d6a56;
+    --toast-err: #b24a33;
+    --scrim: rgb(0 0 0 / 0.55);
+    --chevron-color: #9aa0a6;
+    --viz-1: #1f9f80;
+    --viz-2: #d57a2c;
+    --viz-grid: #2a2d31;
+    --viz-axis: #3a3f44;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+    --shadow-3: 0 2px 8px rgb(0 0 0 / 0.4), 0 28px 56px -20px rgb(0 0 0 / 0.7);
+    --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131517;
+  --bg-grid: rgb(255 255 255 / 0.025);
+  --surface: #1b1d1f;
+  --surface-2: #222528;
+  --surface-3: #2a2d31;
+  --line: #2c3034;
+  --line-strong: #3a3f44;
+  --field-border: #6b7178;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --ink-3: #9aa0a6;
+  --ink-4: #6f757c;
+  --accent-soft: rgb(47 176 143 / 0.12);
+  --accent: #2cb08f;
+  --accent-ink: #0b1411;
+  --accent-text: #5fcbad;
+  --selection: rgb(44 176 143 / 0.35);
+  --danger: #ea8c75;
+  --danger-soft: rgb(226 124 99 / 0.12);
+  --on-danger: #1b0f0b;
+  --warn: #d9a44a;
+  --warn-soft: rgb(217 164 74 / 0.12);
+  --info: #8aa6e6;
+  --info-soft: rgb(138 166 230 / 0.12);
+  --good: #2cb08f;
+  --good-soft: rgb(47 176 143 / 0.12);
+  --diff-del-bg: rgb(226 124 99 / 0.18);
+  --diff-del-ink: #f3a08c;
+  --diff-ins-bg: rgb(47 176 143 / 0.18);
+  --diff-ins-ink: #5fcbad;
+  --toast-ok: #0d6a56;
+  --toast-err: #b24a33;
+  --scrim: rgb(0 0 0 / 0.55);
+  --chevron-color: #9aa0a6;
+  --viz-1: #1f9f80;
+  --viz-2: #d57a2c;
+  --viz-grid: #2a2d31;
+  --viz-axis: #3a3f44;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 2px 8px rgb(0 0 0 / 0.4), 0 28px 56px -20px rgb(0 0 0 / 0.7);
+  --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--bg);
+  background-image: linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+                    linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  overflow-x: hidden;
+}
+::selection { background: var(--selection); }
+h1, h2, h3, h4, p, ul, ol, dl, dt, dd { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+code, .mono { font-family: var(--font-mono); font-size: 0.875em; }
+.ipa { font-family: var(--font-ipa); color: var(--ink-3); font-size: var(--fs-sm); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+.subtle { color: var(--ink-2); }
+.small { font-size: var(--fs-sm); }
+.xs { font-size: var(--fs-xs); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Chuyển động Emil: ease-out, <= 280 ms, chỉ transform/opacity, scale(0.97) */
+.btn, .chip-btn, .tab-btn, .seg-btn, .pos-tab, .word-hit, .toggle-row, .src-switch {
+  transition: transform var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+.btn:active, .chip-btn:active, .tab-btn:active, .seg-btn:active, .pos-tab:active, .word-hit:active, .src-switch:active {
+  transform: scale(0.97);
+}
+@keyframes enterSoft {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sheetUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scenario.is-active { animation: enterSoft var(--dur-2) var(--ease-out); }
+
+/* ---------- Thanh đỉnh ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  flex-shrink: 0;
+}
+.brand-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.brand-sub {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
+  white-space: nowrap;
+}
+.demo-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.tab-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tab-btn[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  font-weight: 600;
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.seg-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: calc(var(--r-sm) - 2px);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-1);
+  font-weight: 600;
+}
+
+/* ---------- Bố cục chính ---------- */
+.page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.intro-strip {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.intro-strip h1 {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.scenario {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+.scenario.is-active,
+.page.is-all .scenario {
+  display: flex;
+}
+.scenario-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.scenario-head h2 {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.scenario-head p {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  margin-top: 2px;
+  max-width: 78ch;
+}
+
+/* Khung so sánh Trước ↔ Sau */
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.48fr);
+  gap: 16px;
+  align-items: start;
+}
+.page[data-view="before"] .compare { grid-template-columns: minmax(0, 1fr); }
+.page[data-view="before"] .col-after { display: none; }
+.page[data-view="after"] .compare { grid-template-columns: minmax(0, 1fr); }
+.page[data-view="after"] .col-before { display: none; }
+
+/* Khung mô phỏng 375 px */
+.page.is-mobile .compare {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.page.is-mobile .col-panel {
+  width: 375px;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.col-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+.col-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.col-bar--before {
+  border-left: 3px solid var(--diff-del-ink);
+  color: var(--diff-del-ink);
+  background: color-mix(in srgb, var(--diff-del-bg) 55%, var(--surface-2));
+}
+.col-bar--after {
+  border-left: 3px solid var(--accent);
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-2));
+}
+.col-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.col-body * { min-width: 0; }
+
+/* ---------- Nút, chip, nhãn, ô nhập ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.btn-sm { min-height: 28px; padding: 3px 9px; font-size: var(--fs-xs); }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.btn-danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+  font-weight: 600;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.btn:disabled { opacity: 0.48; cursor: not-allowed; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip--accent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.chip--warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 28%, transparent);
+  color: var(--warn);
+}
+.chip--danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+  color: var(--danger);
+}
+.chip--info {
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--info) 28%, transparent);
+  color: var(--info);
+}
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip-btn[aria-pressed="true"],
+.chip-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.input, .select, .textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--field-border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.select {
+  appearance: none;
+  padding-right: 28px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--chevron-color) 50%),
+    linear-gradient(135deg, var(--chevron-color) 50%, transparent 50%);
+  background-position: right 13px center, right 8px center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.textarea { resize: vertical; min-height: 60px; line-height: 1.45; }
+.input-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.input-row > .input { flex: 1 1 auto; }
+.word-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.word-picker-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* ---------- Hộp thông báo / cảnh báo ---------- */
+.notice {
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.notice--warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+  color: var(--warn);
+}
+.notice--info {
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--info) 28%, transparent);
+  color: var(--info);
+}
+.notice--danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  color: var(--danger);
+}
+.notice--good {
+  background: var(--good-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--good);
+}
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-xs);
+}
+.undo-bar .btn-sm {
+  background: transparent;
+  color: var(--toast-ok);
+  border-color: color-mix(in srgb, var(--toast-ok) 50%, transparent);
+}
+.conflict-box {
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--r-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.conflict-box p { font-size: var(--fs-xs); color: var(--ink); }
+.conflict-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- Kịch bản 1: Trước (11 khối chồng cũ) ---------- */
+.old-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.old-blk {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.old-blk-tag {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--diff-del-ink);
+  background: var(--diff-del-bg);
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+  margin-bottom: 3px;
+}
+.old-sense-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+.old-sense-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--ink-2);
+}
+.old-meter {
+  display: inline-block;
+  width: 34px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  vertical-align: middle;
+  overflow: hidden;
+}
+.old-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--ink-4);
+}
+.old-facts {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+.old-facts dt { font-weight: 600; color: var(--ink-3); }
+.old-facts dd { color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* ---------- Kịch bản 1: Sau (2 cột trên desktop, 1 cột ở 375 px) ---------- */
+.s1-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 14px;
+  align-items: start;
+}
+.page.is-mobile .s1-grid { grid-template-columns: 1fr; }
+.engine-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.engine-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.engine-word {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.src-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.src-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.src-switch[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-1);
+}
+.pos-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pos-tab {
+  min-height: 28px;
+  min-width: 38px;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.pos-tab[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.ipa-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.sense-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sense-card.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+.sense-vi { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); line-height: 1.35; }
+.sense-en { display: block; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
+.sense-ex {
+  display: block;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent-300);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sense-ex mark, .quote-text mark {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.sense-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.details-box {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  padding: 8px 10px;
+  font-size: var(--fs-xs);
+}
+.details-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-2);
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.details-box summary::before { content: "▸"; font-size: 1.1rem; line-height: 1; color: var(--ink-2); }
+.details-box[open] summary::before { content: "▾"; }
+.details-box summary::-webkit-details-marker { display: none; }
+.details-box[open] summary { margin-bottom: 8px; }
+.chip-list { display: flex; flex-wrap: wrap; gap: 5px; }
+
+/* Thẻ Merriam-Webster riêng biệt (KHÔNG đổi màu logo ở chế độ tối) */
+.mw-card {
+  border: 1px solid color-mix(in srgb, #1d3f72 35%, var(--line));
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mw-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mw-logo {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  display: block;
+}
+.mw-entry {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+}
+.form-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pos-meaning-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 6px;
+}
+.form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Kịch bản 2: Trích đoạn & Dán câu báo ---------- */
+.quote-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quote-text {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  line-height: 1.5;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent-300);
+  overflow-wrap: anywhere;
+}
+.quote-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.fake-link {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  min-width: 24px;
+  max-width: 100%;
+  padding: 3px 0;
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.paste-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px;
+  gap: 8px;
+}
+.page.is-mobile .paste-grid { grid-template-columns: 1fr; }
+
+/* ---------- Kịch bản 3: 3 tầng Anh–Việt & 8 lỗi parser ---------- */
+.tier-box {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.sense-pair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+}
+.score-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+}
+.score-pill.is-top {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.score-pill.is-low {
+  background: var(--diff-del-bg);
+  border-color: transparent;
+  color: var(--diff-del-ink);
+}
+.parser-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.page.is-mobile .parser-list { grid-template-columns: 1fr; }
+.parser-item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* ---------- Kịch bản 4: Reading passage + Popover / Bottom Sheet ---------- */
+.reading-stage {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 16px;
+  min-height: 410px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.page.is-mobile .reading-stage {
+  min-height: 520px;
+  padding-bottom: 18px;
+  overflow: hidden;
+}
+.reading-doc {
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 14px;
+}
+.word-hit {
+  display: inline-block;
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  border-bottom: 1.5px solid var(--accent);
+  line-height: 1.45;
+  min-height: 24px;
+}
+.word-hit.is-known {
+  background: var(--surface-3);
+  color: var(--ink-2);
+  border-bottom-color: var(--line-strong);
+}
+.word-hit.is-locked {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 400;
+  border-bottom: 0;
+  padding: 0;
+  cursor: text;
+}
+.popover-card {
+  width: 100%;
+  max-width: 440px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.popover-card.is-entering { animation: enterSoft var(--dur-1) var(--ease-out); }
+.page.is-mobile .popover-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  display: flex;
+  align-items: flex-end;
+  z-index: var(--z-overlay);
+}
+.page.is-mobile .popover-card {
+  max-width: 100%;
+  width: 100%;
+  max-height: 70%;
+  overflow-y: auto;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.page.is-mobile .popover-card.is-entering { animation: sheetUp var(--dur-2) var(--ease-out); }
+.sheet-grab {
+  display: none;
+  width: 38px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  margin: 0 auto 4px;
+}
+.page.is-mobile .sheet-grab { display: block; }
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-2);
+}
+
+/* ---------- Kịch bản 5: Cài đặt & Bảng .table--cards ---------- */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.toggle-row input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.key-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.page.is-mobile .key-status-grid { grid-template-columns: 1fr; }
+.key-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.table-wrap { width: 100%; overflow-x: auto; }
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.table th, .table td {
+  padding: 9px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table th {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.table tr:last-child td { border-bottom: 0; }
+.page.is-mobile .table--cards thead { display: none; }
+.page.is-mobile .table--cards,
+.page.is-mobile .table--cards tbody,
+.page.is-mobile .table--cards tr,
+.page.is-mobile .table--cards td {
+  display: block;
+  width: 100%;
+}
+.page.is-mobile .table--cards { border: 0; background: transparent; }
+.page.is-mobile .table--cards tr {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  margin-bottom: 8px;
+  padding: 4px 0;
+}
+.page.is-mobile .table--cards td {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px dashed var(--line);
+}
+.page.is-mobile .table--cards td:last-child { border-bottom: 0; }
+.page.is-mobile .table--cards td::before {
+  content: attr(data-label);
+  font-weight: 600;
+  color: var(--ink-3);
+  flex: 0 0 38%;
+}
+.page.is-mobile .table--cards td.td-main {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.page.is-mobile .table--cards td.td-main::before { content: none; }
+
+/* ---------- Toast ---------- */
+.toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+}
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  box-shadow: var(--shadow-2);
+  animation: enterSoft var(--dur-1) var(--ease-out);
+}
+.toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--toast-ok);
+  flex-shrink: 0;
+}
+
+/* ---------- Hover chỉ trên thiết bị có chuột ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .tab-btn:hover:not([aria-selected="true"]) { background: var(--surface-2); color: var(--ink); }
+  .btn:hover:not(:disabled):not(.btn-primary):not(.btn-danger) { background: var(--surface-2); border-color: var(--ink-4); }
+  .btn-primary:hover:not(:disabled) { opacity: 0.92; }
+  .chip-btn:hover:not([aria-pressed="true"]):not(.is-active) { background: var(--surface-2); }
+  .pos-tab:hover:not([aria-selected="true"]) { background: var(--surface-2); }
+  .word-hit:hover:not(.is-locked) { opacity: 0.85; }
+}
+
+/* ---------- Responsive thực ---------- */
+@media (max-width: 980px) {
+  .compare { grid-template-columns: minmax(0, 1fr); }
+  .s1-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .topbar { position: static; }
+  .parser-list { grid-template-columns: 1fr; }
+  .key-status-grid { grid-template-columns: 1fr; }
+  .paste-grid { grid-template-columns: 1fr; }
+
+  .topbar-inner { padding: 8px 12px; gap: 6px; }
+  .topbar-row:first-child, .seg--device { display: none; }
+  .tab-btn { min-height: 28px; padding: 3px 8px; }
+  .page { padding: 14px 12px 72px; gap: 16px; }
+  .intro-strip h1 { font-size: var(--fs-lg); }
+  .intro-strip .demo-pill--page { display: inline-flex; margin-top: 8px; white-space: normal; }
+  .intro-side { width: 100%; justify-content: space-between; }
+
+  /* Ngăn kéo đáy thật: nền cố định theo khung nhìn nên 70% là 70% màn hình. */
+  .reading-stage { min-height: 0; padding: 12px; }
+  .page:not(.is-all) .popover-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    display: flex;
+    align-items: flex-end;
+    z-index: var(--z-overlay);
+  }
+  .page:not(.is-all) .popover-card {
+    max-width: 100%;
+    width: 100%;
+    max-height: 70%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .page:not(.is-all) .popover-card.is-entering { animation: sheetUp var(--dur-2) var(--ease-out); }
+  .page:not(.is-all) .sheet-grab { display: block; }
+}
+@media (max-width: 640px) {
+  .table--cards thead { display: none; }
+  .table--cards, .table--cards tbody, .table--cards tr, .table--cards td { display: block; width: 100%; }
+  .table--cards { border: 0; background: transparent; }
+  .table--cards tr { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); margin-bottom: 8px; padding: 4px 0; }
+  .table--cards td { display: flex; gap: 10px; padding: 6px 10px; border-bottom: 1px dashed var(--line); }
+  .table--cards td:last-child { border-bottom: 0; }
+  .table--cards td::before { content: attr(data-label); font-weight: 600; color: var(--ink-3); flex: 0 0 38%; }
+  .table--cards td.td-main { display: block; font-weight: 700; color: var(--ink); background: var(--surface-2); }
+  .table--cards td.td-main::before { content: none; }
+}
+
+/* ---------- Khối dùng chung của bản tinh gọn ---------- */
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.input-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+.intro-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.demo-pill--page { display: none; }
+.meta-line { display: block; font-size: var(--fs-xs); color: var(--ink-3); }
+.quotes { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.quotes-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ogl { font-size: var(--fs-xs); color: var(--ink-3); }
+.old-radio { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 4px; border: 1px solid var(--field-border); border-radius: 50%; }
+.old-hit { background: var(--diff-del-bg); padding: 0 3px; border-radius: 3px; }
+.reading-line { margin-bottom: 6px; }
+.lookup-word { font-size: var(--fs-lg); }
+.popover-card > * { flex-shrink: 0; }
+.sense-pick { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.sense-foot .meta-line { flex: 1 1 140px; }
+.src-name { white-space: nowrap; }
+.pron { display: inline-flex; align-items: center; gap: 6px; }
+.quote-who { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; min-width: 0; }
+.btn-close { width: 32px; min-height: 32px; padding: 0; font-size: 1rem; line-height: 1; flex: 0 0 auto; }
+.lookup-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+[tabindex="-1"]:focus { outline: none; }
+.check-chip { cursor: pointer; }
+.check-chip input { width: 24px; height: 24px; margin: 0; accent-color: var(--danger); }
+.lookup-foot {
+  position: sticky;
+  bottom: -12px;
+  margin: 0 -12px -12px;
+  padding: 8px 12px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.tech-notes p { margin-top: 4px; color: var(--ink-2); }
+.parser-list + .tech-notes { margin-top: 4px; }
+#sec-s1 .col-after { container-type: inline-size; }
+@container (max-width: 680px) {
+  .s1-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Giảm chuyển động ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Chế độ In ---------- */
+@media print {
+  .topbar, .toast-host, .no-print { display: none !important; }
+  body { background: #ffffff !important; color: #1b1e21 !important; }
+  .page { max-width: none; padding: 0; gap: 16px; }
+  .scenario { display: flex !important; break-inside: avoid-page; page-break-inside: avoid; }
+  .col-panel { box-shadow: none !important; border-color: #d7d3c8 !important; }
+  .old-stack { max-height: none; overflow: visible; }
+  .compare { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.48fr); }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <div>
+          <div class="brand-title">Từ điển và Thêm từ: trước, sau</div>
+          <div class="brand-sub">So bản đang dùng với bản thiết kế mới</div>
+        </div>
+      </div>
+      <span class="demo-pill">Dữ liệu mẫu minh hoạ — không ghi vào sổ thật</span>
+    </div>
+
+    <div class="topbar-row">
+      <nav class="tabs" role="tablist" aria-label="Năm kịch bản demo" id="scenarioTabs">
+        <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="s1">Thêm từ nhanh</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="s2">Câu trích</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="s3">Anh–Việt</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="s4">Ô tra khi đọc</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="s5">Cài đặt &amp; chốt</button>
+      </nav>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Chế độ so sánh">
+          <button type="button" class="seg-btn" data-view="both" aria-pressed="true">Song song</button>
+          <button type="button" class="seg-btn" data-view="before" aria-pressed="false">Chỉ Trước</button>
+          <button type="button" class="seg-btn" data-view="after" aria-pressed="false">Chỉ Sau</button>
+        </div>
+        <div class="seg seg--device" role="group" aria-label="Khổ màn hình">
+          <button type="button" class="seg-btn" data-device="desktop" aria-pressed="true">Máy tính</button>
+          <button type="button" class="seg-btn" data-device="mobile" aria-pressed="false">375 px</button>
+        </div>
+        <div class="seg" role="group" aria-label="Giao diện sáng hoặc tối">
+          <button type="button" class="seg-btn" data-theme-set="light" aria-pressed="true">Sáng</button>
+          <button type="button" class="seg-btn" data-theme-set="dark" aria-pressed="false">Tối</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page" id="pageRoot" data-view="both">
+  <div class="intro-strip">
+    <div>
+      <h1>Từ điển và Thêm từ: bản mới</h1>
+      <p class="small subtle">Lấy nghĩa một chạm, câu trích do bạn dán hoặc lấy từ GOV.UK, Merriam-Webster chỉ để xem. Đã chốt phương án A cho cả 4 câu hỏi (2026-12-31).</p>
+      <p class="small subtle">Nghĩa và câu ví dụ là mẫu; tên nguồn cho biết bản thật lấy ở đâu. Riêng câu GOV.UK là câu thật.</p>
+      <span class="demo-pill demo-pill--page">Dữ liệu mẫu minh hoạ — không ghi vào sổ thật</span>
+    </div>
+    <div class="intro-side">
+      <div class="status-bar" id="globalStatusBar"></div>
+      <button type="button" class="btn btn-sm no-print" id="btnAllPrint" title="Hiện cả 5 kịch bản để xem hoặc in">Xem tất cả / In</button>
+    </div>
+  </div>
+
+  <!-- ========== KỊCH BẢN 1 ========== -->
+  <section class="scenario is-active" id="sec-s1" data-scenario="s1" aria-label="Thêm từ mới, lấy nghĩa một chạm">
+    <div class="scenario-head">
+      <div>
+        <h2>Thêm từ mới, lấy nghĩa một chạm</h2>
+        <p>Mở ra chỉ thấy 3 nghĩa. Bấm <strong>Chọn nghĩa này</strong> để điền Nghĩa, Từ loại, Ví dụ và phiên âm. Ô nào bạn đã gõ tay thì Nhịp hỏi trước, và hoàn tác được trong 8 giây.</p>
+      </div>
+    </div>
+    <div class="compare">
+      <article class="col-panel col-before">
+        <div class="col-bar col-bar--before">
+          <span>Trước · bản đang dùng</span>
+          <span>31–33 nghĩa · 11 câu ví dụ · 4–8 cú bấm</span>
+        </div>
+        <div class="col-body" id="s1Before"></div>
+      </article>
+      <article class="col-panel col-after">
+        <div class="col-bar col-bar--after">
+          <span>Sau · thiết kế mới</span>
+          <span>Tối đa 3 nghĩa · mỗi nghĩa 1 câu</span>
+        </div>
+        <div class="col-body" id="s1After"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========== KỊCH BẢN 2 ========== -->
+  <section class="scenario" id="sec-s2" data-scenario="s2" aria-label="Câu trích từ báo, bài học và GOV.UK">
+    <div class="scenario-head">
+      <div>
+        <h2>Câu trích: bạn dán, bài học, GOV.UK</h2>
+        <p>Khi tra chỉ hiện 1 câu trích, mở hết tối đa 2. Câu bạn dán đứng trước, rồi câu trong bài học, cuối cùng là GOV.UK. GOV.UK là văn bản chính phủ Anh, không phải báo.</p>
+      </div>
+    </div>
+    <div class="compare">
+      <article class="col-panel col-before">
+        <div class="col-bar col-bar--before">
+          <span>Trước · bản đang dùng</span>
+          <span>11 câu ví dụ, không lọc</span>
+        </div>
+        <div class="col-body" id="s2Before"></div>
+      </article>
+      <article class="col-panel col-after">
+        <div class="col-bar col-bar--after">
+          <span>Sau · thiết kế mới</span>
+          <span>1 câu, mở hết 2 câu</span>
+        </div>
+        <div class="col-body" id="s2After"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========== KỊCH BẢN 3 ========== -->
+  <section class="scenario" id="sec-s3" data-scenario="s3" aria-label="Nghĩa tiếng Việt từ nguồn mở">
+    <div class="scenario-head">
+      <div>
+        <h2>Nghĩa tiếng Việt từ nguồn mở</h2>
+        <p>Bản đang dùng trả 0 nghĩa cho <code lang="en">issue</code> và <code lang="en">résumé</code>, còn <code lang="en">address</code> chỉ ra nghĩa cổ. Bản mới ghép nghĩa Anh và Việt theo từng nghĩa, và để riêng nghĩa Việt chưa ghép được.</p>
+      </div>
+    </div>
+    <div class="compare">
+      <article class="col-panel col-before">
+        <div class="col-bar col-bar--before">
+          <span>Trước · bản đang dùng</span>
+          <span>Sót nghĩa, Anh và Việt rời nhau</span>
+        </div>
+        <div class="col-body" id="s3Before"></div>
+      </article>
+      <article class="col-panel col-after">
+        <div class="col-bar col-bar--after">
+          <span>Sau · thiết kế mới</span>
+          <span>Nghĩa TOEIC đứng đầu: 12 → 19 trên 27 cặp thử</span>
+        </div>
+        <div class="col-body" id="s3After"></div>
+      </article>
+    </div>
+    <div class="col-panel" id="s3ParserFixes"></div>
+  </section>
+
+  <!-- ========== KỊCH BẢN 4 ========== -->
+  <section class="scenario" id="sec-s4" data-scenario="s4" aria-label="Ô tra một chạm khi đang đọc">
+    <div class="scenario-head">
+      <div>
+        <h2>Ô tra một chạm khi đang đọc</h2>
+        <p>Bấm một từ trong bài đọc để mở ô tra nhỏ. Trên điện thoại đó là ngăn kéo cao tối đa 70% màn hình. Thi thật thì khoá hẳn.</p>
+      </div>
+    </div>
+    <div class="compare">
+      <article class="col-panel col-before">
+        <div class="col-bar col-bar--before">
+          <span>Trước · bản đang dùng</span>
+          <span>Hai nút nổi tranh chỗ</span>
+        </div>
+        <div class="col-body" id="s4Before"></div>
+      </article>
+      <article class="col-panel col-after">
+        <div class="col-bar col-bar--after">
+          <span>Sau · thiết kế mới</span>
+          <span>Một ô tra, không bắt phím khi đang gõ Telex</span>
+        </div>
+        <div class="col-body" id="s4After"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========== KỊCH BẢN 5 ========== -->
+  <section class="scenario" id="sec-s5" data-scenario="s5" aria-label="Cài đặt nguồn, khoá riêng và mất mạng">
+    <div class="scenario-head">
+      <div>
+        <h2>Cài đặt nguồn và thử mất mạng</h2>
+        <p>Trang không có ô nhập khoá. Gạt thử các công tắc để xem thay đổi ở các kịch bản Thêm từ, Câu trích, Anh–Việt và Ô tra.</p>
+      </div>
+    </div>
+    <div class="col-panel">
+      <div class="col-bar">
+        <span>Trạng thái mạng và tệp khoá</span>
+        <span>Chỉ mô phỏng trong trang này</span>
+      </div>
+      <div class="col-body" id="s5Controls"></div>
+    </div>
+    <div class="col-panel">
+      <div class="col-bar">
+        <span>Bốn câu hỏi</span>
+        <span>Đã chốt: A cho cả 4 mục (2026-12-31)</span>
+      </div>
+      <div class="col-body" id="s5Questions"></div>
+    </div>
+    <div class="col-panel">
+      <div class="col-body" id="s5Budgets"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Dữ liệu mẫu minh hoạ (không ghi vào sổ thật, không mở mạng) ---------- */
+  var WORDS = {
+    address: {
+      word: 'address',
+      level: 'A1 · NGSL #558',
+      tabs: ['v', 'n'],
+      ipaOnline: {
+        v: { us: '/əˈdres/', uk: '/əˈdres/', src: 'Wiktionary' },
+        n: { us: '/ˈæd.res/', uk: '/əˈdres/', src: 'Wiktionary' }
+      },
+      ipaOffline: { safe: false, note: 'Cần mạng để chọn đúng trọng âm (bản Mỹ đổi theo từ loại).' },
+      senses: {
+        v: [
+          { pos: 'v', vi: 'giải quyết, xử lý (vấn đề, khiếu nại)', en: 'to deal with a problem, issue, or complaint formally', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['kinh doanh'], example: { en: 'We need to address this complaint before Friday afternoon.', source: 'mau' } },
+          { pos: 'v', vi: 'phát biểu trước (đám đông, cuộc họp)', en: 'to give a formal speech to a group of people', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['công sở'], example: { en: 'The director addressed the regional staff at the annual meeting.', source: 'mau' } },
+          { pos: 'v', vi: 'đề tên người nhận lên (thư, bưu kiện)', en: 'to write a name and destination on a letter or parcel', enSource: 'wiktionary', viSource: 'vi-wiktionary', labels: [], example: { en: 'Please address the envelope to the accounts department.', source: 'mau' } },
+          { pos: 'v', vi: 'gọi ai bằng danh xưng', en: 'to speak or write to someone using a particular title', enSource: 'wiktionary', viSource: 'wiktionary', labels: [], example: { en: 'Guests should address the chairperson formally during the hearing.', source: 'mau' } },
+          { pos: 'v', vi: 'tập trung chú ý vào mục tiêu', en: 'to direct your attention or effort toward a specific task', enSource: 'oewn', viSource: 'vi-wiktionary', labels: [], example: null }
+        ],
+        n: [
+          { pos: 'n', vi: 'địa chỉ (nhà, công ty, thư điện tử)', en: 'the details of where a person lives or a company operates', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['du lịch'], example: { en: 'Please confirm your billing address on the attached invoice.', source: 'mau' } },
+          { pos: 'n', vi: 'bài phát biểu chính thức', en: 'a formal speech delivered to an audience', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['công sở'], example: { en: 'Her opening address outlined the hiring plan for next year.', source: 'mau' } },
+          { pos: 'n', vi: 'mã định vị trên mạng', en: 'a string of characters used to locate a resource online', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['tin học'], example: null }
+        ]
+      },
+      offline: {
+        v: [{ pos: 'v', vi: '', en: 'speak to', enSource: 'oewn', viSource: null, labels: [], example: { en: 'He addressed the crowd outside the window.', source: 'oewn' } }],
+        n: [
+          { pos: 'n', vi: '', en: 'the code that identifies where a piece of information is stored', enSource: 'oewn', viSource: null, labels: ['tin học'], example: null },
+          { pos: 'n', vi: '', en: 'the place where a person or organization can be found or communicated with', enSource: 'oewn', viSource: null, labels: [], example: null }
+        ]
+      },
+      extra: {
+        forms: ['addresses', 'addressed', 'addressing'],
+        family: ['addressee (n.)', 'unaddressed (adj.)', 'misaddress (v.)', 'addressable (adj.)'],
+        synonyms: ['handle', 'resolve', 'tackle', 'speak to', 'deliver'],
+        antonyms: ['ignore', 'avoid', 'neglect'],
+        collocations: ['address a problem', 'address concerns', 'billing address', 'opening address', 'address the board']
+      },
+      mw: {
+        head: 'address', pos: 'động từ', audioFile: 'addres01',
+        entries: [
+          { num: '1', def: 'Chỗ dành cho định nghĩa Learner’s: xử lý một vấn đề hoặc câu hỏi.', ex: 'Chỗ dành cho câu ví dụ Learner’s.' },
+          { num: '2', def: 'Chỗ dành cho định nghĩa Learner’s: phát biểu trang trọng trước một nhóm người.', ex: 'Chỗ dành cho câu ví dụ Learner’s.' },
+          { num: '3', def: 'Chỗ dành cho định nghĩa Learner’s: ghi tên người nhận lên thư hoặc bưu phẩm.', ex: '' }
+        ]
+      }
+    },
+    invoice: {
+      word: 'invoice',
+      level: 'C1 · TSL #19 · BSL #295',
+      tabs: ['n', 'v'],
+      ipaOnline: {
+        n: { us: '/ˈɪn.vɔɪs/', uk: '/ˈɪn.vɔɪs/', src: 'Wiktionary' },
+        v: { us: '/ˈɪn.vɔɪs/', uk: '/ˈɪn.vɔɪs/', src: 'Wiktionary' }
+      },
+      ipaOffline: { safe: true, us: '/ˈɪn.vɔɪs/', uk: '/ˈɪn.vɔɪs/', src: 'CMUdict, Britfone' },
+      senses: {
+        n: [
+          { pos: 'n', vi: 'hóa đơn yêu cầu thanh toán', en: 'an itemized statement of money owed for goods shipped or services rendered', enSource: 'oewn', viSource: 'nhip-toeic', labels: ['tài chính'], example: { en: 'Please settle invoice 4820 before October 15 to avoid a late fee.', source: 'nhip-toeic' } }
+        ],
+        v: [
+          { pos: 'v', vi: 'xuất hóa đơn; gửi giấy đòi tiền', en: 'send a bill to', enSource: 'oewn', viSource: 'nhip-toeic', labels: ['tài chính'], example: { en: 'Billing staff invoice corporate clients on the first Monday of each month.', source: 'nhip-toeic' } }
+        ]
+      },
+      extra: {
+        forms: ['invoices', 'invoiced', 'invoicing'],
+        family: ['invoicing (n.)', 'uninvoiced (adj.)'],
+        synonyms: ['bill', 'statement', 'charge'],
+        antonyms: ['receipt'],
+        collocations: ['issue an invoice', 'pay an invoice', 'overdue invoice', 'invoice number', 'attach an invoice']
+      },
+      mw: {
+        head: 'invoice', pos: 'danh từ', audioFile: 'invoic01',
+        entries: [
+          { num: '1', def: 'Chỗ dành cho định nghĩa Learner’s: chứng từ ghi hàng hoá, dịch vụ và số tiền phải trả.', ex: 'Chỗ dành cho câu ví dụ Learner’s.' }
+        ]
+      }
+    },
+    reimbursement: {
+      word: 'reimbursement',
+      level: 'TSL #938',
+      tabs: ['n'],
+      ipaOnline: { n: { us: '/ˌriː.ɪmˈbɜːrs.mənt/', uk: '/ˌriː.ɪmˈbɜːs.mənt/', src: 'Wiktionary' } },
+      ipaOffline: { safe: true, us: '/ˌriː.ɪmˈbɜːrs.mənt/', uk: '/ˌriː.ɪmˈbɜːs.mənt/', src: 'CMUdict, Britfone' },
+      senses: {
+        n: [
+          { pos: 'n', vi: '', en: 'compensation paid (to someone) for damages or losses or money already spent', enSource: 'oewn', viSource: null, labels: [], example: { en: 'He received reimbursement for his travel expenses.', source: 'oewn' } }
+        ]
+      },
+      extra: {
+        forms: ['reimbursements'],
+        family: ['reimburse (v.)', 'reimbursable (adj.)'],
+        synonyms: ['refund', 'repayment', 'compensation'],
+        antonyms: ['penalty', 'charge'],
+        collocations: ['request reimbursement', 'travel reimbursement', 'expense reimbursement', 'claim reimbursement', 'full reimbursement']
+      },
+      mw: {
+        head: 'reimburse', pos: 'động từ (mục gốc)', audioFile: 'reimbu01',
+        entries: [
+          { num: '1', def: 'Chỗ dành cho định nghĩa Learner’s: danh từ phái sinh nằm dưới mục động từ gốc.', ex: '' }
+        ]
+      }
+    },
+    record: {
+      word: 'record',
+      level: 'A2 · NGSL #344',
+      tabs: ['n', 'v'],
+      ipaOnline: {
+        n: { us: '/ˈrek.ərd/', uk: '/ˈrek.ɔːd/', src: 'Wiktionary' },
+        v: { us: '/rɪˈkɔːrd/', uk: '/rɪˈkɔːd/', src: 'Wiktionary' }
+      },
+      ipaOffline: { safe: false, note: 'Cần mạng để chọn đúng trọng âm (3 bản Mỹ, bản đầu là của động từ).' },
+      senses: {
+        n: [
+          { pos: 'n', vi: 'hồ sơ, biên bản lưu trữ', en: 'a written account kept so information can be checked later', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['kinh doanh'], example: { en: 'Keep a record of every receipt submitted during the trip.', source: 'mau' } },
+          { pos: 'n', vi: 'kỷ lục, mức cao nhất từng đạt', en: 'the best or highest result officially achieved so far', enSource: 'wiktionary', viSource: 'wiktionary', labels: [], example: { en: 'Online orders reached a quarterly record last month.', source: 'mau' } },
+          { pos: 'n', vi: 'đĩa ghi âm (cổ điển)', en: 'a flat disc storing sound for playback on a turntable', enSource: 'wiktionary', viSource: 'vi-wiktionary', labels: [], example: null }
+        ],
+        v: [
+          { pos: 'v', vi: 'ghi chép, ghi nhận số liệu', en: 'to write down or store facts for future reference', enSource: 'wiktionary', viSource: 'wiktionary', labels: ['kế toán'], example: { en: 'The system records all invoice approvals automatically.', source: 'mau' } },
+          { pos: 'v', vi: 'thu âm, ghi hình', en: 'to capture sound or video so it can be played back', enSource: 'wiktionary', viSource: 'wiktionary', labels: [], example: { en: 'They recorded the training session for remote employees.', source: 'mau' } }
+        ]
+      },
+      offline: {
+        n: [
+          { pos: 'n', vi: '', en: 'anything (such as a document or a photograph) providing permanent evidence of or information', enSource: 'oewn', viSource: null, labels: [], example: { en: 'The film provided a valuable record of stage techniques.', source: 'oewn' } }
+        ],
+        v: [{ pos: 'v', vi: '', en: 'make a record of; set down in permanent form', enSource: 'oewn', viSource: null, labels: [], example: null }]
+      },
+      extra: {
+        forms: ['records', 'recorded', 'recording'],
+        family: ['recorder (n.)', 'recording (n.)', 'unrecorded (adj.)'],
+        synonyms: ['log', 'file', 'document', 'register'],
+        antonyms: ['erase', 'delete'],
+        collocations: ['keep a record', 'sales record', 'official record', 'record a transaction', 'track record']
+      },
+      mw: {
+        head: 'record', pos: 'danh từ / động từ', audioFile: 'record01',
+        entries: [
+          { num: '1', def: 'Chỗ dành cho định nghĩa Learner’s: hồ sơ được lưu giữ chính thức.', ex: '' }
+        ]
+      }
+    },
+    'résumé': {
+      word: 'résumé',
+      level: 'TSL #26',
+      tabs: ['n'],
+      ipaOnline: { n: { us: '/ˈrez.ə.meɪ/', uk: '/ˈrez.juː.meɪ/', src: 'Wiktionary' } },
+      ipaOffline: { safe: true, us: '/ˈrezəˌmeɪ/', uk: '/ˈrezəˌmeɪ/', src: 'CMUdict, Britfone' },
+      senses: {
+        n: [
+          { pos: 'n', vi: 'lý lịch trích ngang', en: 'a short written summary of education and work experience', enSource: 'wiktionary', viSource: 'wikidata', labels: [], example: { en: 'Please attach an updated résumé with your job application.', source: 'mau' } }
+        ]
+      },
+      offline: {
+        n: [{ pos: 'n', vi: '', en: 'short descriptive summary (of events)', enSource: 'oewn', viSource: null, labels: [], example: null }]
+      },
+      extra: {
+        forms: ['résumés'],
+        family: [],
+        synonyms: ['CV'],
+        antonyms: [],
+        collocations: ['submit a résumé', 'update your résumé']
+      },
+      mw: {
+        head: 'résumé', pos: 'danh từ', audioFile: 'resume01',
+        entries: [
+          { num: '1', def: 'Chỗ dành cho định nghĩa Learner’s: bản tóm tắt học vấn và kinh nghiệm làm việc.', ex: '' }
+        ]
+      }
+    }
+  };
+
+  /*
+   * Câu GOV.UK thật (OGL v3.0), lấy ngày 2026-12-31 qua Search API và Content API:
+   * 1 lượt tìm + tối đa 4 trang mỗi từ, lọc ≥ 12 điểm, tối đa 1 câu mỗi trang.
+   * reimbursement và record không có câu đạt trong 4 trang đầu nên để trống.
+   */
+  var GOVUK_QUOTES = {
+    address: [
+      { text: 'Use this service to change the address in your log book to a new UK address.', year: '2015', title: 'Change your address on your vehicle log book (V5C)', path: 'gov.uk/change-address-v5c', score: 13 }
+    ],
+    invoice: [
+      { text: 'An invoice is not the same as a receipt, which is an acknowledgement of payment.', year: '2015', title: 'Invoicing and taking payment from customers', path: 'gov.uk/invoicing-and-taking-payment-from-customers', score: 15 },
+      { text: 'You can use this service to pay any Ofsted invoice for your independent school.', year: '2020', title: 'Pay your independent school invoice', path: 'gov.uk/guidance/pay-your-independent-school-invoice', score: 13 }
+    ],
+    reimbursement: [],
+    record: []
+  };
+
+  var LESSON_SENTENCES = {
+    address: ['Our support team will address your concerns at the next meeting.'],
+    record: ['Please keep a record of every receipt from your business trip.']
+  };
+
+  var SOURCE_NAME = {
+    'nhip-toeic': 'Nhịp TOEIC',
+    'wiktionary': 'Wiktionary',
+    'vi-wiktionary': 'Wiktionary tiếng Việt',
+    'oewn': 'OEWN',
+    'wikidata': 'Wikidata',
+    'mau': 'câu mẫu'
+  };
+
+  var VI_COMPARE = {
+    issue: {
+      level: 'A2 · NGSL #218',
+      before: '0 nghĩa, vì trang viết theo cú pháp mới nên bộ đọc cũ bỏ trắng.',
+      t1: [],
+      t2a: [{ pos: 'n', en: 'the act of sending out or making available', vi: 'việc phát hành, ban hành', score: 5.5, top: true }],
+      loose: [
+        { pos: 'n', vi: 'vấn đề đang được tranh luận', score: 4.5 },
+        { pos: 'v', vi: 'cấp, phát (hoá đơn, thẻ)', score: 4.2 },
+        { pos: 'n', vi: 'con cái (văn phong pháp lý cũ)' }
+      ],
+      t2c: null,
+      t3: 'issue nằm trong lô thử 50 từ tự soạn, để có đủ nghĩa TOEIC của danh từ.'
+    },
+    address: {
+      level: 'A1 · NGSL #558',
+      before: '4 nghĩa động từ, cả 4 đều là nghĩa cổ, vì bộ đọc bỏ nghĩa con và chỉ lấy 4 nghĩa đầu.',
+      t1: [],
+      t2a: [{ pos: 'v', en: 'deal with a problem', vi: 'giải quyết, xử lý (vấn đề)', score: 9.0, top: true }, { pos: 'n', en: 'location details', vi: 'địa chỉ', score: 8.7, top: true }],
+      loose: [
+        { pos: 'v', vi: 'phát biểu trước đám đông', score: 4.9 },
+        { pos: 'v', vi: '(cổ) sửa soạn, chuẩn bị', score: -8.6, low: true }
+      ],
+      t2c: null,
+      t3: 'Bạn có thể ghi thêm mẹo nhớ của riêng mình.'
+    },
+    charge: {
+      level: 'B1 · NGSL #498',
+      before: '6 nghĩa, nhưng nghĩa quân sự đứng đầu, mất nhãn (quân sự) và (kế toán), có nghĩa bị lặp.',
+      t1: [],
+      t2a: [{ pos: 'v', en: 'ask an amount of money', vi: 'tính phí, thu tiền', score: 9.0, top: true }],
+      loose: [
+        { pos: 'n', vi: 'chi phí, khoản lệ phí', score: 5.5 },
+        { pos: 'n', vi: 'cáo buộc pháp lý', score: 4.0 },
+        { pos: 'v', vi: '(quân sự) xung phong', score: -8.3, low: true },
+        { pos: 'n', vi: 'điện tích (vật lý)' }
+      ],
+      t2c: null,
+      t3: 'charge nằm trong 13 từ ưu tiên của lô thử 50 từ tự soạn.'
+    },
+    'résumé': {
+      level: 'TSL #26',
+      before: '0 nghĩa, vì trang chỉ trỏ sang cách viết khác và bộ đọc không đi theo.',
+      t1: [],
+      t2a: [],
+      loose: [],
+      t2c: { pos: 'n', vi: 'Lý lịch trích ngang', qid: 'Q950511' },
+      t3: 'Giữ nguyên dấu để résumé không bị gộp nhầm với động từ resume.'
+    }
+  };
+
+  var PARSER_FIXES = [
+    ['Trang cú pháp mới ra 0 nghĩa', 'Đọc được cả cú pháp mới'],
+    ['Mất nhãn nghĩa cổ, quân sự', 'Giữ nhãn để xếp nghĩa hiếm xuống dưới'],
+    ['Cắt mất nghĩa công sở', 'Chấm điểm xong mới cắt bớt'],
+    ['Nghĩa bị lặp', 'Gộp theo từ loại, bỏ nghĩa trùng'],
+    ['Rác từ bộ từ điển cũ', 'Dọn ngoặc đôi và dòng thành ngữ lạc'],
+    ['résumé ra 0 nghĩa', 'Đi theo trang đích một lần'],
+    ['Anh và Việt rời nhau', 'Ghép thành cặp khi hai nghĩa đủ giống'],
+    ['Bỏ nghĩa con, chỉ lấy 4 nghĩa đầu', 'Đọc cả nghĩa con rồi mới xếp hạng']
+  ];
+
+  function getS4Word(key) { return WORDS[key] || null; }
+
+  var READING_SAMPLES = [
+    { before: 'Thank you for your inquiry. Please ', word: 'address', after: ' any billing questions directly to our regional office before Friday.' },
+    { before: 'Employees attending the trade show may request ', word: 'reimbursement', after: ' for approved hotel and rail expenses.' },
+    { before: 'The finance team asked every branch to keep a complete ', word: 'record', after: ' of signed supplier contracts.' },
+    { before: 'Please submit an updated ', word: 'résumé', after: ' along with your cover letter by May 15.' }
+  ];
+
+  var OUTLET_MAP = {
+    'economist.com': 'The Economist',
+    'ft.com': 'Financial Times',
+    'theguardian.com': 'The Guardian',
+    'nytimes.com': 'The New York Times',
+    'bbc.com': 'BBC',
+    'bbc.co.uk': 'BBC',
+    'hbr.org': 'Harvard Business Review',
+    'reuters.com': 'Reuters',
+    'wsj.com': 'The Wall Street Journal',
+    'gov.uk': 'GOV.UK'
+  };
+  var HTTPS_PREFIX = 'https:' + '/' + '/';
+
+  /* ---------- Trạng thái ---------- */
+  function emptyDraft(word, pos) {
+    return { word: word, pos: pos, meaning: '', meaningLang: 'vi', example: '', ipa: '', colloc: '', note: '' };
+  }
+  // Loại từ máy điền sẵn phải khớp nháp, nếu không lần chọn đầu bị hỏi oan.
+  function emptyAuto(word, pos) {
+    return { word: word, pos: pos, meaning: '', meaningLang: '', example: '', ipa: '' };
+  }
+  function emptyPasteForm() { return { text: '', link: '', outlet: '', year: '', outletManual: false }; }
+
+  var state = {
+    tab: 's1',
+    view: 'both',
+    device: 'desktop',
+    theme: 'light',
+    allMode: false,
+
+    offline: false,
+    hasMwKey: true,
+    hasDatamuseKey: false,
+    govukEnabled: true,
+    examLock: false,
+
+    quotesExpanded: { s1: false, s2: false, s4: false },
+    open: {},
+
+    s1Word: 'address',
+    s1Pos: 'v',
+    s1Source: 'open',
+    s1FillMode: 'vi',
+    s1ShowAllSenses: false,
+    s1SelectedSenseIdx: 0,
+    s1Draft: emptyDraft('address', 'v'),
+    s1Auto: emptyAuto('address', 'v'),
+    s1Conflict: null,
+    s1Undo: null,
+    s1OldPlanMsg: '',
+    s1SavedCards: [],
+
+    s2Word: 'invoice',
+    s2Pasted: [
+      { id: 'p1', word: 'address', text: 'Board members met Monday to address rising logistics costs across regional depots.', outlet: 'Báo mẫu (minh hoạ)', year: '2025', link: 'bao-mau.example/logistics' }
+    ],
+    s2PickedExample: null,
+    s2Undo: null,
+    s2Form: emptyPasteForm(),
+    s2WarnMissing: false,
+    s2LinkError: false,
+
+    s3Word: 'issue',
+
+    s4OpenWord: 'address',
+    s4Pos: 'v',
+    s4SelectedIdx: 0,
+    s4Source: 'open',
+    s4Known: {},
+    s4Saved: {},
+    s4Undo: null
+  };
+
+  var undoTimers = { s1: null, s2: null, s4: null };
+
+  /* ---------- Tiện ích ---------- */
+  function byId(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+  function stripProtocol(raw) {
+    return String(raw || '').trim().replace(new RegExp('^[a-z][a-z0-9+.-]*:/{2}', 'i'), '');
+  }
+  function inferOutlet(rawLink) {
+    var host = stripProtocol(rawLink).toLowerCase().split('/')[0].replace(/^www\./, '');
+    if (!/\.[a-z]{2,}$/.test(host)) return '';
+    var parts = host.split('.');
+    for (var i = 0; i < parts.length - 1; i++) {
+      var tail = parts.slice(i).join('.');
+      if (OUTLET_MAP[tail]) return OUTLET_MAP[tail];
+    }
+    return host;
+  }
+  function highlightWord(sentence, target) {
+    var stem = target.toLowerCase().replace(/e$/, '');
+    var alt = escRe(target) + (stem.length >= 4 ? '|' + escRe(stem) + '(?:s|es|ed|ing|d)?' : '');
+    return esc(sentence).replace(new RegExp('(\\b(?:' + alt + ')\\b)', 'gi'), '<mark>$1</mark>');
+  }
+  function containsWordForm(sentence, target) {
+    var s = String(sentence || '').toLowerCase();
+    var t = String(target || '').toLowerCase();
+    if (!s || !t) return false;
+    var stem = t.replace(/e$/, '');
+    return s.indexOf(t) !== -1 || (stem.length >= 4 && s.indexOf(stem) !== -1);
+  }
+  function toast(msg) {
+    var host = byId('toastHost');
+    if (!host) return;
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = '<span class="toast-dot" aria-hidden="true"></span><span>' + esc(msg) + '</span>';
+    host.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+
+  /* Vẽ lại một vùng mà không làm mất tiêu điểm bàn phím. */
+  var FOCUS_ATTRS = ['data-pick-sense', 'data-s1-pos', 'data-s1-src', 'data-fillmode', 'data-s1-word', 'data-s2-word', 'data-s3-word', 'data-s4-pick', 'data-s4-save-sense', 'data-s4-src', 'data-s4-pos', 'data-s4-word', 'data-quotes-more', 'data-add-colloc', 'data-use-quote', 'data-play'];
+  function paint(el, html) {
+    if (!el) return;
+    var active = document.activeElement;
+    var selector = '';
+    var hadFocus = !!active && active !== el && el.contains(active);
+    if (hadFocus) {
+      if (active.id) selector = '#' + active.id;
+      else FOCUS_ATTRS.some(function (attr) {
+        if (!active.hasAttribute(attr)) return false;
+        selector = '[' + attr + '="' + active.getAttribute(attr).replace(/(["\\])/g, '\\$1') + '"]';
+        return true;
+      });
+    }
+    el.innerHTML = html;
+    if (!hadFocus) return;
+    // Nút vừa bấm không còn thì về ô tra, nghĩa đang chọn hoặc nút đầu tiên.
+    var next = (selector && el.querySelector(selector)) || el.querySelector('.popover-card') || el.querySelector('.is-selected button') || el.querySelector('button');
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  /* ---------- Hoàn tác 8 giây: chỉ đổi số giây, không vẽ lại cả khung ---------- */
+  function clearUndo(key) {
+    clearInterval(undoTimers[key]);
+    state[key + 'Undo'] = null;
+  }
+  function setUndo(key, label, snapshot) {
+    clearUndo(key);
+    state[key + 'Undo'] = { label: label, snapshot: snapshot, left: 8 };
+    undoTimers[key] = setInterval(function () {
+      var undo = state[key + 'Undo'];
+      if (!undo) { clearInterval(undoTimers[key]); return; }
+      undo.left -= 1;
+      var span = document.querySelector('[data-undo-left="' + key + '"]');
+      if (undo.left <= 0) {
+        var bar = span && span.closest('.undo-bar');
+        clearUndo(key);
+        if (bar) bar.remove();
+        return;
+      }
+      if (span) span.textContent = String(undo.left);
+    }, 1000);
+  }
+  function undoBar(key, buttonId) {
+    var undo = state[key + 'Undo'];
+    if (!undo) return '';
+    return '<div class="undo-bar"><span>' + esc(undo.label) + '</span><button type="button" class="btn btn-sm" id="' + buttonId + '"><span>Hoàn tác (<span class="num" data-undo-left="' + key + '">' + undo.left + '</span> giây)</span></button></div>';
+  }
+
+  /* ---------- Nghĩa theo trạng thái mạng ---------- */
+  function visibleSenses(list) {
+    if (!state.offline) return list;
+    var out = [];
+    list.forEach(function (s) {
+      var onDevice = s.viSource === 'nhip-toeic';
+      if (!onDevice && s.enSource !== 'oewn') return;
+      var ex = s.example && (s.example.source === 'nhip-toeic' || s.example.source === 'oewn') ? s.example : null;
+      out.push({
+        pos: s.pos, en: s.en, labels: s.labels, example: ex,
+        enSource: onDevice ? 'nhip-toeic' : 'oewn',
+        vi: onDevice ? s.vi : '',
+        viSource: onDevice ? 'nhip-toeic' : null
+      });
+    });
+    return out;
+  }
+  function sensesOf(word, pos) {
+    if (state.offline && word.offline) return word.offline[pos] || [];
+    return visibleSenses(word.senses[pos] || []);
+  }
+  function isOewnOnly(list) {
+    return list.length > 0 && list.every(function (s) { return s.enSource === 'oewn' && !s.vi; });
+  }
+  function firstPick(word, pos) {
+    var list = sensesOf(word, pos);
+    return (!list.length || isOewnOnly(list)) ? -1 : 0;
+  }
+
+  function sourceText(s) {
+    if (!s.vi || s.viSource === s.enSource) return SOURCE_NAME[s.enSource];
+    return 'Nghĩa Việt: ' + SOURCE_NAME[s.viSource] + ' · Nghĩa Anh: ' + SOURCE_NAME[s.enSource];
+  }
+  // Dòng đậm là nghĩa sẽ vào thẻ, theo công tắc Việt / Anh.
+  function senseBody(s, word) {
+    var useEn = state.s1FillMode === 'en' || !s.vi;
+    return (useEn
+      ? '<span class="sense-vi" lang="en">' + esc(s.en) + '</span><span class="sense-en">' + (s.vi ? esc(s.vi) : 'Chưa có nghĩa tiếng Việt, thẻ sẽ dùng nghĩa tiếng Anh.') + '</span>'
+      : '<span class="sense-vi">' + esc(s.vi) + '</span><span class="sense-en" lang="en">' + esc(s.en) + '</span>') +
+      (s.example
+        ? '<span class="sense-ex"><span lang="en">' + highlightWord(s.example.en, word) + '</span> <span class="muted src-name">— ' + esc(SOURCE_NAME[s.example.source]) + '</span></span>'
+        : '');
+  }
+  function senseFoot(s, selected, button) {
+    var meta = (selected ? ['Đang chọn'] : []).concat([sourceText(s)], s.labels || []);
+    return '<div class="sense-foot"><span class="meta-line">' + meta.map(esc).join(' · ') + '</span>' + button + '</div>';
+  }
+
+  /* ---------- Câu trích: đã dán → bài học → GOV.UK, hiện 1, mở hết tối đa 2 ---------- */
+  function govukVisible() { return !state.offline && state.govukEnabled; }
+  function quoteItems(word) {
+    var items = [];
+    state.s2Pasted.forEach(function (p) {
+      if (p.word !== word) return;
+      items.push({ text: p.text, who: 'Bạn dán · ' + p.outlet + (p.year ? ' · ' + p.year : ''), src: p.outlet, url: p.link });
+    });
+    (LESSON_SENTENCES[word] || []).forEach(function (text) {
+      items.push({ text: text, who: 'Bài học mẫu (minh hoạ)', src: 'Bài học mẫu' });
+    });
+    if (govukVisible()) {
+      (GOVUK_QUOTES[word] || []).forEach(function (q) {
+        items.push({ text: q.text, who: 'Văn bản chính phủ Anh · GOV.UK · cập nhật ' + q.year + ' · điểm lọc ' + q.score, src: 'GOV.UK', url: q.path, title: q.title, gov: true });
+      });
+    }
+    return items;
+  }
+  function quotesBlock(word, where) {
+    var items = quoteItems(word);
+    var expanded = state.quotesExpanded[where];
+    var shown = items.slice(0, expanded ? 2 : 1);
+    var notes = [];
+    if (state.offline) notes.push('Mất mạng: không lấy câu GOV.UK.');
+    else if (!state.govukEnabled) notes.push('GOV.UK đang tắt. Bật lại ở mục Cài đặt &amp; chốt.');
+    else if (GOVUK_QUOTES[word] && !GOVUK_QUOTES[word].length) notes.push('Chưa có câu GOV.UK đạt ngưỡng lọc cho từ này.');
+    if (!items.length) notes.push('Dán một câu bạn gặp khi đọc báo.');
+    var hasGov = shown.some(function (q) { return q.gov; });
+
+    return '<div class="quotes" data-quotes="' + where + '">' +
+      '<div class="tier-head"><span>Câu trích</span></div>' +
+      shown.map(function (q) {
+        return '<div class="quote-card">' +
+          '<div class="quote-text" lang="en">' + highlightWord(q.text, word) + '</div>' +
+          '<div class="quote-meta">' +
+            '<span class="quote-who"><span>' + esc(q.who) + '</span>' + (q.url ? '<button type="button" class="fake-link" data-fake-url="' + esc(q.url) + '">' + (q.title ? '<span lang="en">' + esc(q.title) + '</span>' : 'mở bài') + ' ↗</button>' : '') + '</span>' +
+            (where === 's4' ? '' : '<button type="button" class="btn btn-sm" data-use-quote="' + esc(q.text) + '" data-use-src="' + esc(q.src) + '" data-use-where="' + where + '">Dùng câu này</button>') +
+          '</div>' +
+        '</div>';
+      }).join('') +
+      (hasGov ? '<p class="ogl" lang="en">Contains public sector information licensed under the Open Government Licence v3.0.</p>' : '') +
+      (notes.length ? '<p class="xs muted">' + notes.join(' ') + '</p>' : '') +
+      '<div class="quotes-actions">' +
+        (items.length > 1 ? '<button type="button" class="btn btn-sm" data-quotes-more="' + where + '">' + (expanded ? 'Thu gọn' : 'Xem thêm 1 câu') + '</button>' : '') +
+        (where === 's2' ? '' : '<button type="button" class="btn btn-sm" data-paste="' + esc(word) + '">Dán câu báo</button>') +
+      '</div>' +
+    '</div>';
+  }
+
+  function detailsAttr(key) { return ' data-keep="' + key + '"' + (state.open[key] ? ' open' : ''); }
+
+  /* ---------- Thanh trạng thái ---------- */
+  function renderGlobalStatus() {
+    var el = byId('globalStatusBar');
+    if (!el) return;
+    var mw = state.offline ? 'ẩn' : (state.hasMwKey ? 'đã có khoá' : 'chưa có khoá');
+    var gov = state.offline ? 'ẩn' : (state.govukEnabled ? 'bật' : 'tắt');
+    el.innerHTML = '<span class="xs muted">' + (state.offline ? 'Mất mạng' : 'Có mạng') + ' · Merriam-Webster: ' + mw + ' · GOV.UK: ' + gov + '</span>' +
+      (state.examLock ? '<span class="chip chip--danger">Thi thật</span>' : '');
+  }
+
+  /* ---------- Thêm từ: Trước ---------- */
+  function renderS1Before() {
+    var el = byId('s1Before');
+    if (!el) return;
+    var w = WORDS[state.s1Word] || WORDS.address;
+    var rows = [];
+    for (var i = 1; i <= 6; i++) {
+      rows.push('<div class="old-sense-item"><span class="old-radio" aria-hidden="true"></span> <span>(' + i + ') ' +
+        (state.s1Word === 'address' && i <= 4 ? 'v. (cổ) nghĩa động từ cổ' : 'nghĩa chưa xếp hạng') + '</span></div>');
+    }
+    rows.push('<div class="old-sense-item muted">… và tiếp tới 31–33 nghĩa</div>');
+    function blk(tag, body) { return '<div class="old-blk"><span class="old-blk-tag">' + tag + '</span><div>' + body + '</div></div>'; }
+    paint(el,
+      '<div class="old-stack" tabindex="0" role="group" aria-label="11 khối xếp chồng của bản đang dùng">' +
+        blk('Kiểm mạng', 'Đang kiểm mạng, chờ tối đa <strong>90 giây</strong>. Sau ngày 1/2/2027 thiếu khoá Datamuse là hỏng cả lượt tra.') +
+        blk('Phạm vi', state.s1Word === 'invoice' ? 'Kho học tập có mục này.' : 'Từ chưa có trong kho học tập (khoảng 92% danh sách TSL).') +
+        blk('Đầu thẻ', '<strong>' + esc(w.word) + '</strong> · thiếu tab từ loại, phiên âm và nút nghe. Nút Merriam-Webster mở cửa sổ ngoài.') +
+        blk('Tranh', 'Không có tranh cho từ này, khung trống vẫn chiếm chỗ.') +
+        blk('Từ điển học tập', 'Đổ tới 4 ví dụ song ngữ, tự chèn bản dịch vào Ghi chú và tự mở phần gập.') +
+        blk('Câu trong bài', 'Thêm 2 câu ví dụ rời ngoài thẻ nghĩa.') +
+        blk('Danh sách nghĩa', 'Trải tới <strong>31–33 nghĩa</strong>, không nhóm theo từ loại.<div class="old-sense-list">' + rows.join('') + '</div>') +
+        blk('Bảng thông tin', '<dl class="old-facts"><dt>Dạng từ</dt><dd lang="en">' + esc(w.extra.forms.join(', ')) + '</dd><dt>Họ từ</dt><dd>tối đa 12</dd><dt>Đồng nghĩa</dt><dd>tối đa 12</dd><dt>Đi với</dt><dd>14 cụm <span class="old-meter"><span style="width:72%"></span></span></dd><dt>Ví dụ</dt><dd>4 câu</dd><dt>Mức độ</dt><dd>lặp lại đầu thẻ</dd></dl>') +
+        blk('Phiên âm', 'US ' + esc(w.ipaOnline[w.tabs[0]].us) + ' (chữ tĩnh, không điền được vào ô Phiên âm)') +
+        blk('Nghe và liên kết', 'Nút nghe bị đẩy xuống đáy, chung với Cambridge, Oxford, YouGlish.') +
+        blk('Chú thích cuối', 'Giải thích dài 2 dòng.') +
+      '</div>' +
+      '<div class="form-card">' +
+        '<div class="small"><strong>Rào cũ khi chọn nghĩa Anh</strong></div>' +
+        '<p class="xs subtle">Ô Nghĩa đã có chữ bạn gõ mà bạn chọn một nghĩa tiếng Anh: bản đang dùng chặn hẳn, không hỏi.</p>' +
+        '<button type="button" class="btn btn-sm" id="btnOldPlanTest">Thử chọn nghĩa Anh</button>' +
+        (state.s1OldPlanMsg ? '<div class="notice notice--danger">' + esc(state.s1OldPlanMsg) + '</div>' : '') +
+      '</div>');
+  }
+
+  /* ---------- Thêm từ: Sau ---------- */
+  function renderS1After() {
+    var el = byId('s1After');
+    if (!el) return;
+    var w = WORDS[state.s1Word] || WORDS.address;
+    if (w.tabs.indexOf(state.s1Pos) === -1) state.s1Pos = w.tabs[0];
+    var mwAllowed = !state.offline && state.hasMwKey;
+    if (!mwAllowed) state.s1Source = 'open';
+    var mwView = state.s1Source === 'mw';
+    var bodyCard = mwView ? mwCard(w, 's1') : s1OpenCard(w);
+
+    var conflictHtml = '';
+    if (state.s1Conflict && !mwView) {
+      conflictHtml =
+        '<div class="conflict-box" role="alert">' +
+          '<p><strong>Bạn đã tự gõ: ' + esc(state.s1Conflict.fields.map(function (f) { return f.label; }).join(', ')) + '.</strong> Thay bằng nội dung vừa chọn?</p>' +
+          '<div class="conflict-actions">' +
+            '<button type="button" class="btn btn-sm" data-conflict="replace">Thay hết</button>' +
+            '<button type="button" class="btn btn-sm" data-conflict="empty">Chỉ điền ô trống</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-conflict="cancel">Huỷ</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var d = state.s1Draft;
+    var posSelect =
+      '<select id="fPos" class="select" aria-label="Từ loại">' +
+        ['n', 'v', 'adj', 'adv'].map(function (p) { return '<option value="' + p + '"' + (d.pos === p ? ' selected' : '') + '>' + p + '.</option>'; }).join('') +
+      '</select>';
+    var wordField =
+      '<div class="field"><label for="fWord">Từ *</label>' +
+        '<div class="input-row"><input id="fWord" class="input" lang="en" value="' + esc(d.word) + '"><button type="button" class="btn btn-sm" id="btnS1ResetDraft">Xoá nháp</button></div>' +
+      '</div>';
+    var fields = mwView
+      ? wordField +
+        '<div class="field"><label for="fPos">Từ loại</label>' + posSelect + '</div>' +
+        '<p class="notice">Đang xem Merriam-Webster — chỉ lưu Từ và Từ loại, không chép nội dung bản quyền.</p>'
+      : wordField +
+        '<div class="field"><label for="fMeaning">Từ loại và nghĩa *' + (d.meaningLang === 'en' && d.meaning ? ' (đang là tiếng Anh)' : '') + '</label>' +
+          '<div class="pos-meaning-row">' + posSelect +
+            '<input id="fMeaning" class="input" placeholder="Nhập nghĩa…" value="' + esc(d.meaning) + '">' +
+          '</div>' +
+        '</div>' +
+        '<div class="field"><label for="fExample">Câu ví dụ</label>' +
+          '<textarea id="fExample" class="textarea" lang="en" placeholder="Một câu là đủ">' + esc(d.example) + '</textarea>' +
+        '</div>' +
+        '<div class="field"><label for="fColloc">Cụm từ</label>' +
+          '<input id="fColloc" class="input" lang="en" placeholder="Thêm ở phần Mở rộng hoặc tự gõ" value="' + esc(d.colloc) + '">' +
+        '</div>' +
+        '<div class="field"><label for="fNote">Ghi chú</label>' +
+          '<input id="fNote" class="input" placeholder="Mẹo nhớ của bạn" value="' + esc(d.note) + '">' +
+        '</div>' +
+        '<details class="details-box"' + detailsAttr('s1opt') + '>' +
+          '<summary>Tuỳ chọn khác · phiên âm, ngày học</summary>' +
+          '<div class="field"><label for="fIpa">Phiên âm</label><input id="fIpa" class="input ipa" value="' + esc(d.ipa) + '" placeholder="Có thể để trống"></div>' +
+        '</details>';
+
+    var saved = state.s1SavedCards.length
+      ? '<div class="notice notice--good">Đã lưu thử ' + state.s1SavedCards.length + ' thẻ, mới nhất: <strong>' + esc(state.s1SavedCards[state.s1SavedCards.length - 1]) + '</strong></div>'
+      : '';
+
+    paint(el,
+      '<div class="word-picker">' +
+        '<span class="word-picker-label">Từ mẫu:</span>' +
+        Object.keys(WORDS).map(function (k) {
+          return '<button type="button" class="chip-btn" data-s1-word="' + k + '" aria-pressed="' + (state.s1Word === k) + '">' + esc(k) + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="src-switch-row">' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="src-switch" data-s1-src="open" aria-pressed="' + !mwView + '">Nguồn mở</button>' +
+          (mwAllowed
+            ? '<button type="button" class="src-switch" data-s1-src="mw" aria-pressed="' + mwView + '">Merriam-Webster (chỉ xem)</button>'
+            : '<span class="xs muted">' + (state.offline ? 'Mất mạng nên ẩn Merriam-Webster' : 'Chưa có tệp khoá nên ẩn Merriam-Webster') + '</span>') +
+        '</div>' +
+      '</div>' +
+      undoBar('s1', 'btnS1Undo') +
+      conflictHtml +
+      '<div class="s1-grid">' +
+        '<div class="stack">' + bodyCard + '</div>' +
+        '<div class="form-card">' +
+          '<strong class="small">Thẻ sẽ lưu</strong>' +
+          fields +
+          '<div class="form-foot">' +
+            '<span class="xs muted"><span class="kbd">Enter</span> thêm · <span class="kbd">Ctrl+Enter</span> thêm và nhập tiếp</span>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="btnS1SaveForm">Thêm từ</button>' +
+          '</div>' +
+          saved +
+        '</div>' +
+      '</div>');
+  }
+
+  function mwCard(w, where) {
+    return '<div class="mw-card">' +
+      '<div class="mw-head">' + mwLogoSvg() +
+        '<div><div class="engine-word" lang="en">' + esc(w.mw.head) + '</div>' +
+        '<div class="xs subtle">Merriam-Webster Learner’s · ' + esc(w.mw.pos) + '</div>' +
+        '<button type="button" class="fake-link xs" data-fake-url="merriam-webster">Mở trang Merriam-Webster ↗</button></div>' +
+      '</div>' +
+      '<p class="xs subtle">Chỉ để xem. Chữ của Merriam-Webster không vào sổ, bản sao lưu hay trợ lý.</p>' +
+      '<div class="ipa-bar"><button type="button" class="btn btn-sm" data-play-mw="' + esc(w.mw.audioFile) + '">Nghe giọng Merriam-Webster</button></div>' +
+      w.mw.entries.map(function (e) {
+        return '<div class="mw-entry"><div><strong>' + esc(e.num) + '.</strong> ' + esc(e.def) + '</div>' +
+          (e.ex ? '<div class="muted">' + esc(e.ex) + '</div>' : '') + '</div>';
+      }).join('') +
+      '<div class="form-foot">' +
+        '<span class="xs muted">Chỉ chép Từ và Từ loại.</span>' +
+        '<button type="button" class="btn btn-sm" data-mw-add="' + where + '">Thêm từ này</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function fillSwitch(viLabel, enLabel) {
+    return '<div class="seg" role="group" aria-label="Điền ô Nghĩa bằng tiếng nào">' +
+      '<button type="button" class="seg-btn" data-fillmode="vi" aria-pressed="' + (state.s1FillMode === 'vi') + '">' + viLabel + '</button>' +
+      '<button type="button" class="seg-btn" data-fillmode="en" aria-pressed="' + (state.s1FillMode === 'en') + '">' + enLabel + '</button>' +
+    '</div>';
+  }
+
+  function s1OpenCard(w) {
+    var list = sensesOf(w, state.s1Pos);
+    var visible = list.slice(0, state.s1ShowAllSenses ? 6 : 3);
+    var ipaHtml = '';
+    if (state.offline) {
+      ipaHtml = w.ipaOffline.safe
+        ? '<span class="ipa">US ' + esc(w.ipaOffline.us) + ' · UK ' + esc(w.ipaOffline.uk) + '</span><span class="xs muted">' + esc(w.ipaOffline.src) + '</span>'
+        : '<span class="xs muted">' + esc(w.ipaOffline.note) + '</span>';
+    } else {
+      var ip = w.ipaOnline[state.s1Pos];
+      ipaHtml = ['US', 'UK'].map(function (a) {
+        return '<span class="pron"><span class="ipa">' + a + ' ' + esc(ip[a.toLowerCase()]) + '</span><button type="button" class="btn btn-sm" data-play="' + a + ' · ' + esc(w.word) + '">Nghe ' + a + '</button></span>';
+      }).join('');
+    }
+
+    return '<div class="engine-card">' +
+      '<div class="engine-head">' +
+        '<div><div class="engine-word" lang="en">' + esc(w.word) + '</div>' +
+        '<div class="xs muted">' + esc(w.level) + (state.offline ? ' · chỉ nguồn trên máy' : '') + '</div></div>' +
+        fillSwitch('Điền nghĩa Việt', 'Điền nghĩa Anh') +
+      '</div>' +
+      '<div class="pos-tabs" role="tablist" aria-label="Chọn từ loại">' +
+        w.tabs.map(function (t) {
+          return '<button type="button" class="pos-tab" role="tab" data-s1-pos="' + t + '" aria-selected="' + (state.s1Pos === t) + '">' + t + '.</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="ipa-bar">' + ipaHtml + '</div>' +
+      (isOewnOnly(list) ? '<div class="notice notice--warn">Từ này chỉ có nghĩa từ OEWN nên chưa chọn sẵn. Nghĩa đầu hay lệch TOEIC, hãy đọc rồi chọn.</div>' : '') +
+      (visible.length ? '' : '<p class="small muted">Chưa có nghĩa trên máy. Tự gõ nghĩa hoặc dán câu.</p>') +
+      visible.map(function (s, idx) {
+        var sel = state.s1SelectedSenseIdx === idx;
+        return '<div class="sense-card ' + (sel ? 'is-selected' : '') + '">' +
+          senseBody(s, w.word) +
+          senseFoot(s, sel, '<button type="button" class="btn btn-sm" data-pick-sense="' + idx + '">Chọn nghĩa này</button>') +
+        '</div>';
+      }).join('') +
+      (list.length > 3 ? '<button type="button" class="btn btn-sm" id="btnToggleMoreSenses">' + (state.s1ShowAllSenses ? 'Thu gọn còn 3 nghĩa' : 'Xem thêm ' + (Math.min(list.length, 6) - 3) + ' nghĩa') + '</button>' : '') +
+      quotesBlock(w.word, 's1') +
+      extraDetails(w, 's1more', true) +
+    '</div>';
+  }
+
+  function wordRow(label, list, sep) {
+    return list.length ? '<div><strong lang="vi">' + label + ':</strong> ' + esc(list.join(sep)) + '</div>' : '';
+  }
+  function extraDetails(w, key, canAdd) {
+    if (!w.extra) return '';
+    return '<details class="details-box"' + detailsAttr(key) + '>' +
+      '<summary>Mở rộng: dạng từ, họ từ, cụm từ</summary>' +
+      '<div class="small stack" lang="en">' +
+        wordRow('Dạng từ', w.extra.forms, ' · ') +
+        wordRow('Họ từ', w.extra.family, ' · ') +
+        wordRow('Đồng nghĩa', w.extra.synonyms, ', ') +
+        wordRow('Trái nghĩa', w.extra.antonyms, ', ') +
+        (canAdd
+          ? '<div class="chip-list">' + w.extra.collocations.map(function (c) {
+              return '<button type="button" class="chip-btn" data-add-colloc="' + esc(c) + '">+ ' + esc(c) + '</button>';
+            }).join('') + '</div>'
+          : '<div><strong lang="vi">Cụm từ:</strong> ' + esc(w.extra.collocations.join(' · ')) + '</div>') +
+      '</div>' +
+    '</details>';
+  }
+
+  function mwLogoSvg() {
+    return '<svg class="mw-logo" viewBox="0 0 50 50" width="50" height="50" role="img" aria-label="Biểu trưng minh hoạ Merriam-Webster">' +
+      '<circle cx="25" cy="25" r="24" fill="#0f2f57" stroke="#d1262c" stroke-width="2.5"></circle>' +
+      '<circle cx="25" cy="25" r="19.5" fill="none" stroke="#ffffff" stroke-width="0.9" stroke-opacity="0.7"></circle>' +
+      '<text x="25" y="29" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-weight="700" font-size="14" letter-spacing="0.4">M·W</text>' +
+      '<text x="25" y="39" text-anchor="middle" fill="#f3d2d3" font-family="sans-serif" font-weight="600" font-size="5.5" letter-spacing="0.8">EST. 1828</text>' +
+      '</svg>';
+  }
+
+  /* Đổi từ mẫu thì bỏ sạch nháp và hộp hỏi của từ trước. */
+  function loadS1Word(key, pos) {
+    var w = WORDS[key];
+    state.s1Word = key;
+    state.s1Pos = pos && w.tabs.indexOf(pos) !== -1 ? pos : w.tabs[0];
+    state.s1Draft = emptyDraft(w.word, state.s1Pos);
+    state.s1Auto = emptyAuto(w.word, state.s1Pos);
+    state.s1Conflict = null;
+    state.s1ShowAllSenses = false;
+    state.s1SelectedSenseIdx = firstPick(w, state.s1Pos);
+    state.quotesExpanded.s1 = false;
+    clearUndo('s1');
+  }
+
+  function pickS1Sense(idx) {
+    var w = WORDS[state.s1Word];
+    var sense = sensesOf(w, state.s1Pos)[idx];
+    if (!sense) return;
+    state.s1SelectedSenseIdx = idx;
+    var useEn = state.s1FillMode === 'en' || !sense.vi;
+    var ipa = state.offline ? (w.ipaOffline.safe ? w.ipaOffline.us : '') : w.ipaOnline[state.s1Pos].us;
+    planFill([
+      { key: 'pos', label: 'Từ loại', val: sense.pos },
+      { key: 'meaning', label: 'Nghĩa', val: useEn ? sense.en.slice(0, 140) : sense.vi },
+      { key: 'example', label: 'Ví dụ', val: sense.example ? sense.example.en : '' },
+      { key: 'ipa', label: 'Phiên âm', val: ipa }
+    ], useEn ? 'en' : 'vi');
+  }
+
+  function planFill(targets, meaningLang) {
+    var filled = targets.filter(function (t) { return t.val !== ''; });
+    var manual = filled.filter(function (t) {
+      var cur = String(state.s1Draft[t.key] || '').trim();
+      var auto = String(state.s1Auto[t.key] || '').trim();
+      return cur !== '' && cur !== auto && cur !== t.val;
+    });
+    if (manual.length) {
+      state.s1Conflict = { fields: manual, targets: filled, meaningLang: meaningLang };
+      renderS1After();
+      return;
+    }
+    commitPlanFill(filled, meaningLang, false);
+  }
+
+  function commitPlanFill(targets, meaningLang, onlyEmpty) {
+    var snap = { changes: [], lang: state.s1Draft.meaningLang, langAuto: state.s1Auto.meaningLang };
+    targets.forEach(function (t) {
+      if (onlyEmpty && String(state.s1Draft[t.key] || '').trim() !== '') return;
+      snap.changes.push({ key: t.key, before: state.s1Draft[t.key], beforeAuto: state.s1Auto[t.key], after: t.val });
+      state.s1Draft[t.key] = t.val;
+      state.s1Auto[t.key] = t.val;
+      if (t.key === 'meaning') {
+        state.s1Draft.meaningLang = meaningLang;
+        state.s1Auto.meaningLang = meaningLang;
+      }
+    });
+    state.s1Conflict = null;
+    setUndo('s1', 'Đã điền ' + state.s1Draft.word + ' (' + state.s1Draft.pos + '.)', snap);
+    renderS1After();
+  }
+
+  // Chỉ trả lại ô còn đúng chữ máy điền; chữ người học gõ tiếp được giữ.
+  function undoS1Fill() {
+    var snap = state.s1Undo.snapshot;
+    var kept = 0;
+    snap.changes.forEach(function (c) {
+      if (state.s1Draft[c.key] !== c.after) { kept += 1; return; }
+      state.s1Draft[c.key] = c.before;
+      state.s1Auto[c.key] = c.beforeAuto;
+      if (c.key === 'meaning') {
+        state.s1Draft.meaningLang = snap.lang;
+        state.s1Auto.meaningLang = snap.langAuto;
+      }
+    });
+    clearUndo('s1');
+    renderS1After();
+    toast(kept ? 'Đã hoàn tác. Ô bạn vừa sửa được giữ lại.' : 'Đã hoàn tác.');
+  }
+
+  function saveS1(another) {
+    var mwView = state.s1Source === 'mw';
+    var d = state.s1Draft;
+    if (!d.word.trim() || (!mwView && !d.meaning.trim())) {
+      toast(mwView ? 'Cần nhập Từ.' : 'Cần nhập Từ và Nghĩa (hoặc bấm Chọn nghĩa này).');
+      return;
+    }
+    state.s1SavedCards.push(d.word + ' (' + d.pos + '.)' + (mwView ? '' : ' — ' + d.meaning.slice(0, 48)));
+    if (another) {
+      state.s1Draft = emptyDraft('', state.s1Pos);
+      state.s1Auto = emptyAuto('', state.s1Pos);
+      clearUndo('s1');
+    }
+    renderS1After();
+    toast('Đã lưu thử trong trang demo, không ghi vào sổ thật.');
+  }
+
+  /* ---------- Câu trích: Trước ---------- */
+  function renderS2Before() {
+    var el = byId('s2Before');
+    if (!el) return;
+    function blk(tag, body) { return '<div class="old-blk"><span class="old-blk-tag">' + tag + '</span><div>' + body + '</div></div>'; }
+    paint(el,
+      '<div class="old-stack">' +
+        blk('Câu theo tranh (1)', 'Câu ngắn theo tranh, không khớp ngữ cảnh bài đọc TOEIC.') +
+        blk('Từ điển học tập (4)', '4 câu song ngữ dài hiện cùng lúc.') +
+        blk('Câu trong bài (2)', '2 câu nữa nằm tách riêng.') +
+        blk('Bảng thông tin (4)', '<span lang="en">“To address the ball in golf…” · “He made an address in 1894…” · “See fig. 2.” · “Please address.”</span>') +
+      '</div>' +
+      '<div class="notice notice--danger">Lọc kiểu báo chí cho ví dụ từ điển thì chỉ 3/1.098 câu OEWN qua được. Câu báo trích trong Wiktionary: thử 24 từ, 7 câu qua lọc, phần lớn lạc nghĩa.</div>');
+  }
+
+  /* ---------- Câu trích: Sau ---------- */
+  function renderS2After() {
+    var el = byId('s2After');
+    if (!el) return;
+    var word = state.s2Word;
+    var keys = Object.keys(WORDS);
+    if (keys.indexOf(word) === -1) keys = keys.concat(word);
+    var pastedCount = state.s2Pasted.filter(function (p) { return p.word === word; }).length;
+    var f = state.s2Form;
+
+    paint(el,
+      '<div class="word-picker">' +
+        '<span class="word-picker-label">Từ đích:</span>' +
+        keys.map(function (k) {
+          return '<button type="button" class="chip-btn" data-s2-word="' + esc(k) + '" aria-pressed="' + (word === k) + '">' + esc(k) + '</button>';
+        }).join('') +
+      '</div>' +
+      undoBar('s2', 'btnS2Undo') +
+      (state.s2PickedExample ? '<div class="notice notice--good"><strong>Câu trên thẻ ôn (chỉ 1 câu):</strong> <span lang="en">' + esc(state.s2PickedExample.text) + '</span> — ' + esc(state.s2PickedExample.src) + '</div>' : '') +
+      quotesBlock(word, 's2') +
+      '<div class="tier-box">' +
+        '<div class="tier-head"><span>Dán câu bạn gặp khi đọc báo</span></div>' +
+        '<div class="field"><label for="pText">Câu trích (<span class="num">' + f.text.length + '</span>/260 ký tự)</label>' +
+          '<textarea id="pText" maxlength="260" class="textarea" lang="en" placeholder="Một câu có chữ “' + esc(word) + '”">' + esc(f.text) + '</textarea>' +
+        '</div>' +
+        '<div class="paste-grid">' +
+          '<div class="field"><label for="pLink">Đường dẫn bài (không bắt buộc)</label><input id="pLink" class="input" inputmode="url" placeholder="Dán đường dẫn https" value="' + esc(f.link) + '"></div>' +
+          '<div class="field"><label for="pOutlet">Tên báo</label><input id="pOutlet" class="input" placeholder="Tự điền theo đường dẫn" value="' + esc(f.outlet) + '"></div>' +
+          '<div class="field"><label for="pYear">Năm</label><input id="pYear" class="input num" inputmode="numeric" maxlength="4" placeholder="2025" value="' + esc(f.year) + '"></div>' +
+        '</div>' +
+        (state.s2LinkError ? '<div class="notice notice--danger" role="alert">Chỉ nhận đường dẫn bắt đầu bằng https. Sửa đường dẫn hoặc để trống.</div>' : '') +
+        (state.s2WarnMissing ? '<div class="notice notice--warn" role="alert">Câu chưa có dạng nào của <strong lang="en">' + esc(word) + '</strong>. Bấm Lưu câu lần nữa nếu vẫn muốn lưu.</div>' : '') +
+        '<div class="form-foot">' +
+          '<span class="xs muted">' + (pastedCount ? 'Đã dán ' + pastedCount + ' câu cho từ này.' : 'Câu bạn dán không bị lọc.') + ' Nhịp không tải trang báo.</span>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btnSavePasted">Lưu câu</button>' +
+        '</div>' +
+      '</div>' +
+      '<p class="xs muted">Guardian không có nút “Dùng câu này”: muốn dùng câu nào, bạn mở bài rồi dán tay.</p>' +
+      '<details class="details-box tech-notes"' + detailsAttr('s2tech') + '>' +
+        '<summary>Ghi chú kỹ thuật: cách lọc câu</summary>' +
+        '<div class="table-wrap">' +
+          '<table class="table table--cards">' +
+            '<thead><tr><th>Luật</th><th>Câu GOV.UK</th><th>Câu từ điển</th></tr></thead>' +
+            '<tbody>' +
+              '<tr><td class="td-main">Độ dài</td><td data-label="GOV.UK">10–24 từ</td><td data-label="Từ điển">6–20 từ</td></tr>' +
+              '<tr><td class="td-main">Hoa đầu, dấu kết, ngoặc, đại từ, hơn 3 tên riêng hoặc số</td><td data-label="GOV.UK">Loại</td><td data-label="Từ điển">Không áp</td></tr>' +
+              '<tr><td class="td-main">Điểm lọc tối thiểu</td><td data-label="GOV.UK">12</td><td data-label="Từ điển">Không có ngưỡng</td></tr>' +
+              '<tr><td class="td-main">Đo ngày 2026-12-31 (1 lượt tìm, 4 trang)</td><td data-label="GOV.UK">address 1 trang đạt, invoice 3, reimbursement 0, record 0</td><td data-label="Từ điển">436/1.247 từ TSL có ví dụ OEWN đạt</td></tr>' +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</details>');
+  }
+
+  function savePasted() {
+    var f = state.s2Form;
+    var text = f.text.trim();
+    if (!text) { toast('Hãy dán một câu tiếng Anh trước khi lưu.'); return; }
+    var link = f.link.trim();
+    if (link && link.toLowerCase().indexOf(HTTPS_PREFIX) !== 0) {
+      state.s2LinkError = true;
+      renderS2After();
+      return;
+    }
+    if (!containsWordForm(text, state.s2Word) && !state.s2WarnMissing) {
+      state.s2WarnMissing = true;
+      renderS2After();
+      return;
+    }
+    var snap = clone({ pasted: state.s2Pasted });
+    var outlet = f.outlet.trim() || inferOutlet(link) || 'Báo bạn đọc';
+    state.s2Pasted.unshift({ id: 'p' + Date.now(), word: state.s2Word, text: text.slice(0, 260), outlet: outlet, year: f.year.trim(), link: stripProtocol(link) });
+    state.s2Form = emptyPasteForm();
+    state.s2WarnMissing = false;
+    state.s2LinkError = false;
+    setUndo('s2', 'Đã lưu câu từ ' + outlet, snap);
+    renderS2After();
+    renderS1After();
+    renderS4After();
+    toast('Đã lưu câu đã dán.');
+  }
+
+  /* ---------- Anh–Việt ---------- */
+  function scorePill(it) {
+    if (it.score === undefined) return '';
+    var cls = it.top ? 'is-top' : (it.low ? 'is-low' : '');
+    return '<span class="score-pill ' + cls + '">điểm ' + (it.score > 0 ? '+' : '') + it.score.toFixed(1).replace('.', ',') + '</span>';
+  }
+  function renderS3() {
+    var d = VI_COMPARE[state.s3Word];
+    var picker = '<div class="word-picker"><span class="word-picker-label">Thử từ:</span>' +
+      Object.keys(VI_COMPARE).map(function (k) {
+        return '<button type="button" class="chip-btn" data-s3-word="' + k + '" aria-pressed="' + (state.s3Word === k) + '">' + esc(k) + '</button>';
+      }).join('') + '</div>';
+
+    paint(byId('s3Before'),
+      picker +
+      '<div class="notice notice--danger"><strong lang="en">' + esc(state.s3Word) + '</strong>: ' + esc(d.before) + '</div>');
+
+    var paired = function (items) {
+      return items.map(function (it) {
+        return '<div class="sense-pair"><div><strong>' + esc(it.pos) + '.</strong> ' + esc(it.vi) + ' <span class="muted" lang="en">— ' + esc(it.en) + '</span></div>' + scorePill(it) + '</div>';
+      }).join('');
+    };
+    var group = function (title, body, empty) {
+      return '<div class="tier-box"><div class="tier-head"><span>' + title + '</span></div>' + (body || '<p class="xs muted">' + empty + '</p>') + '</div>';
+    };
+    var head = '<div><div class="engine-word" lang="en">' + esc(state.s3Word) + '</div><div class="xs muted">' + esc(d.level) + '</div></div>';
+
+    var online = '';
+    if (state.offline) {
+      online = '<div class="notice notice--warn">Mất mạng: chỉ còn nghĩa trên máy (Nhịp TOEIC và OEWN).</div>';
+    } else {
+      online =
+        group('Wiktionary tiếng Anh, có bản dịch Việt', paired(d.t2a), 'Trang này chưa có bản dịch tiếng Việt.') +
+        group('Nghĩa Việt chưa khớp', d.loose.map(function (it) {
+          return '<div class="sense-pair"><div>' + esc(it.pos) + '. ' + esc(it.vi) + '</div>' + scorePill(it) + '</div>';
+        }).join(''), 'Không có.') +
+        group('Wikidata (chỉ danh từ, khi hai nguồn trên trống)', d.t2c
+          ? '<div class="sense-pair"><div><strong>' + esc(d.t2c.pos) + '. ' + esc(d.t2c.vi) + '</strong> <span class="muted">(' + esc(d.t2c.qid) + ')</span></div><span class="xs muted">CC0</span></div>'
+          : '', 'Không cần tra vì đã có nghĩa ở trên.');
+    }
+
+    paint(byId('s3After'),
+      picker + head +
+      group('Trên máy (Nhịp TOEIC)', paired(d.t1), 'Chưa có nghĩa trên máy cho từ này.') +
+      online +
+      group('Bạn tự thêm', '<p class="xs subtle">' + esc(d.t3) + '</p>') +
+      '<p class="xs muted">Nghĩa từ Wiktionary tiếng Việt chỉ tra từng từ và lưu vào thẻ của bạn kèm nguồn, không đóng gói chung vào Nhịp.</p>');
+
+    paint(byId('s3ParserFixes'),
+      '<div class="col-bar"><span>8 lỗi đọc từ điển được sửa</span></div>' +
+      '<div class="col-body"><div class="parser-list">' +
+        PARSER_FIXES.map(function (p) {
+          return '<div class="parser-item"><strong>' + esc(p[0]) + '</strong><span class="subtle">' + esc(p[1]) + '</span></div>';
+        }).join('') +
+      '</div>' +
+      '<details class="details-box tech-notes"' + detailsAttr('s3tech') + '>' +
+        '<summary>Ghi chú kỹ thuật</summary>' +
+        '<p>Từ đã tra bằng bộ đọc cũ sẽ được tra lại một lần để có nghĩa mới. Nghĩa Anh và nghĩa Việt chỉ ghép thành cặp khi trùng nhau ít nhất một phần tư số từ khoá.</p>' +
+      '</details></div>');
+  }
+
+  /* ---------- Ô tra ---------- */
+  function renderS4Before() {
+    paint(byId('s4Before'),
+      '<div class="reading-doc" lang="en">Please <span class="old-hit">address</span> any billing questions before Friday.</div>' +
+      '<div class="old-blk"><span class="old-blk-tag">Nút Merriam-Webster</span><div>Mở một cửa sổ ngoài.</div></div>' +
+      '<div class="old-blk"><span class="old-blk-tag">Nút thêm thẻ</span><div>Mở form dài, lưu xong mất 5–8 cú bấm.</div></div>' +
+      '<div class="notice notice--danger">Hai nút nổi tranh chỗ trên màn 375 px. Từ có dấu như <code lang="en">résumé</code> không hiện nút Merriam-Webster.</div>');
+  }
+
+  function s4Head(w, key, mwView) {
+    var ipa = state.offline
+      ? (w.ipaOffline.safe ? 'US ' + w.ipaOffline.us + ' · UK ' + w.ipaOffline.uk : 'Cần mạng để chọn đúng trọng âm')
+      : 'US ' + w.ipaOnline[state.s4Pos].us + ' · UK ' + w.ipaOnline[state.s4Pos].uk;
+    var status = state.s4Known[key] ? 'Đã biết' : (state.s4Saved[key] ? 'Đã lưu thẻ' : 'Chưa lưu');
+    return '<div class="engine-head">' +
+        '<div><strong class="lookup-word" lang="en">' + esc(w.word) + '</strong>' +
+        (mwView ? '' : '<div class="xs muted">' + esc(w.level) + ' · ' + status + '</div><div class="ipa">' + esc(ipa) + '</div>') + '</div>' +
+        '<button type="button" class="btn btn-sm btn-close" id="btnS4Close" aria-label="Đóng ô tra (Esc)">✕</button>' +
+      '</div>';
+  }
+
+  function s4OpenBody(w, key) {
+    var senses = sensesOf(w, state.s4Pos).slice(0, 3);
+    if (state.s4SelectedIdx >= senses.length) state.s4SelectedIdx = firstPick(w, state.s4Pos);
+    var saved = state.s4Saved[key];
+    return '<div class="row-wrap">' +
+        '<div class="pos-tabs" role="tablist" aria-label="Chọn từ loại">' +
+          w.tabs.map(function (t) {
+            return '<button type="button" class="pos-tab" role="tab" data-s4-pos="' + t + '" aria-selected="' + (state.s4Pos === t) + '">' + t + '.</button>';
+          }).join('') +
+        '</div>' +
+        '<button type="button" class="btn btn-sm" data-play="US · ' + esc(w.word) + '">Nghe US (R)</button>' +
+        '<button type="button" class="btn btn-sm" data-play="UK · ' + esc(w.word) + '">Nghe UK</button>' +
+      '</div>' +
+      (isOewnOnly(senses) ? '<div class="notice notice--warn">Chỉ có nghĩa từ OEWN nên chưa chọn sẵn. Đọc rồi chọn một nghĩa.</div>' : '') +
+      (senses.length ? '' : '<p class="small muted">Chưa có nghĩa trên máy. Dán câu, hoặc tự gõ nghĩa ở hộp Thêm từ.</p>') +
+      senses.map(function (s, i) {
+        var sel = state.s4SelectedIdx === i;
+        var isThis = !!saved && saved.pos === state.s4Pos && saved.idx === i;
+        return '<div class="sense-card' + (sel ? ' is-selected' : '') + '">' +
+          '<button type="button" class="sense-pick" data-s4-pick="' + i + '" aria-pressed="' + sel + '">' + senseBody(s, w.word) + '</button>' +
+          senseFoot(s, sel, '<button type="button" class="btn btn-sm" data-s4-save-sense="' + i + '">' + (isThis ? 'Bỏ lưu nghĩa này' : 'Lưu nghĩa này') + '</button>') +
+        '</div>';
+      }).join('') +
+      quotesBlock(key, 's4') +
+      extraDetails(w, 's4more', false) +
+      '<div class="lookup-foot">' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btnS4Save">' + (saved ? 'Bỏ lưu (Enter)' : 'Lưu (Enter)') + '</button>' +
+          '<button type="button" class="btn btn-sm" id="btnS4Know">' + (state.s4Known[key] ? 'Bỏ đã biết (K)' : 'Đã biết (K)') + '</button>' +
+        '</div>' +
+        '<button type="button" class="fake-link xs" id="btnS4OpenFull">Sửa chi tiết</button>' +
+      '</div>';
+  }
+
+  function renderS4After() {
+    var el = byId('s4After');
+    if (!el) return;
+    var activeWord = state.examLock ? null : state.s4OpenWord;
+
+    var passage = READING_SAMPLES.map(function (seg) {
+      var isKnown = !!state.s4Known[seg.word];
+      return '<p class="reading-line">' + esc(seg.before) +
+        (state.examLock
+          ? '<span class="word-hit is-locked">' + esc(seg.word) + '</span>'
+          : '<button type="button" class="word-hit' + (isKnown ? ' is-known' : '') + '" data-s4-word="' + esc(seg.word) + '">' + esc(seg.word) + (isKnown ? ' ✓' : '') + '</button>') +
+        esc(seg.after) + '</p>';
+    }).join('');
+
+    var popover = '';
+    var w = activeWord ? getS4Word(activeWord) : null;
+    if (w) {
+      if (w.tabs.indexOf(state.s4Pos) === -1) state.s4Pos = w.tabs[0];
+      var mwAllowed = !state.offline && state.hasMwKey;
+      if (!mwAllowed) state.s4Source = 'open';
+      var mwView = state.s4Source === 'mw';
+      popover =
+        '<div class="popover-backdrop" id="s4Backdrop">' +
+          '<div class="popover-card" role="dialog" aria-modal="false" tabindex="-1" data-word="' + esc(activeWord) + '" aria-label="Ô tra nhanh từ ' + esc(w.word) + '">' +
+            '<div class="sheet-grab" aria-hidden="true"></div>' +
+            s4Head(w, activeWord, mwView) +
+            '<div class="lookup-opts">' +
+              (mwAllowed
+                ? '<div class="seg" role="group" aria-label="Chọn nguồn">' +
+                    '<button type="button" class="seg-btn" data-s4-src="open" aria-pressed="' + !mwView + '">Nguồn mở</button>' +
+                    '<button type="button" class="seg-btn" data-s4-src="mw" aria-pressed="' + mwView + '">Merriam-Webster</button>' +
+                  '</div>'
+                : '') +
+              (mwView ? '' : fillSwitch('Việt', 'Anh')) +
+            '</div>' +
+            (mwView ? mwCard(w, 's4') : s4OpenBody(w, activeWord)) +
+          '</div>' +
+        '</div>';
+    }
+
+    var oldCard = el.querySelector('.popover-card');
+    var keepScroll = oldCard && oldCard.dataset.word === activeWord ? oldCard.scrollTop : 0;
+    paint(el,
+      '<div class="row-between">' +
+        '<div class="xs subtle">Khi ô tra đang mở: <span class="kbd">1</span>–<span class="kbd">3</span> chọn · <span class="kbd">Enter</span> lưu, bấm lần nữa để bỏ · <span class="kbd">K</span> đã biết · <span class="kbd">R</span> nghe · <span class="kbd">Esc</span> đóng</div>' +
+        '<label class="chip-btn check-chip"><input type="checkbox" id="chkExamLock" ' + (state.examLock ? 'checked' : '') + '> Thi thật</label>' +
+      '</div>' +
+      undoBar('s4', 'btnS4Undo') +
+      '<div class="reading-stage">' +
+        '<div class="reading-doc" lang="en">' + passage + '</div>' +
+        (state.examLock ? '<div class="notice notice--danger">Đang thi thật: không có nút tra, phím tắt hay ô tra.</div>' : popover) +
+      '</div>');
+    var newCard = el.querySelector('.popover-card');
+    if (newCard) newCard.scrollTop = keepScroll;
+  }
+
+  function openLookup(key) {
+    var w = getS4Word(key);
+    if (!w) return;
+    state.s4OpenWord = key;
+    state.s4Pos = w.tabs[0];
+    state.s4SelectedIdx = firstPick(w, state.s4Pos);
+    state.s4Source = 'open';
+    state.quotesExpanded.s4 = false;
+    renderS4After();
+    var card = document.querySelector('#s4After .popover-card');
+    if (!card) return;
+    card.classList.add('is-entering');
+    card.focus({ preventScroll: true });
+  }
+
+  function closeLookup() {
+    var returnKey = state.s4OpenWord;
+    state.s4OpenWord = null;
+    renderS4After();
+    var trigger = document.querySelector('[data-s4-word="' + returnKey + '"]');
+    if (trigger) trigger.focus();
+  }
+
+  function s4SaveAction() {
+    var key = state.s4OpenWord;
+    var w = getS4Word(key);
+    if (!w) return;
+    var snap = clone({ saved: state.s4Saved, known: state.s4Known });
+    if (state.s4Saved[key]) {
+      delete state.s4Saved[key];
+      setUndo('s4', 'Đã bỏ lưu ' + key, snap);
+      renderS4After();
+      return;
+    }
+    var senses = sensesOf(w, state.s4Pos);
+    if (!senses.length) { toast('Chưa có nghĩa để lưu. Mở Sửa chi tiết để tự gõ.'); return; }
+    if (state.s4SelectedIdx < 0) { toast('Chọn một nghĩa trước (bấm vào nghĩa, hoặc phím 1–' + Math.min(senses.length, 3) + ').'); return; }
+    state.s4Saved[key] = { pos: state.s4Pos, idx: state.s4SelectedIdx };
+    setUndo('s4', 'Đã lưu thẻ ' + key + ' (' + state.s4Pos + '.)', snap);
+    renderS4After();
+  }
+
+  function s4KnowAction() {
+    var key = state.s4OpenWord;
+    if (!key) return;
+    var snap = clone({ saved: state.s4Saved, known: state.s4Known });
+    if (state.s4Known[key]) delete state.s4Known[key];
+    else state.s4Known[key] = true;
+    setUndo('s4', (state.s4Known[key] ? 'Đã đánh dấu đã biết: ' : 'Đã bỏ đánh dấu đã biết: ') + key, snap);
+    renderS4After();
+  }
+
+  /* ---------- Cài đặt và bảng chốt ---------- */
+  function renderS5() {
+    function toggle(id, on, title, note) {
+      return '<label class="toggle-row"><span><strong>' + title + '</strong><br><span class="xs subtle">' + note + '</span></span><input type="checkbox" id="' + id + '" ' + (on ? 'checked' : '') + '></label>';
+    }
+    function keyCard(name, has, note) {
+      return '<div class="key-card">' +
+        '<div class="row-between"><strong class="small">' + name + '</strong><span class="xs muted">' + (has ? 'Đã có tệp' : 'Chưa có tệp') + '</span></div>' +
+        '<p class="xs subtle">' + note + '</p>' +
+      '</div>';
+    }
+
+    paint(byId('s5Controls'),
+      '<div class="key-status-grid">' +
+        keyCard('Khoá Merriam-Webster', state.hasMwKey, 'Bạn tự tạo tệp <code>.mw-key</code> trong thư mục <code>du-lieu</code> (nhận cả <code>.mw-key.txt</code>). Trang chỉ biết có khoá hay không.') +
+        keyCard('Khoá Datamuse', state.hasDatamuseKey, 'Từ 1/2/2027 Datamuse bắt buộc khoá. Tra trong Nhịp không gọi Datamuse nữa.') +
+      '</div>' +
+      '<div class="stack">' +
+        toggle('chkOffline', state.offline, 'Mất mạng hoặc mở tệp trực tiếp', 'Ẩn Merriam-Webster và GOV.UK, chỉ giữ nghĩa trên máy, OEWN và phiên âm chắc chắn.') +
+        toggle('chkMwKey', state.hasMwKey, 'Giả lập đã có khoá Merriam-Webster', 'Chỉ bật tắt trạng thái, không chứa khoá nào.') +
+        toggle('chkGovuk', state.govukEnabled, 'Lấy câu GOV.UK', 'Gửi đúng từ đang tra tới máy chủ GOV.UK để lấy 1–2 câu văn bản chính phủ Anh.') +
+      '</div>' +
+      '<div class="notice ' + (state.offline ? 'notice--warn' : 'notice--good') + '">' +
+        (state.offline
+          ? 'Mất mạng: vẫn tra được nghĩa trên máy và OEWN, dán câu được. <code lang="en">record</code> ghi “Cần mạng để chọn đúng trọng âm”.'
+          : 'Có mạng: nguồn mở' + (state.hasMwKey ? ', thẻ xem Merriam-Webster' : ' (ẩn Merriam-Webster vì chưa có tệp khoá)') + (state.govukEnabled ? ', câu GOV.UK.' : '. GOV.UK đang tắt.')) +
+      '</div>');
+
+    var questions = [
+      ['Merriam-Webster', 'Chỉ xem và nghe trong Nhịp, không lưu chữ vào thẻ. Gửi thư xin phép song song.', 'B: chỉ mở trang · C: lưu luôn chữ', 'C có thể mất khoá và trái điều khoản.'],
+      ['Câu trích từ báo', 'Ô dán cho mọi báo, thêm câu tự động từ GOV.UK.', 'B: chỉ ô dán · C: thêm danh sách bài Guardian', 'A thêm một nơi nhận từ bạn tra.'],
+      ['Điền ô Nghĩa', 'Nghĩa Việt trước, thiếu thì nghĩa Anh. Nghĩa Anh luôn lưu kèm.', 'B: luôn điền nghĩa Anh', 'B làm thẻ khó nhớ, thẻ ngược dễ lộ đáp án.'],
+      ['Lô 50 từ tự soạn', '13 từ kho chưa có (như address, issue, résumé) rồi 37 từ TSL hạng cao.', 'B: dựa vào Wiktionary và tự gõ', 'B để các từ hay thi nhất thiếu nghĩa đúng.']
+    ];
+    paint(byId('s5Questions'),
+      '<div class="table-wrap"><table class="table table--cards">' +
+        '<thead><tr><th>Câu hỏi</th><th>Đã chốt: A</th><th>Phương án không chọn</th><th>Lưu ý</th></tr></thead>' +
+        '<tbody>' +
+          questions.map(function (q) {
+            return '<tr><td class="td-main">' + q[0] + '</td><td data-label="Đã chốt: A">' + q[1] + '</td><td data-label="Không chọn">' + q[2] + '</td><td data-label="Lưu ý">' + q[3] + '</td></tr>';
+          }).join('') +
+        '</tbody>' +
+      '</table></div>');
+
+    var limits = [
+      ['Nghĩa và từ loại', '3 hiện ngay, 6 khi mở thêm', 'Tối đa 3 từ loại; dữ liệu thẻ cũ không bị cắt'],
+      ['Ví dụ', '1 mỗi nghĩa; tối đa 4 khi tra, 8 khi mở hết', 'Thẻ ôn đúng 1 câu'],
+      ['Cụm từ và từ liên quan', '5 cụm, 6 họ từ, 5 đồng nghĩa, 3 trái nghĩa', 'Gập sẵn'],
+      ['Độ dài', 'Nghĩa Anh 140, Việt 120 ký tự', 'Phản hồi tra cứu tối đa 8 KB'],
+      ['Chờ mạng và ngăn kéo', '15 giây, có nút Huỷ; cao tối đa 70%', 'Bản đang dùng chờ tới 90 giây'],
+      ['Hạn lưu', 'Wiktionary và GOV.UK 180 ngày', 'Merriam-Webster chỉ giữ tạm trong bộ nhớ, không ghi ra đĩa']
+    ];
+    paint(byId('s5Budgets'),
+      '<details class="details-box tech-notes"' + detailsAttr('s5tech') + '>' +
+        '<summary>Ghi chú kỹ thuật: giới hạn và hạn lưu</summary>' +
+        '<div class="table-wrap"><table class="table table--cards">' +
+          '<thead><tr><th>Mục</th><th>Giới hạn</th><th>Ghi chú</th></tr></thead>' +
+          '<tbody>' +
+            limits.map(function (r) {
+              return '<tr><td class="td-main">' + r[0] + '</td><td data-label="Giới hạn">' + r[1] + '</td><td data-label="Ghi chú">' + r[2] + '</td></tr>';
+            }).join('') +
+          '</tbody>' +
+        '</table></div>' +
+      '</details>');
+  }
+
+  /* ---------- Vẽ tổng ---------- */
+  function renderAll() {
+    renderGlobalStatus();
+    renderS1Before();
+    renderS1After();
+    renderS2Before();
+    renderS2After();
+    renderS3();
+    renderS4Before();
+    renderS4After();
+    renderS5();
+  }
+
+  /* ---------- Điều hướng và sự kiện ---------- */
+  function setTab(id) {
+    state.tab = id;
+    state.allMode = false;
+    byId('pageRoot').classList.remove('is-all');
+    byId('btnAllPrint').textContent = 'Xem tất cả / In';
+    document.querySelectorAll('#scenarioTabs .tab-btn').forEach(function (btn) {
+      btn.setAttribute('aria-selected', String(btn.dataset.tab === id));
+    });
+    document.querySelectorAll('.scenario').forEach(function (sec) {
+      sec.classList.toggle('is-active', sec.dataset.scenario === id);
+    });
+  }
+
+  function setView(view) {
+    state.view = view;
+    byId('pageRoot').dataset.view = view;
+    document.querySelectorAll('button[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === view)); });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.id === 's4Backdrop') { closeLookup(); return; }
+    var t = e.target.closest('button, [data-fake-url]');
+    if (!t) return;
+
+    if (t.id === 'btnAllPrint') {
+      state.allMode = !state.allMode;
+      byId('pageRoot').classList.toggle('is-all', state.allMode);
+      t.textContent = state.allMode ? 'Về 1 kịch bản' : 'Xem tất cả / In';
+      if (state.allMode) toast('Đã mở cả 5 kịch bản, nhấn Ctrl+P để in.');
+      return;
+    }
+    if (t.dataset.tab) { setTab(t.dataset.tab); return; }
+    if (t.dataset.view) { setView(t.dataset.view); return; }
+    if (t.dataset.device) {
+      state.device = t.dataset.device;
+      byId('pageRoot').classList.toggle('is-mobile', state.device === 'mobile');
+      document.querySelectorAll('[data-device]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.device === state.device)); });
+      return;
+    }
+    if (t.dataset.themeSet) {
+      state.theme = t.dataset.themeSet;
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeSet === state.theme)); });
+      return;
+    }
+    if (t.dataset.fakeUrl) { toast('Liên kết minh hoạ, demo không mở mạng: ' + t.dataset.fakeUrl); return; }
+    if (t.dataset.play) { toast('Mô phỏng phát âm: ' + t.dataset.play); return; }
+    if (t.dataset.playMw) { toast('Mô phỏng nghe giọng Merriam-Webster, không lưu tệp.'); return; }
+
+    /* Câu trích (dùng chung ở Thêm từ, Câu trích, Ô tra) */
+    if (t.dataset.quotesMore) {
+      var where = t.dataset.quotesMore;
+      state.quotesExpanded[where] = !state.quotesExpanded[where];
+      if (where === 's1') renderS1After();
+      else if (where === 's2') renderS2After();
+      else renderS4After();
+      return;
+    }
+    if (t.dataset.paste) {
+      state.s2Word = t.dataset.paste;
+      state.quotesExpanded.s2 = false;
+      state.s2WarnMissing = false;
+      setTab('s2');
+      renderS2After();
+      byId('pText').focus();
+      return;
+    }
+    if (t.dataset.useQuote) {
+      if (t.dataset.useWhere === 's1') {
+        planFill([{ key: 'example', label: 'Ví dụ', val: t.dataset.useQuote }], '');
+        return;
+      }
+      var snapQuote = clone({ picked: state.s2PickedExample });
+      state.s2PickedExample = { text: t.dataset.useQuote, src: t.dataset.useSrc };
+      setUndo('s2', 'Đã chọn câu từ ' + state.s2PickedExample.src, snapQuote);
+      renderS2After();
+      return;
+    }
+
+    /* Thêm từ */
+    if (t.id === 'btnOldPlanTest') {
+      state.s1OldPlanMsg = 'Đã chặn: ô Nghĩa đang có chữ nên nghĩa tiếng Anh không được điền, và cũng không hỏi.';
+      renderS1Before();
+      return;
+    }
+    if (t.dataset.s1Word) {
+      loadS1Word(t.dataset.s1Word);
+      renderS1Before();
+      renderS1After();
+      return;
+    }
+    if (t.dataset.s1Pos) {
+      state.s1Pos = t.dataset.s1Pos;
+      state.s1ShowAllSenses = false;
+      state.s1SelectedSenseIdx = firstPick(WORDS[state.s1Word], state.s1Pos);
+      renderS1After();
+      return;
+    }
+    if (t.dataset.s1Src) {
+      state.s1Source = t.dataset.s1Src;
+      state.s1Conflict = null;
+      renderS1After();
+      return;
+    }
+    if (t.dataset.fillmode) { state.s1FillMode = t.dataset.fillmode; renderS1After(); renderS4After(); return; }
+    if (t.id === 'btnToggleMoreSenses') { state.s1ShowAllSenses = !state.s1ShowAllSenses; renderS1After(); return; }
+    if (t.dataset.pickSense !== undefined) { pickS1Sense(parseInt(t.dataset.pickSense, 10)); return; }
+    if (t.dataset.conflict) {
+      var pending = state.s1Conflict;
+      if (t.dataset.conflict === 'cancel' || !pending) {
+        state.s1Conflict = null;
+        renderS1After();
+      } else {
+        commitPlanFill(pending.targets, pending.meaningLang, t.dataset.conflict === 'empty');
+      }
+      return;
+    }
+    if (t.id === 'btnS1Undo' && state.s1Undo) {
+      undoS1Fill();
+      return;
+    }
+    if (t.dataset.mwAdd) {
+      if (t.dataset.mwAdd === 's4') {
+        var pos = state.s4Pos;
+        loadS1Word(state.s4OpenWord);
+        if (WORDS[state.s1Word].tabs.indexOf(pos) !== -1) state.s1Pos = pos;
+        state.s1Source = 'mw';
+        setTab('s1');
+        renderS1Before();
+      }
+      commitPlanFill([{ key: 'word', val: WORDS[state.s1Word].word }, { key: 'pos', val: state.s1Pos }], '', false);
+      return;
+    }
+    if (t.dataset.addColloc) {
+      var list = state.s1Draft.colloc.split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (list.indexOf(t.dataset.addColloc) !== -1) { toast('Cụm này đã có.'); return; }
+      if (list.length >= 5) { toast('Mỗi thẻ tối đa 5 cụm.'); return; }
+      state.s1Draft.colloc = list.concat(t.dataset.addColloc).join('; ');
+      renderS1After();
+      toast('Đã thêm vào ô Cụm từ.');
+      return;
+    }
+    if (t.id === 'btnS1ResetDraft') {
+      var blankWord = WORDS[state.s1Word].word;
+      state.s1Draft = emptyDraft(blankWord, state.s1Pos);
+      state.s1Auto = emptyAuto(blankWord, state.s1Pos);
+      state.s1Conflict = null;
+      clearUndo('s1');
+      renderS1After();
+      return;
+    }
+    if (t.id === 'btnS1SaveForm') { saveS1(false); return; }
+
+    /* Câu trích */
+    if (t.dataset.s2Word) {
+      state.s2Word = t.dataset.s2Word;
+      state.quotesExpanded.s2 = false;
+      state.s2WarnMissing = false;
+      renderS2After();
+      return;
+    }
+    if (t.id === 'btnSavePasted') { savePasted(); return; }
+    if (t.id === 'btnS2Undo' && state.s2Undo) {
+      var snap = state.s2Undo.snapshot;
+      if (snap.pasted) state.s2Pasted = snap.pasted;
+      if ('picked' in snap) state.s2PickedExample = snap.picked;
+      clearUndo('s2');
+      renderS2After();
+      renderS1After();
+      renderS4After();
+      toast('Đã hoàn tác.');
+      return;
+    }
+
+    /* Anh–Việt */
+    if (t.dataset.s3Word) { state.s3Word = t.dataset.s3Word; renderS3(); return; }
+
+    /* Ô tra */
+    if (t.dataset.s4Word) { openLookup(t.dataset.s4Word); return; }
+    if (t.dataset.s4Pos) {
+      var curW = getS4Word(state.s4OpenWord);
+      if (!curW) return;
+      state.s4Pos = t.dataset.s4Pos;
+      state.s4SelectedIdx = firstPick(curW, state.s4Pos);
+      renderS4After();
+      return;
+    }
+    if (t.dataset.s4Pick !== undefined) { state.s4SelectedIdx = parseInt(t.dataset.s4Pick, 10); renderS4After(); return; }
+    if (t.dataset.s4Src) { state.s4Source = t.dataset.s4Src; renderS4After(); return; }
+    if (t.dataset.s4SaveSense !== undefined) {
+      var pickIdx = parseInt(t.dataset.s4SaveSense, 10);
+      var old = state.s4Saved[state.s4OpenWord];
+      state.s4SelectedIdx = pickIdx;
+      if (old && (old.pos !== state.s4Pos || old.idx !== pickIdx)) delete state.s4Saved[state.s4OpenWord];
+      s4SaveAction();
+      return;
+    }
+    if (t.id === 'btnS4Close') { closeLookup(); return; }
+    if (t.id === 'btnS4Save') { s4SaveAction(); return; }
+    if (t.id === 'btnS4Know') { s4KnowAction(); return; }
+    if (t.id === 'btnS4Undo' && state.s4Undo) {
+      state.s4Saved = state.s4Undo.snapshot.saved;
+      state.s4Known = state.s4Undo.snapshot.known;
+      clearUndo('s4');
+      renderS4After();
+      toast('Đã hoàn tác.');
+      return;
+    }
+    if (t.id === 'btnS4OpenFull') {
+      var key = state.s4OpenWord;
+      loadS1Word(key, state.s4Pos);
+      state.s1Source = 'open';
+      setTab('s1');
+      renderS1Before();
+      renderS1After();
+      toast('Đã mở hộp Thêm từ đầy đủ.');
+    }
+  });
+
+  document.addEventListener('toggle', function (e) {
+    var key = e.target.getAttribute && e.target.getAttribute('data-keep');
+    if (key) state.open[key] = e.target.open;
+  }, true);
+
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el.id === 'fWord') state.s1Draft.word = el.value;
+    else if (el.id === 'fMeaning') { state.s1Draft.meaning = el.value; state.s1Draft.meaningLang = 'vi'; }
+    else if (el.id === 'fExample') state.s1Draft.example = el.value;
+    else if (el.id === 'fColloc') state.s1Draft.colloc = el.value;
+    else if (el.id === 'fNote') state.s1Draft.note = el.value;
+    else if (el.id === 'fIpa') state.s1Draft.ipa = el.value;
+    else if (el.id === 'pText') {
+      state.s2Form.text = el.value;
+      state.s2WarnMissing = false;
+      var counter = el.parentNode.querySelector('.num');
+      if (counter) counter.textContent = String(el.value.length);
+    } else if (el.id === 'pLink') {
+      state.s2Form.link = el.value;
+      state.s2LinkError = false;
+      // Tên báo đã sửa tay thì đường dẫn mới không được ghi đè.
+      if (!state.s2Form.outletManual) {
+        state.s2Form.outlet = inferOutlet(el.value);
+        byId('pOutlet').value = state.s2Form.outlet;
+      }
+    } else if (el.id === 'pOutlet') {
+      state.s2Form.outlet = el.value;
+      state.s2Form.outletManual = el.value.trim() !== '';
+    } else if (el.id === 'pYear') state.s2Form.year = el.value;
+  });
+
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.id === 'fPos') state.s1Draft.pos = el.value;
+    else if (el.id === 'chkExamLock') {
+      state.examLock = el.checked;
+      renderGlobalStatus();
+      renderS4After();
+    } else if (el.id === 'chkOffline') {
+      state.offline = el.checked;
+      state.s1Conflict = null;
+      state.s1SelectedSenseIdx = firstPick(WORDS[state.s1Word], state.s1Pos);
+      var openW = state.s4OpenWord && getS4Word(state.s4OpenWord);
+      if (openW) state.s4SelectedIdx = firstPick(openW, state.s4Pos);
+      renderAll();
+    } else if (el.id === 'chkMwKey') {
+      state.hasMwKey = el.checked;
+      renderGlobalStatus();
+      renderS1After();
+      renderS4After();
+      renderS5();
+    } else if (el.id === 'chkGovuk') {
+      state.govukEnabled = el.checked;
+      renderGlobalStatus();
+      renderS1After();
+      renderS2After();
+      renderS4After();
+      renderS5();
+    }
+  });
+
+  /* Phím tắt: bỏ qua khi bộ gõ Telex đang ghép chữ. */
+  document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+    var t = e.target;
+    var inField = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '');
+
+    if (state.tab === 's1') {
+      if (e.key === 'Enter' && /^f(Word|Meaning|Example|Colloc|Note|Ipa)$/.test(t.id)) {
+        if (t.tagName === 'TEXTAREA' && !e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        saveS1(e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var dialog = byId('s1After');
+      if (t !== document.body && !dialog.contains(t)) return;
+      if (e.key === 'Escape') {
+        var openBox = dialog.querySelector('details[open]');
+        if (state.s1Conflict) state.s1Conflict = null;
+        else if (openBox) { openBox.open = false; state.open[openBox.getAttribute('data-keep')] = false; return; }
+        else if (state.s1Source === 'mw') state.s1Source = 'open';
+        else return;
+        renderS1After();
+        return;
+      }
+      if (inField || state.view === 'before') return;
+      if (e.key === 'r' || e.key === 'R') toast('Mô phỏng phát âm: ' + state.s1Word);
+      else if (/^[1-3]$/.test(e.key) && state.s1Source === 'open') pickS1Sense(parseInt(e.key, 10) - 1);
+      return;
+    }
+
+    if (state.tab !== 's4' || state.examLock || !state.s4OpenWord) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') { closeLookup(); return; }
+    var card = document.querySelector('#s4After .popover-card');
+    if (!card || !card.contains(t) || inField || state.s4Source === 'mw') return;
+    var word = getS4Word(state.s4OpenWord);
+
+    if (/^[1-3]$/.test(e.key)) {
+      var n = parseInt(e.key, 10) - 1;
+      if (n < Math.min(sensesOf(word, state.s4Pos).length, 3)) { state.s4SelectedIdx = n; renderS4After(); }
+    } else if (e.key === 'Enter') {
+      var pick = t.closest('[data-s4-pick]');
+      if (!pick && t !== card) return; // nút ×, Lưu, tab… giữ hành vi của chính nó
+      e.preventDefault();
+      if (pick) {
+        var idx = parseInt(pick.dataset.s4Pick, 10);
+        var wasUnchosen = state.s4SelectedIdx < 0;
+        state.s4SelectedIdx = idx;
+        if (wasUnchosen) { renderS4After(); toast('Đã chọn nghĩa. Nhấn Enter lần nữa để lưu.'); return; }
+      }
+      s4SaveAction();
+    } else if (e.key === 'k' || e.key === 'K') {
+      s4KnowAction();
+    } else if (e.key === 'r' || e.key === 'R') {
+      toast('Mô phỏng phát âm: US · ' + state.s4OpenWord);
+    }
+  });
+
+  if (window.matchMedia && window.matchMedia('(max-width: 720px)').matches) setView('after');
+  renderAll();
+})();
+</script>
+</body>
+</html>

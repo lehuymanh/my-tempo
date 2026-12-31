@@ -50,7 +50,9 @@
 | Nút Thoát Nhịp | Lưu nốt phần đang gõ ở mọi cửa sổ, sao lưu rồi mới tắt; sao lưu hỏng thì không tắt | #80 | Xong, trong `2.11.0` |
 | Báo thức học | Tới giờ Windows cho linh vật hiện ở góc phải dưới màn hình kèm bóng lời và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | #80 | Xong, trong `2.11.0`; đã reo thật trên ba máy Windows của GitHub (`tools/bao-thuc-e2e.mjs`), chưa nghe nhạc trên máy có loa |
 | Kiểm thử sâu 29/12 | Từng tính năng và 7 vai người học, tập trung học từ mới, luyện nói, luyện viết; hộp xác nhận xoá, phiên bản và tiến độ khi nhập gói; chia đoạn video thi (`docs/thu-nghiem/2026-12-29-qa/ket-qua-sua.md`) | #83 | Xong mọi lỗi P0, P1; đã gộp 29/12. Chưa thử chia đoạn với video thật của năm kênh |
-| Học từ mới chủ động hơn | Nghiên cứu cách học và ứng dụng khác (`docs/nghien-cuu-hoc-tu-chu-dong.md`); thiết kế và demo (`docs/thiet-ke-hoc-tu-moi.md`, `.html`) | #84 | Chờ người học duyệt thiết kế, chưa sửa mã |
+| Học từ mới chủ động hơn | Nghiên cứu cách học và ứng dụng khác (`docs/nghien-cuu-hoc-tu-chu-dong.md`); thiết kế và demo (`docs/thiet-ke-hoc-tu-moi.md`, `.html`) | #84 | Bản nháp, đã thay bằng đặc tả Hướng B ở dòng dưới |
+| Nâng cấp toàn diện học từ vựng (Hướng B) | Đặc tả 4 pha từ `main` (`b157420`) và demo Trước/Sau (`docs/dac-ta-nang-cap-hoc-tu-vung.md`, `docs/demo-nang-cap-hoc-tu-vung.html`) | | Người học đã chốt đặc tả và demo (chọn mở lại lô thử 50 từ, `v7-4`), sẵn sàng triển khai mã |
+| Xây lại Từ điển và Thêm từ vựng | Lấy nhanh 1 chạm từ nguồn mở, Merriam-Webster chỉ xem trong RAM, dán câu báo + GOV.UK (OGL v3.0), vá 8 lỗi bộ đọc từ điển (`docs/dac-ta-tu-dien-va-them-tu.md`, `docs/demo-tu-dien-va-them-tu.html`) | | Người học đã chốt đặc tả và demo (chọn A cho cả 4 mục), sẵn sàng triển khai mã |
 | Rà soát giao diện và chuyển động 30/12 | 30 trang, lớp nổi, phông, chuyển động ở năm khung màn hình (`docs/thu-nghiem/2026-12-30-giao-dien/bao-cao.html`) | #84, #85 | Tìm được 109 mục, 11 nặng. Đã sửa cả 11 mục nặng và 8-10 (đổi thứ tự); còn 97 mục, chờ người học chọn đợt |
 | Linh vật mộc, mũm mĩm | Bỏ trang phục, đạo cụ của tám con, bơm tròn thân và má (`docs/ADR-008-linh-vat.md`) | #86 | Xong, người học đã duyệt hình |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
@@ -160,7 +162,7 @@ Ma trận CI cho test trình cài trên Windows, macOS do việc thử chân dun
 | v7-1 Chấm bài đáng tin | Hoãn thang 0–200 mới và bộ mẫu vàng tới sau `2.5.0` | Kiểm trong mã: `quote` phải có trong lời nói, bài viết và `timestamp_s` nằm trong độ dài câu trả lời; một nguồn cho `WORD_BUDGETS`; lỗi báo đúng tên (hết giờ, hết lượt, MCP không chạy) |
 | v7-2 Nhận diện phát âm | Hoãn tín hiệu GOP thứ hai và bộ phát hiện âm cuối | Không có |
 | v7-3 Giọng đọc tự nhiên | Xong ở `2.4.0`; tăng tốc ở v8-1 | |
-| v7-4 Bộ từ tự soạn 4.000 từ | Dừng mở rộng | Trọng tâm từ vựng chuyển sang Oxford và 4800 có trỏ ảnh (v8-3) |
+| v7-4 Bộ từ tự soạn 4.000 từ | Dừng mở rộng 4.000 từ; ngày 2026-12-31 duyệt mở lại 1 lô thử 50 từ nghĩa Việt TSL | Trọng tâm từ vựng chuyển sang Oxford và 4800 có trỏ ảnh (v8-3) và nâng cấp học từ vựng (Hướng B) |
 | v7-5 Chuyển động | Xong ở `2.4.0` | |
 | v7-6 Ổn định và E2E | Phần lớn xong ở `2.4.0` | Chạy E2E trên CI chuyển sang mục CI theo sau |
 
