@@ -101,6 +101,10 @@
             ${sourceList(DICT_ONLINE)}
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Nhịp TOEIC…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
+          <section class="span-12 card" id="chinh-ta">
+            <div class="card__head"><h2 class="card__title">${TA.icon('info')}Chính tả Anh–Mỹ</h2><span class="card__hint">chấm ô gõ và chép chính tả</span></div>
+            <p class="small">Một phần bảng đổi chính tả Anh sang Mỹ trích từ <code>english.json</code> của <a href="https://github.com/openai/whisper/blob/main/whisper/normalizers/english.json" target="_blank" rel="noopener noreferrer">OpenAI Whisper</a> (đã lọc bớt), giấy phép MIT, <span lang="en">Copyright (c) 2022 OpenAI</span>. Toàn văn giấy phép ở đầu tệp <code>js/domain/brit-am.js</code>.</p>
+          </section>
           <section class="span-12 card" id="linh-vat-nguon">
             <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">các con vật đi dạo và nhạc báo thức</span></div>
             <ul class="credits">

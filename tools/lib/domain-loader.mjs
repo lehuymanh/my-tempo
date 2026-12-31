@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { ROOT } from './content.mjs';
 
 /** Tệp tối thiểu cho lõi chép chính tả (js/domain/dictation-engine.js chỉ cần namespace; utils để dùng chung TA.util). */
-export const DICTATION_FILES = ['js/core/namespace.js', 'js/core/utils.js', 'js/domain/dictation-engine.js'];
+export const DICTATION_FILES = ['js/core/namespace.js', 'js/core/utils.js', 'js/domain/brit-am.js', 'js/domain/dictation-engine.js'];
 /** Thêm bộ phân tích phụ đề (js/domain/subtitles.js dùng TA.dictation.splitSentences và PARAMS): lệnh dictation import, MCP. */
 export const SUBTITLE_FILES = [...DICTATION_FILES, 'js/domain/subtitles.js'];
 

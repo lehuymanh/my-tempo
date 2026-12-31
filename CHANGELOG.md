@@ -6,6 +6,13 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Ba tầng luyện từ và ô gõ (Pha 3)
+- Từ đã nhớ được từ 7 ngày có thêm thẻ **Chọn từ cho câu** (1 trong 4 từ cùng loại và dạng, kèm dòng **Ý cần**, lý do từng phương án, nút **Tôi đoán** và **Câu này có hai đáp án đúng**); từ 14 ngày có thêm thẻ **Gõ từ**. Mỗi tầng có lịch riêng, không đổi lịch thẻ chính; tối đa 10 thẻ tầng mới mỗi ngày.
+- Ô gõ nhắc khi bộ gõ tiếng Việt đang bật, chỉ chỗ lệch (gạch ngang chữ thừa, gạch chân chữ thiếu) và cho thử lại một lần; nút gợi ý **Teach Me** 2 nấc.
+- Quên thì lần gặp lại trong lượt hỏi dễ hơn một nấc (gõ → chọn 4 → lật điền từ), tối đa 3 lần mỗi thẻ.
+- Chi tiết từ có nút **Tôi cần dùng từ này khi Nói/Viết** (mở thẻ gõ sớm hơn). Cài đặt → Ôn tập có thêm 3 công tắc.
+- Chính tả Anh–Mỹ được mở rộng (trích openai/whisper, giấy phép MIT) cho ô gõ và chép chính tả.
+
 ### Bản đồ phủ TOEIC và gợi ý từ sau bài (Pha 2)
 - Trang Từ vựng có **Bản đồ phủ TOEIC** (TSL, BSL; bốn nhóm), **Thăm dò 2 phút** và **Học 5 từ TSL tiếp theo**.
 - Màn kết quả phòng thi, bài làm và chép chính tả có khối **Gợi ý từ từ bài này**: duyệt từng từ hoặc cặp diễn đạt; thẻ đã có giữ nguyên lịch ôn.

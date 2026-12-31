@@ -25,6 +25,9 @@
     return html`<h3 class="section-title">Cách học từ</h3>
       ${check('onboarding15s', 'Làm quen từ mới trước khi hỏi', 'Xem từ, nghĩa và ví dụ một lượt, rồi mới hỏi sau ít nhất 3 thẻ khác.')}
       ${check('burySiblings', 'Một ngày một mặt', 'Mỗi từ chỉ hỏi một kiểu thẻ trong ngày; kiểu còn lại để hôm sau.')}
+      ${check('tiersEnabled', 'Luyện câu và gõ từ khi đã nhớ', 'Từ nhớ được từ 7 ngày sẽ có thêm thẻ chọn 1 trong 4 từ cho câu, từ 14 ngày có thêm thẻ gõ từ (tối đa 10 thẻ mới mỗi ngày). Tắt thì mọi thẻ lật như cũ, lịch đã học vẫn giữ.')}
+      ${check('typingInTier3', 'Gõ từ bằng bàn phím', 'Thẻ gõ từ có ô nhập. Tắt thì lật thẻ Việt → Anh như thường.')}
+      ${check('teachMeHint', 'Nút gợi ý “Teach Me”', 'Khi gõ từ, xin được tối đa 2 nấc gợi ý. Đúng sau khi xem gợi ý được tính là “Khó”.')}
       ${check('lookupInline', 'Ô tra tại chỗ', 'Bôi đen chữ tiếng Anh thì hiện một nút “Tra”. Tắt đi thì về nút “+ Thẻ” và biểu tượng Merriam-Webster.')}
       ${num('autoPauseNewAt', 'Tạm dừng thẻ mới khi số thẻ trễ vượt', 0, 500, 'Đặt 0 để tắt, tắt luôn cả mức 20 thẻ trễ lâu mỗi ngày.')}
       ${num('leechLapses', 'Số lần quên để đưa từ đi khám', 3, 20, 'Từ quên đủ số lần này tạm rời lượt ôn cho tới khi bạn sửa thẻ.')}
