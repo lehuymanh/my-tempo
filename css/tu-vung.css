@@ -230,6 +230,30 @@
 /* Khay ẩn (chưa có ứng viên hoặc đang thi thật) không chiếm khoảng cách của lưới */
 .hv-slot:empty, .hv-slot:has(> .hv[hidden]) { display: none; }
 
+/* ---------- Phím nghe một tay (js/features/shared/listen-keys.js) ---------- */
+.listen-bar { justify-content: center; }
+.listen-bar__btn[data-peeking] { background: var(--accent-soft); }
+.listen-peek { margin: 0; font-size: var(--fs-lg); color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.listen-peek[hidden] { display: none; }
+@media (pointer: coarse) {
+  .listen-bar__btn { min-height: 44px; min-width: 44px; }
+}
+
+/* ---------- Hỗ trợ đọc (js/domain/reading-aid.js) ---------- */
+.reading-aid-bar[hidden] { display: none; }
+.ra-word { cursor: pointer; }
+.ra-word--learning { text-decoration: underline solid; text-underline-offset: 3px; }
+.ra-word--toeic { text-decoration: underline dashed; text-underline-offset: 3px; }
+.ra-word--rare { color: var(--ink-3); }
+button.ra-1t { margin: 0 0 0 4px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--r-xs); background: none; color: var(--ink-3); font: inherit; font-size: var(--fs-xs); line-height: 1.5; vertical-align: baseline; cursor: pointer; user-select: none; }
+button.ra-1t::before { content: "1T"; }
+button.ra-1t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cut { user-select: none; }
+.cut::before { content: " / "; color: var(--ink-3); }
+
+/* ---------- Tốc độ phản xạ (trang Tiến độ) ---------- */
+.reflex { font-variant-numeric: tabular-nums; }
+
 /* ---------- Giảm chuyển động, màu cưỡng bức, in ---------- */
 :root[data-motion="off"] .lk { animation: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -240,4 +264,5 @@
 }
 @media print {
   .lk { display: none !important; }
+  button.ra-1t { display: none; }
 }

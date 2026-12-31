@@ -647,7 +647,7 @@
       ${q.prompt ? html`<div class="prose" lang="en" data-sel-ctx>${X.proseHtml(q.prompt)}</div>` : ''}
       ${passage && psg && psg.text ? (passageNo != null
         ? html`<p class="xs muted exam-answer__same">Cùng đoạn văn với câu ${passageNo}</p>`
-        : html`<details class="exam-answer__more exam-passage" open><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en" data-sel-ctx>${X.proseHtml(psg.text)}</div></details>`) : ''}
+        : html`<details class="exam-answer__more exam-passage" open><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en" data-sel-ctx${review && isAidItem(it) ? TA.h.raw(' data-aid') : ''}>${X.proseHtml(psg.text)}</div></details>`) : ''}
       <div class="options exam-answer__opts${Array.isArray(q.options) && q.options.length ? '' : ' exam-options--letters'}">${range(X.optionCount(q)).map((i) => html`<div class="option${i === k ? ' is-correct' : i === chosen ? ' is-wrong' : ''}">
         <span class="option__key">${LETTERS[i]}</span><span lang="en">${(q.options || [])[i] || ''}</span>${i === k ? html`<span class="option__mark">${TA.icon('check')}</span>` : ''}
       </div>`)}</div>
@@ -1220,6 +1220,8 @@
           ${latest ? '' : html`<p class="small muted">Lần thi ${U.fmtDateTime(attempt.at)}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ' · Thi thật'}</p>`}
           <p class="page-lede">Đọc giải thích, nghe lại đoạn băng, rồi tự giải thích lại câu sai bằng lời của bạn trong Sổ lỗi sai.</p></div>
       </header>
+      ${TA.listenKeys && list.some((it) => it.section === 'listening' && X.replaySegment(ex, (whole.get(it.id) || it).idx, plan, null)) ? TA.listenKeys.bar() : ''}
+      ${TA.readingAid && list.some(isAidItem) ? html`<div class="row-wrap reading-aid-bar" data-aid-bar hidden><span class="small muted" data-aid-label></span><button type="button" class="btn btn--sm btn--ghost" data-aid-slash aria-pressed="false">Ngắt cụm /</button></div>` : ''}
       <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${inPart.filter(keep[id]).length})</button>`)}</div>
         ${parts.length > 1 ? html`<div class="segmented segmented--sm" role="group" aria-label="Lọc theo Part"><button type="button" data-review-part="" aria-pressed="${part === ''}">Mọi Part</button>${parts.map((p) => html`<button type="button" data-review-part="${p}" aria-pressed="${part === p}">Part ${p}</button>`)}</div>` : ''}</div>
       ${list.length ? html`<div class="xl">
@@ -1231,6 +1233,80 @@
       </div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
       ${fillBox(ex)}
     </div>`;
+  }
+
+  /** Đoạn văn Reading Part 6, 7 được hỗ trợ đọc khi xem lại. */
+  const isAidItem = (it) => String(it.part) === '6' || String(it.part) === '7';
+
+  /** Phím nghe một tay ở màn xem lại: A/D sang câu nghe khác, S phát lại, Q xem lời thoại đang đóng. */
+  function bindReviewKeys(root, ctx, get) {
+    const buttons = () => [...root.querySelectorAll('.exam-answer [data-replay]')];
+    let cur = null;
+    const mark = (e) => {
+      const card = e.target && e.target.closest ? e.target.closest('.exam-answer') : null;
+      const b = card && card.querySelector('[data-replay]');
+      if (b) cur = b;
+    };
+    ctx.on('click', '.exam-answer', mark);
+    ctx.on('focusin', '.exam-answer', mark);
+    const at = () => Math.max(0, buttons().indexOf(cur));
+    const play = (i) => {
+      const b = buttons()[i];
+      if (!b) return;
+      cur = b;
+      const card = b.closest('.exam-answer');
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: 'start', behavior: 'instant' });
+      b.click();
+    };
+    const peek = TA.listenKeys.peekController(ctx);
+    TA.listenKeys.bind(ctx, {
+      when: () => { const ex = get(); return !!ex && !ex.examRun; },
+      prev: () => play(cur ? Math.max(0, at() - 1) : 0),
+      replay: () => play(at()),
+      next: () => play(cur ? Math.min(buttons().length - 1, at() + 1) : 0),
+      peek: () => {
+        const b = buttons()[at()];
+        const card = b && b.closest('.exam-answer');
+        const script = card && card.querySelector('details.exam-script');
+        if (!script || (script.open && !peek.isShowing(script))) return;
+        peek.show(script, () => { script.open = true; }, () => { script.open = false; });
+      },
+    });
+  }
+
+  /** Gắn TA.readingAid vào đoạn văn Part 6, 7 khi xem lại (sau khi nạp lõi từ điển). */
+  function mountReadingAid(root, ctx, ex) {
+    const boxes = () => [...root.querySelectorAll('[data-aid]:not([data-no-aid])')];
+    if (!boxes().length || !TA.dict) return;
+    let alive = true;
+    ctx.cleanup(() => { alive = false; });
+    const slashOn = (state) => !!(state.settings && state.settings.vocabUpgrade && state.settings.vocabUpgrade.slashReading);
+    const paint = () => {
+      const state = TA.store.get();
+      if (TA.router && TA.router.isExamLocked && TA.router.isExamLocked()) return;
+      const slash = slashOn(state);
+      const list = boxes();
+      list.forEach((el) => TA.readingAid.decorate(el, state, { slash }));
+      const bar = root.querySelector('[data-aid-bar]');
+      if (!bar) return;
+      const sum = TA.readingAid.analyze(list.map((el) => el.textContent).join('\n'), state);
+      if (!sum.enabled) return;
+      bar.hidden = false;
+      const label = bar.querySelector('[data-aid-label]');
+      label.textContent = sum.label;
+      label.title = sum.note;
+      bar.querySelector('[data-aid-slash]').setAttribute('aria-pressed', String(slash));
+    };
+    TA.dict.ensureCore().then(() => { if (alive) paint(); }).catch(() => { /* chưa có lõi: để nguyên đoạn văn */ });
+    ctx.on('click', '[data-aid-slash]', () => {
+      const on = !slashOn(TA.store.get());
+      TA.store.update((s) => { s.settings.vocabUpgrade = { ...(s.settings.vocabUpgrade || {}), slashReading: on }; }, { quiet: true });
+      paint();
+    });
+    ctx.on('click', '[data-ra-word]', (e) => {
+      const p = TA.readingAid.pickedFrom(e.target);
+      if (p && TA.lookup) TA.lookup.open({ ...p, sessionId: ex.sessionId });
+    });
   }
 
   // ---------- Trang ----------
@@ -1474,6 +1550,11 @@
       });
       ctx.cleanup(stopReplay);
       if (root.querySelector('.exam-answers') && TA.quickNote) TA.quickNote.bind(root, ctx);
+      // Chỉ ở Xem lại (đã nộp, không thi): đang làm bài giữ nguyên phím A–D, S và trang tĩnh
+      if (root.querySelector('.exam-answers') && get() && !get().examRun && !(TA.router && TA.router.isExamLocked && TA.router.isExamLocked())) {
+        if (TA.listenKeys) bindReviewKeys(root, ctx, get);
+        if (TA.readingAid) mountReadingAid(root, ctx, get());
+      }
       if (root.querySelector('.exam-result') && TA.harvestTray) {
         const ex = get();
         const pick = ex && pickAttempt(ex, ctx.query.at);

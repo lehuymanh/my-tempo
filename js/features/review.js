@@ -10,6 +10,8 @@
   let loading = false;
   const MAX_BACK = 3; // một thẻ quay lại tối đa 3 lần trong lượt
   const EASIER = { produce: 'mc', context: 'cloze', main: 'flip' }; // vừa quên ở tầng nào thì hỏi lại dễ hơn một nấc
+  /** Mục này còn được chèn lại trong lượt không. */
+  const canReturn = (item) => run.items.filter((x) => x.back && x.id === item.id && x.kind === item.kind).length < MAX_BACK;
 
   // Ngày của lượt ôn đang dở, còn lại sau khi tải lại trang
   const OPEN_KEY = 'nhip:luot-on-do';
@@ -195,7 +197,7 @@
         if (g > 1) run.stats.remembered += 1; else run.stats.again += 1;
         if (wasNew && !isTier(item)) run.stats.fresh += 1;
       } else if (g > 1) run.stats.relearned += 1;
-      if (g === 1 && run.items.filter((x) => x.back && x.id === item.id && x.kind === item.kind).length < MAX_BACK) {
+      if (g === 1 && canReturn(item)) {
         // Gặp lại sau 5–10 thẻ khác: đủ xa để phải nhớ lại thật, vẫn trong lượt này. `as` chỉ đổi cách hỏi, lịch theo `kind`
         const at = TA.srs.reinsertAt(run.idx, run.items.length);
         const as = EASIER[item.kind || 'main'];
@@ -227,7 +229,7 @@
   // ---------- Cách hỏi của mục đang xem ----------
   /** Trạng thái riêng của mục đang xem (câu hỏi, lựa chọn, chữ đã gõ); mục mới thì làm mới. */
   function curOf(item) {
-    if (!run.cur || run.cur.item !== item) run.cur = { item, face: null, choice: null, typed: '', fails: 0, hint: 0, msg: '', diff: null, result: null, score: null };
+    if (!run.cur || run.cur.item !== item) run.cur = { item, face: null, choice: null, typed: '', fails: 0, hint: 0, msg: '', diff: null, matched: '', result: null, score: null };
     return run.cur;
   }
 
@@ -324,6 +326,18 @@
     if (q.hold === 'easy') return V.callout('Ngày nhẹ: hôm nay không thêm thẻ mới và chỉ ôn một nửa.', { icon: 'info' });
     return '';
   }
+  /** Giải thích ngân sách thẻ mới đang theo ngày thi, nút tắt và (7 ngày cuối) mẫu lọc lỗi hay gặp. */
+  function examNote(q) {
+    const e = q.exam;
+    if (!e) return '';
+    const left = e.days === 0 ? 'Hôm nay là ngày thi' : `Còn ${e.days} ngày tới ngày thi`;
+    const cap = e.cap === 0 ? 'không thêm từ mới' : `thẻ mới tối đa ${e.cap} mỗi ngày (bình thường ${e.dailyNewLimit})`;
+    return html`<div class="review-hold" data-exam-note><p class="small">${left}: ${cap}${e.prioritize ? ', từ hay chọn nhầm và từ khó được ôn trước' : ''}.</p>
+      <div class="row-wrap">
+        ${e.wrongFilter ? html`<button type="button" class="btn btn--sm" data-action="exam-wrong">${TA.icon('flag')}Lỗi hay gặp</button>` : ''}
+        <button type="button" class="btn btn--sm btn--ghost" data-action="exam-off">Tắt điều chỉnh</button>
+      </div></div>`;
+  }
   function lateBuckets(state, q, limited) {
     if (!q.overdue) return '';
     return html`<div class="row-wrap small">
@@ -339,10 +353,12 @@
     const limit = state.settings.dailyReviewLimit;
     return TA.srs.reviewsToday(state, today) + q.due.length >= limit ? ` (giới hạn ${limit}/ngày)` : ` (còn ${hidden} thẻ để hôm khác)`;
   }
+  const newLimit = (state, q) => (q.exam ? q.exam.cap : state.settings.dailyNewLimit);
   function freshNote(state, q) {
     const wait = waitingNew(q);
     if (!wait) return '';
-    return q.hold ? ` (còn ${wait} thẻ chờ, đang tạm dừng)` : ` (còn ${wait} thẻ chờ, mỗi ngày ${state.settings.dailyNewLimit} thẻ)`;
+    if (q.hold === 'exam') return ` (còn ${wait} thẻ chờ, tạm không thêm vì sắp thi)`;
+    return q.hold ? ` (còn ${wait} thẻ chờ, đang tạm dừng)` : ` (còn ${wait} thẻ chờ, mỗi ngày ${newLimit(state, q)} thẻ)`;
   }
   /** Câu giải thích ở màn "đã ôn xong" khi vẫn còn thẻ bị giữ lại. */
   function leftNotes(state, q, today) {
@@ -354,8 +370,10 @@
         : `Còn ${q.totalDue} thẻ đến hạn để hôm khác${q.late8 ? ' (thẻ trễ lâu ôn tối đa 20 thẻ mỗi ngày)' : ''}.`);
     }
     if (q.totalNew > 0 && q.hold !== 'backlog') {
-      out.push(!q.hold && TA.srs.introducedToday(state, today) >= st.dailyNewLimit
-        ? `Đã đạt giới hạn ${st.dailyNewLimit} thẻ mới/ngày (${q.totalNew} thẻ đang chờ).`
+      const limit = newLimit(state, q);
+      if (q.hold === 'exam') out.push(`${q.totalNew} thẻ mới đang chờ, tạm không thêm vì sắp thi.`);
+      else out.push(!q.hold && TA.srs.introducedToday(state, today) >= limit
+        ? `Đã đạt giới hạn ${limit} thẻ mới/ngày (${q.totalNew} thẻ đang chờ).`
         : `${q.totalNew} thẻ mới đang chờ.`);
     }
     return out.map((t) => html`<span class="small muted">${t}</span>`);
@@ -429,6 +447,7 @@
       <div class="review-start">
         <section class="card" style="display:flex;flex-direction:column;gap:18px">
           ${holdBanner(state, q)}
+          ${!ses ? examNote(q) : ''}
           ${clinicBanner(state)}
           ${total ? html`
             <div><div class="stat__label">Cần ôn bây giờ</div><div class="big-number">${total}</div></div>
@@ -592,7 +611,7 @@
     const prompt = html`<div class="flash__prompt"${langOf(card)}>${TA.vocab.maskWord(card.meaning, card.word)}</div>
       <div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Gõ từ tiếng Anh</span></div>`;
     const msg = cur.msg ? html`<p class="type__msg">${cur.msg}</p>` : '';
-    const diff = cur.diff ? html`<p class="type__diff">${diffHtml(cur.diff)}<span class="sr-only">${diffSpeech(cur.typed, answer, cur.diff)}</span></p>` : '';
+    const diff = cur.diff ? html`<p class="type__diff">${diffHtml(cur.diff)}<span class="sr-only">${diffSpeech(cur.typed, cur.matched || answer, cur.diff)}</span></p>` : '';
     if (run.flipped) return html`${prompt}<p class="type__verdict">${cur.result === 'dung' ? 'Đúng.' : 'Chưa đúng.'}</p>${diff}`;
     return html`${prompt}
       <form class="type" data-type-form novalidate>
@@ -613,7 +632,7 @@
     const right = face.mode === 'mc' && cur.choice === face.quiz.answerIndex;
     const g = face.mode === 'mc' ? (right ? 3 : 1) : cur.score;
     cur.score = g;
-    const note = g === 1 ? (run.items.filter((x) => x.back && x.id === item.id && x.kind === item.kind).length < MAX_BACK ? 'gặp lại trong lượt này' : 'tính là quên')
+    const note = g === 1 ? (canReturn(item) ? 'gặp lại trong lượt này' : 'tính là quên')
       : pv ? U.fmtInterval(pv[g]) : 'tiếp tục';
     return html`<div class="grades grades--${right ? 2 : 1}">
       ${right ? html`<button type="button" class="grade grade--warn" data-grade="1"><b>Tôi đoán</b><small>tính là quên</small></button>` : ''}
@@ -700,7 +719,7 @@
         ? html`<button type="button" class="btn btn--primary btn--lg btn--block" style="margin-top:20px" data-action="flip" data-autofocus>Hiện đáp án <kbd style="margin-left:8px">Space</kbd></button>`
         : item.relearn
           ? html`<div class="grades grades--2">
-              <button type="button" class="grade grade--danger" data-grade="1"><b>Vẫn chưa nhớ</b><small>gặp lại sau vài thẻ</small><kbd>1</kbd></button>
+              <button type="button" class="grade grade--danger" data-grade="1"><b>Vẫn chưa nhớ</b><small>${canReturn(item) ? 'gặp lại sau vài thẻ' : 'tính là quên'}</small><kbd>1</kbd></button>
               <button type="button" class="grade grade--good" data-grade="3"><b>Nhớ rồi</b><small>tiếp tục</small><kbd>2</kbd></button></div>`
           : html`<div class="grades grades--${set.length}">${set.map((g) => html`
               <button type="button" class="grade grade--${g.tone}" data-grade="${g.id}">
@@ -740,7 +759,7 @@
         <p class="small subtle" style="max-width:48ch">${more
           ? (run.quick ? `Bạn đã hoàn thành nhịp ngắn hôm nay. Còn ${left} thẻ đến hạn — ôn tiếp hay dừng ở đây đều tốt.`
             : `Còn ${left} thẻ cần ôn hôm nay — ôn tiếp hay để mai đều được.`)
-          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `${tomorrow}${wait ? ` Còn ${wait} thẻ mới đang chờ, mỗi ngày Nhịp cho học ${state.settings.dailyNewLimit} thẻ mới.` : ''}`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
+          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `${tomorrow}${wait ? (leftQ.hold === 'exam' ? ` Còn ${wait} thẻ mới đang chờ, tạm không thêm vì sắp thi.` : ` Còn ${wait} thẻ mới đang chờ, mỗi ngày Nhịp cho học ${newLimit(state, leftQ)} thẻ mới.`) : ''}`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         ${run.stats.intro && run.deferred.length ? html`<p class="small subtle">${run.deferred.length} từ vừa làm quen sẽ được hỏi ở lượt sau.</p>` : ''}
         ${clinicBanner(state)}
         <div class="row-wrap" style="justify-content:center">
@@ -834,6 +853,12 @@
       ctx.on('click', '[data-action="more-new"]', () => { run = null; start(ctx, { moreNew: NEW_MORE }); });
       ctx.on('click', '[data-action="undo"]', () => undo(ctx));
       ctx.on('click', '[data-action="force"]', () => start(ctx, { force: true }));
+      ctx.on('click', '[data-action="exam-wrong"]', () => start(ctx, { practice: true, filtered: { wrong: true } }));
+      ctx.on('click', '[data-action="exam-off"]', () => {
+        TA.store.update((s) => { s.settings.vocabUpgrade = { ...TA.srs.up(s), examBudgetMode: 'off' }; }, { quiet: true });
+        ctx.rerender();
+        announce('Đã tắt điều chỉnh theo ngày thi. Bật lại trong Cài đặt.');
+      });
       ctx.on('click', '[data-action="filtered"]', () => {
         const form = root.querySelector('[data-review-filter]');
         if (form) start(ctx, { practice: true, filtered: readFilter(form) });
@@ -886,12 +911,14 @@
         }
         const { answer, variants } = typeAnswer(card);
         const r = TA.typing.judge(c.cur.typed, answer, { variants, tries: c.cur.fails });
+        c.cur.matched = r.matched || '';
+        const target = r.matched || answer; // nhiều cách viết thì so với cách gần nhất
         const say = (msg, diff = null) => {
           Object.assign(c.cur, { msg, diff });
           run.flipAnim = false;
           ctx.rerender();
           root.querySelector('[data-type-input]')?.focus();
-          announce(diff ? `${msg} ${diffSpeech(c.cur.typed, answer, diff)}` : msg);
+          announce(diff ? `${msg} ${diffSpeech(c.cur.typed, target, diff)}` : msg);
         };
         if (r.result === 'trong') { say('Gõ từ, hoặc bấm Không nhớ.'); return; }
         if (r.result === 'bo-go') { say('Bộ gõ tiếng Việt đang bật. Tắt rồi gõ lại nhé.'); return; }
@@ -905,12 +932,12 @@
           const msg = r.result === 'sai-dang' ? 'Đúng từ rồi, nhưng cần dạng khác. Thử lại một lần.'
             : r.result === 'gan' ? 'Gần đúng: xem chỗ lệch rồi thử lại một lần.'
               : 'Chưa đúng. Xem gợi ý tiếp hoặc thử lại một lần.';
-          say(msg, r.result === 'gan' ? TA.typing.diff(c.cur.typed, answer, { mask: true }) : null);
+          say(msg, r.result === 'gan' ? r.diff : null);
           root.querySelector('[data-type-input]')?.select();
           return;
         }
-        const diff = TA.typing.diff(c.cur.typed, answer);
-        settle(c, r.result, 1, diff, `Chưa đúng. ${diffSpeech(c.cur.typed, answer, diff)}`);
+        const diff = TA.typing.diff(c.cur.typed, target);
+        settle(c, r.result, 1, diff, `Chưa đúng. ${diffSpeech(c.cur.typed, target, diff)}`);
       };
       const skipType = () => {
         const c = current();

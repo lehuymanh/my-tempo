@@ -194,9 +194,12 @@
     const meaningLang = card.meaningLang === 'en' ? 'en' : 'vi';
     // Nghĩa tiếng Anh hay chứa chính từ đó: che đi để dòng "Ý cần" không lộ đáp án
     const meaning = meaningLang === 'en' ? TA.vocab.maskWord(card.meaning, card.word) : String(card.meaning).trim();
+    // Chữ trong phương án trùng từ gốc thì chỉ ghi loại từ, không lặp lại chữ
+    const fullPos = (TA.toeic && TA.toeic.pos && TA.toeic.pos(pos) || {}).full || pos;
+    const tagOf = (o) => (o.form.toLowerCase() === o.word.toLowerCase() ? fullPos : `${o.word}, ${pos}`);
     const reasons = choices.map((o, i) => (o.right
-      ? `Đúng: “${options[i]}” (${word}, ${pos}) khớp ý cần “${meaning}”.`
-      : `“${options[i]}” (${o.word}, ${pos}) nghĩa là “${glossFor(core, book, o.word, pos)}”, không khớp ý “${meaning}”.`));
+      ? `Đúng: “${options[i]}” (${tagOf(o)}) khớp ý cần “${meaning}”.`
+      : `“${options[i]}” (${tagOf(o)}) nghĩa là “${glossFor(core, book, o.word, pos)}”, không khớp ý “${meaning}”.`));
     return { parts, options, answer: wordForm, answerIndex, reasons, sentence: text, wordForm, meaning, meaningLang };
   }
 

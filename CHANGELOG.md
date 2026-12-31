@@ -6,6 +6,13 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Ngày thi, phím nghe và hỗ trợ đọc (Pha 4)
+- Còn không quá 30 ngày tới ngày thi thì bớt thẻ mới (7 ngày cuối: không thêm), đưa từ sai và từ khó lên trước, có mẫu lọc **Lỗi hay gặp**; nút **Tắt điều chỉnh** và công tắc trong Cài đặt.
+- Phím nghe một tay `A` `S` `D` `Q` (kèm bốn nút) ở chép chính tả, đọc theo và xem lại đề; không có khi thi.
+- Hỗ trợ đọc ở tab Bài học và khi xem lại Part 6, 7: gạch chân theo độ quen, dấu `1T`, ngắt cụm `/` (mặc định tắt).
+- Trang Tiến độ có thẻ **Tốc độ phản xạ**.
+- Sửa: nút nghe đè câu trắc nghiệm trên màn thấp; chỗ lệch khi từ có nhiều cách viết; nhãn lần quay lại cuối; lời giải lặp chữ.
+
 ### Ba tầng luyện từ và ô gõ (Pha 3)
 - Từ đã nhớ được từ 7 ngày có thêm thẻ **Chọn từ cho câu** (1 trong 4 từ cùng loại và dạng, kèm dòng **Ý cần**, lý do từng phương án, nút **Tôi đoán** và **Câu này có hai đáp án đúng**); từ 14 ngày có thêm thẻ **Gõ từ**. Mỗi tầng có lịch riêng, không đổi lịch thẻ chính; tối đa 10 thẻ tầng mới mỗi ngày.
 - Ô gõ nhắc khi bộ gõ tiếng Việt đang bật, chỉ chỗ lệch (gạch ngang chữ thừa, gạch chân chữ thiếu) và cho thử lại một lần; nút gợi ý **Teach Me** 2 nấc.

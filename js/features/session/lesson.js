@@ -10,6 +10,41 @@
 
   const fileIcon = (type = '') => (type.startsWith('audio') ? 'headphones' : type.startsWith('image') ? 'grid' : 'file');
 
+  const slashOn = (state) => !!(state.settings && state.settings.vocabUpgrade && state.settings.vocabUpgrade.slashReading);
+  const locked = () => !!(TA.router && TA.router.isExamLocked && TA.router.isExamLocked());
+
+  /** Gắn TA.readingAid vào tài liệu lớp và bản xem bài học; trả hàm vẽ lại trang trí. */
+  function mountReadingAid(root, ctx, sessionId) {
+    const boxes = () => [...root.querySelectorAll('.material .prose, [data-preview]')].filter((el) => !el.hidden);
+    let alive = true;
+    let ready = false;
+    ctx.cleanup(() => { alive = false; });
+    const paint = () => {
+      if (!alive || !ready || locked()) return;
+      const state = TA.store.get();
+      const slash = slashOn(state);
+      const sum = TA.readingAid.combine(boxes().map((el) => TA.readingAid.decorate(el, state, { slash })));
+      const bar = root.querySelector('[data-aid-bar]');
+      if (!bar) return;
+      bar.hidden = !sum.words.length;
+      const label = bar.querySelector('[data-aid-label]');
+      label.textContent = sum.label;
+      label.title = sum.note;
+      bar.querySelector('[data-aid-slash]').setAttribute('aria-pressed', String(slash));
+    };
+    TA.dict.ensureCore().then(() => { ready = true; paint(); }).catch(() => { /* chưa có lõi: để nguyên bài */ });
+    ctx.on('click', '[data-aid-slash]', () => {
+      const on = !slashOn(TA.store.get());
+      TA.store.update((s) => { s.settings.vocabUpgrade = { ...(s.settings.vocabUpgrade || {}), slashReading: on }; }, { quiet: true });
+      paint();
+    });
+    ctx.on('click', '[data-ra-word]', (e) => {
+      const p = TA.readingAid.pickedFrom(e.target);
+      if (p && TA.lookup) TA.lookup.open({ ...p, sessionId });
+    });
+    return paint;
+  }
+
   TA.registry.sessionSection({
     id: 'lesson', label: 'Bài học', icon: 'book', order: 10,
     render({ session: s }) {
@@ -22,6 +57,8 @@
             placeholder="Một câu cụ thể: sau buổi này mình làm được gì? vd. Làm đúng ≥ 8/10 câu giới từ chỉ thời gian trong 90 giây.">${s.goal || ''}</textarea>
           <p class="field__hint" style="margin-top:6px">Mục tiêu cụ thể, đo được hiệu quả hơn “cố gắng hết sức” (Locke & Latham, 2002).</p>
         </section>
+
+        <div class="row-wrap reading-aid-bar" data-aid-bar hidden><span class="small muted" data-aid-label></span><button type="button" class="btn btn--sm btn--ghost" data-aid-slash aria-pressed="false">Ngắt cụm /</button></div>
 
         ${mat && (mat.content || (mat.resources || []).length) ? html`<section>
           <div class="section-head"><h3 class="section-title">Tài liệu buổi học</h3>
@@ -81,6 +118,7 @@
       const id = s.id;
       const ta = root.querySelector('#f-lesson');
       const prev = root.querySelector('[data-preview]');
+      const paintAid = TA.readingAid && TA.dict ? mountReadingAid(root, ctx, id) : () => {};
       root.addEventListener('click', (e) => {
         const b = e.target.closest('[data-mode]');
         if (!b) return;
@@ -89,9 +127,11 @@
         if (read) prev.innerHTML = String(TA.markdown.render(ta.value));
         ta.hidden = read;
         prev.hidden = !read;
+        paintAid();
         if (!read) { ta.focus(); ta.dispatchEvent(new Event('input')); }
       });
-      prev.addEventListener('dblclick', () => {
+      prev.addEventListener('dblclick', (e) => {
+        if (e.target.closest && e.target.closest('[data-ra-word]')) return;
         // Nhấp đúp vào chữ là để chọn từ (tạo thẻ, tra từ); nhấp đúp vào chỗ trống mới sang Viết
         const sel = window.getSelection && window.getSelection();
         if (sel && String(sel).trim()) return;

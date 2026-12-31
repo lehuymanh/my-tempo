@@ -386,6 +386,26 @@
     return ok;
   }
 
+  const REFLEX_LABELS = [['flip', 'Lật thẻ'], ['mc', 'Chọn từ'], ['type', 'Gõ từ'], ['listen', 'Nghe'], ['teach', 'Gợi ý']];
+  /** Thẻ "Tốc độ phản xạ": lượt nhớ đúng theo cách hỏi, chỉ để theo dõi. */
+  function reflexCard(state) {
+    const data = TA.stats.reflex(state);
+    const rows = REFLEX_LABELS.filter(([m]) => data[m].count);
+    return html`<section class="span-12 card reflex" data-reflex>
+      <div class="card__head"><h2 class="card__title">Tốc độ phản xạ</h2><span class="card__hint">lượt nhớ đúng, không tính học lại</span></div>
+      ${rows.length ? html`<div class="table-wrap"><table class="table table--cards">
+        <thead><tr><th>Cách hỏi</th><th class="r">Lượt</th><th class="r">Nhanh &lt; 2,5 s</th><th class="r">Vừa 2,5–6 s</th><th class="r">Chậm &gt; 6 s</th></tr></thead>
+        <tbody>${rows.map(([m, label]) => {
+          const g = data[m];
+          return html`<tr data-reflex-mode="${m}"><td class="td-main">${label}</td><td class="r num" data-label="Lượt">${g.count}</td>${g.ready
+            ? html`<td class="r num" data-label="Nhanh < 2,5 s">${g.fast}</td><td class="r num" data-label="Vừa 2,5–6 s">${g.mid}</td><td class="r num" data-label="Chậm > 6 s">${g.slow}</td>`
+            : html`<td class="r muted" colspan="3">${g.note}</td>`}</tr>`;
+        })}</tbody></table></div>`
+        : html`<p class="small muted">Chưa có dữ liệu. Ôn vài thẻ rồi quay lại.</p>`}
+      <p class="xs muted" style="margin-top:8px">Chỉ để theo dõi, không ảnh hưởng lịch ôn. Mỗi cách hỏi cần ít nhất 20 lượt mới chia nhóm.</p>
+    </section>`;
+  }
+
   TA.registry.page({
     id: 'progress', path: '/progress', title: 'Tiến độ',
     nav: { section: 'tien-do', label: 'Tiến độ', icon: 'chart', order: 70, keywords: 'diem thi thu thong ke' },
@@ -465,6 +485,8 @@
             <div class="card__head"><h2 class="card__title">Từ vựng tích luỹ</h2><span class="card__hint">60 ngày</span></div>
             <div class="chart-slot" style="--chart-h:200px" data-chart="vocab"></div>
           </section>
+
+          ${reflexCard(state)}
 
           <section class="span-12 card">
             <div class="card__head"><h2 class="card__title">Nhịp học 26 tuần</h2><span class="card__hint">lượt ôn, từ mới, bài tập, buổi học</span></div>

@@ -310,7 +310,7 @@
       id: rec.id, phase: 'seg', which,
       mode: opts.mode || st.mode, ratio: opts.ratio || clozeRatio(), hints: opts.hints ?? st.hints, speed: opts.speed || st.speed,
       queue: ids.map((i) => ({ i })), pos: 0,
-      typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, seed: null,
+      typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, seed: null, peeks: 0,
       tries: {}, first: {}, best: {}, lastTyped: {}, requeues: {}, missed: {}, missedBySeg: {}, classes: {},
       startedAt: Date.now(), autoplay: true, shadow: false, shadowOne: null, recordings: {},
       recording: null, recStartedAt: 0, recMode: 'solo', listening: null, comparing: null,
@@ -354,7 +354,19 @@
   const typedBefore = () => { try { return sessionStorage.getItem(typedKey()) || ''; } catch { return ''; } };
 
   function resetSeg() {
-    Object.assign(run, { typed: typedBefore(), checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
+    Object.assign(run, { typed: typedBefore(), checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, peeks: 0, shadowOne: null });
+  }
+
+  // Trạng thái từng câu giữ trên mục hàng đợi để lùi, tiến không chấm lại
+  const VIEW_KEYS = ['typed', 'checked', 'result', 'revealed', 'hint', 'slow', 'slowUsed', 'seed', 'peeks'];
+  function keepView() {
+    const q = run.queue[run.pos];
+    if (q) q.view = Object.fromEntries(VIEW_KEYS.map((k) => [k, run[k]]));
+  }
+  function openView() {
+    resetSeg();
+    const q = run.queue[run.pos];
+    if (q.view) Object.assign(run, q.view);
   }
 
   /** Chấm câu hiện tại, lưu tiến độ, xếp học lại; revealed: người học xem đáp án (tính 0 điểm). */
@@ -365,7 +377,7 @@
     if (!seg) return null;
     const res = E.compare(seg.text, run.typed, { mode: run.mode, ratio: run.ratio, seed: seedOf(rec, item.i) });
     const ratio = revealed ? 0 : res.score.ratio;
-    const hints = Math.min(9, run.hint + (run.slowUsed ? 1 : 0));
+    const hints = Math.min(9, run.hint + (run.slowUsed ? 1 : 0) + (run.peeks || 0));
     run.checked = true;
     keepTyped('');
     run.revealed = revealed;
@@ -398,10 +410,24 @@
   /** Câu tiếp (hoặc kết quả khi hết hàng); bỏ qua: không chấm, không lưu. */
   function advance(skip = false) {
     if (!run) return;
-    if (skip) run.skipped = (run.skipped || 0) + 1;
+    const item = run.queue[run.pos];
+    if (skip && !(item && item.skipped)) {
+      run.skipped = (run.skipped || 0) + 1;
+      if (item) item.skipped = true;
+    }
+    keepView();
     run.pos += 1;
     if (run.pos >= run.queue.length) finish();
-    else resetSeg();
+    else openView();
+  }
+
+  /** Về câu trước trong hàng đợi; trả false khi đang ở câu đầu. */
+  function retreat() {
+    if (!run || run.pos <= 0) return false;
+    keepView();
+    run.pos -= 1;
+    openView();
+    return true;
   }
 
   // ---------- Kết quả một câu ----------
@@ -658,6 +684,8 @@
             ${isTts(rec) ? '' : html`<button type="button" class="btn btn--ghost" data-action="back">${TA.icon('undo')}Lùi 2 giây <kbd>Ctrl ←</kbd></button>`}
             ${isFileVideo(rec) ? html`<button type="button" class="btn btn--ghost" data-action="toggle-video" aria-pressed="${!!st.showVideo}">${TA.icon(st.showVideo ? 'eye-off' : 'eye')}${st.showVideo ? 'Ẩn hình' : 'Hiện hình'}</button>` : ''}
           </div>
+          ${TA.listenKeys ? TA.listenKeys.bar({ prev: run.pos > 0, next: run.checked, peek: !run.checked && !!run.hints }) : ''}
+          <p class="listen-peek" data-peek lang="en" aria-live="polite" hidden></p>
           ${hasFile(rec) && !isYoutube(rec) && TA.audioLoop ? TA.audioLoop.render({ id: 'dict-ab', speed: run.speed ?? st.speed, compact: true }) : ''}
           ${timedMedia(rec) ? nudgePanel(rec, seg) : ''}
           ${mask ? html`<p class="dict-mask" lang="en" aria-label="Câu có từ bị che">${mask.display}</p>` : ''}
@@ -674,7 +702,7 @@
               <button type="button" class="btn btn--ghost" data-action="skip">Bỏ qua</button>
             </div>`}
         </section>
-        <p class="dict-keys xs muted">Con trỏ ở ô gõ: <kbd>Tab</kbd> nghe lại · <kbd>Shift</kbd> <kbd>Tab</kbd> nghe chậm · <kbd>Enter</kbd> ${run.checked ? 'câu tiếp' : 'kiểm tra'} · <kbd>Shift</kbd> <kbd>Enter</kbd> xuống dòng · <kbd>Esc</kbd> ra khỏi ô gõ</p>
+        <p class="dict-keys xs muted">Con trỏ ở ô gõ: <kbd>Tab</kbd> nghe lại · <kbd>Shift</kbd> <kbd>Tab</kbd> nghe chậm · <kbd>Enter</kbd> ${run.checked ? 'câu tiếp' : 'kiểm tra'} · <kbd>Shift</kbd> <kbd>Enter</kbd> xuống dòng · <kbd>Esc</kbd> ra khỏi ô gõ · ngoài ô gõ: <kbd>A</kbd> câu trước, <kbd>S</kbd> nghe lại, <kbd>D</kbd> câu sau, <kbd>Q</kbd> xem chữ</p>
       </div>`;
   }
 
@@ -837,6 +865,8 @@
             <span class="dict-player__icon" aria-hidden="true">${TA.icon(isTts(rec) ? 'volume' : 'headphones')}</span>
           </div>`}
           ${shadowToolbar(rec, { showViewToggle: true, showBlind: true })}
+          ${TA.listenKeys ? TA.listenKeys.bar({ disable: ['s'], prev: pos > 0, next: pos < ids.length - 1, peek: !!run.shadowBlind }) : ''}
+          <p class="listen-peek" data-peek lang="en" aria-live="polite" hidden></p>
           <p class="xs muted dict-shadow__tip">Nói song song (Nghe &amp; ghi âm): nên dùng tai nghe để tránh tiếng mẫu vọng vào mic.</p>
           ${run.shadowView === 'list' ? html`<ol class="dict-shadow__list">${ids.map((i, idx) => {
             const s = eff(rec, i);
@@ -1365,7 +1395,7 @@
     }
 
     // Câu mới: tự phát một lần (dọn timer khi vẽ lại hoặc rời trang)
-    if (run.autoplay && !run.checked) {
+    if (run.autoplay) {
       run.autoplay = false;
       clearAutoplay();
       autoplayTimer = setTimeout(() => { autoplayTimer = 0; replay(); }, 60);
@@ -1387,6 +1417,45 @@
     };
     document.addEventListener('keydown', onKey);
     ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+
+    if (TA.listenKeys) {
+      // Đổi câu bằng phím nghe thì tiêu điểm ở ngoài ô gõ, để bấm tiếp được
+      if (run.listenNav) {
+        run.listenNav = false;
+        const b = root.querySelector('[data-action="replay"]');
+        if (b) b.focus({ preventScroll: true });
+      }
+      const peek = TA.listenKeys.peekController(ctx);
+      TA.listenKeys.bind(ctx, {
+        when: () => !!run && run.id === rec.id && run.phase === 'seg',
+        prev: () => {
+          if (input && !run.checked) run.typed = input.value;
+          if (run.pos <= 0) return;
+          player.halt();
+          stopShadow();
+          run.listenNav = true;
+          retreat();
+          const i = run.queue[run.pos].i;
+          if (ctx.query && String(ctx.query.i) === String(i)) rerender(); else ctx.setQuery({ i });
+        },
+        replay: () => replay(),
+        next: () => {
+          if (!run.checked) return;
+          run.listenNav = true;
+          next();
+        },
+        peek: () => {
+          if (run.checked) return;
+          if (!run.hints) { toast('Gợi ý đang tắt (bật ở màn giới thiệu bài).', { type: 'info' }); return; }
+          const el = root.querySelector('[data-peek]');
+          const s = seg();
+          if (!el || !s) return;
+          if (peek.show(run.pos, () => { el.textContent = s.text; el.hidden = false; }, () => { el.textContent = ''; el.hidden = true; })) {
+            run.peeks = (run.peeks || 0) + 1;
+          }
+        },
+      });
+    }
   }
 
   // ---------- Gắn sự kiện: kết quả, đọc theo ----------
@@ -1822,6 +1891,23 @@
     };
     document.addEventListener('keydown', onKey);
     ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+
+    // S không gắn: đang là Nghe & ghi âm
+    if (TA.listenKeys) {
+      const peek = TA.listenKeys.peekController(ctx);
+      TA.listenKeys.bind(ctx, {
+        disable: ['s'],
+        when: () => !!run && run.id === rec.id && run.phase === 'shadow',
+        prev: () => move(-1),
+        next: () => move(1),
+        peek: () => {
+          const el = root.querySelector('[data-peek]');
+          const s = eff(rec, curId());
+          if (!run.shadowBlind || !el || !s) return;
+          peek.show(curId(), () => { el.textContent = s.text; el.hidden = false; }, () => { el.textContent = ''; el.hidden = true; });
+        },
+      });
+    }
   }
 
   // ---------- Gắn sự kiện: đánh dấu câu ----------

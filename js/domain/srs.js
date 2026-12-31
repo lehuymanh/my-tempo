@@ -35,6 +35,7 @@
   const INTRO_GAP = 3;          // số mục tối thiểu giữa màn làm quen và lần hỏi đầu
   const LATE_DAYS = 7;          // trễ quá số ngày này là giỏ “trễ lâu”
   const LATE_PER_DAY = 20;      // số thẻ “trễ lâu” mỗi ngày
+  const WRONG_DAYS = 14;        // lựa chọn sai trong ngần này ngày được ôn trước khi sắp thi
   const FACE_RANK = { main: 0, context: 1, produce: 2 }; // thẻ thêm đứng sau cùng
   const ANSWER_MODES = ['flip', 'mc', 'type', 'listen', 'teach'];
   const MARK_FIELDS = ['leech', 'introDone', 'wrongChoices', 'tier'];
@@ -249,6 +250,37 @@
     return new Set(best.values());
   }
 
+  /** Ngân sách theo ngày thi; null khi tắt, không có ngày thi, đã qua hoặc còn hơn 30 ngày. */
+  function examBudget(st, mode, today) {
+    if (mode !== 'auto' || !U.isISODate(st.examDate)) return null;
+    const days = U.diffDays(today, st.examDate);
+    if (!(days >= 0 && days <= 30)) return null;
+    const n = st.dailyNewLimit;
+    const cap = days >= 15 ? Math.ceil(n / 2) : days >= 8 ? Math.min(5, n) : 0;
+    return { days, cap, dailyNewLimit: n, active: true, prioritize: days <= 14, wrongFilter: days <= 7 };
+  }
+
+  /** Xếp ổn định: chọn sai gần đây (rất chắc trước) → từ khó → còn lại. */
+  function examOrder(state, list, today) {
+    const mistakes = TA.exercises ? TA.exercises.allMistakes(state) : [];
+    const sure = new Set();
+    for (const m of mistakes) {
+      if (!m.confident || !m.qid) continue;
+      sure.add(m.qid); // thẻ cũ chỉ ghi qid trần
+      sure.add(`${m.exercise.id}:${m.qid}`);
+    }
+    const rank = (c) => {
+      const recent = (c.wrongChoices || []).filter((w) => {
+        if (!U.isISODate(w.at)) return false;
+        const age = U.diffDays(w.at, today);
+        return age >= 0 && age <= WRONG_DAYS;
+      });
+      if (recent.length) return recent.some((w) => sure.has(w.qid)) ? 0 : 1;
+      return c.hardFlag ? 2 : 3;
+    };
+    return U.sortBy(list, rank);
+  }
+
   /**
    * Hàng đợi ôn:
    *  - thẻ đến hạn (thẻ chính, thẻ thêm và thẻ tầng): mới trễ (1–7 ngày) → đúng hôm nay → trễ lâu (tối đa 20 thẻ/ngày)
@@ -256,7 +288,9 @@
    *    không có lợi — thậm chí bất lợi — khi học từ vựng), rồi thẻ thêm mới; giới hạn mỗi ngày tính theo thẻ.
    *  - thẻ tầng mới: cuối `fresh`, hạn mức riêng TIER_OPEN_DAILY; tierLeft là số chỗ còn lại hôm nay
    *    (0 khi tắt tầng, đang hold, hoặc hôm nay không có gì liên quan tới việc mở tầng).
-   * ignoreLimits: bỏ nghỉ và mọi giới hạn, vẫn chôn thẻ anh em; force: vẫn ôn ngày nghỉ; hold: lý do chặn mạnh nhất.
+   *  - sắp thi (examBudget, trả ở `exam`): bớt thẻ mới, còn ≤ 14 ngày thì đưa từ sai và từ khó lên trước.
+   * ignoreLimits: bỏ nghỉ và mọi giới hạn, vẫn chôn thẻ anh em; force: vẫn ôn ngày nghỉ; hold: lý do chặn mạnh nhất
+   * ('exam' chỉ chặn từ mới, không chặn thẻ tầng).
    * opts.env: { localVoice } cho thẻ nghe (mặc định hỏi TA.speech).
    */
   function buildQueue(state, { today = U.todayISO(), filter = null, ignoreLimits = false, env = null, force = false } = {}) {
@@ -315,19 +349,24 @@
     const done = reviewsToday(state, today);
     const reviewLeft = ignoreLimits ? Infinity : Math.max(0, (st.dailyReviewLimit ?? Infinity) - done);
     // Công tắc này tắt thì giữ nguyên thứ tự của 2.13.0 (theo ngày đến hạn), không đẩy thẻ trễ lâu xuống cuối
-    let due = (u.autoPauseNewAt > 0 ? [...recent, ...onTime, ...long] : dueAll).slice(0, reviewLeft);
+    const exam = examBudget(st, u.examBudgetMode, today);
+    let due = u.autoPauseNewAt > 0 ? [...recent, ...onTime, ...long] : dueAll;
+    if (exam && exam.prioritize) due = examOrder(state, due, today);
+    due = due.slice(0, reviewLeft);
     // Ngày nhẹ: nửa số lượt của cả ngày, để số còn lại không co thêm sau mỗi lượt
     const easy = !ignoreLimits && u.easyDays.includes(new Date(`${today}T12:00:00`).getDay());
     if (easy) due = due.slice(0, Math.max(0, Math.ceil((due.length + done) / 2) - done));
 
     const backlog = !ignoreLimits && u.autoPauseNewAt > 0 && overdue > u.autoPauseNewAt;
-    let newLeft = ignoreLimits ? Infinity : Math.max(0, st.dailyNewLimit - introducedToday(state, today));
+    const limit = exam ? Math.min(st.dailyNewLimit, exam.cap) : st.dailyNewLimit;
+    let newLeft = ignoreLimits ? Infinity : Math.max(0, limit - introducedToday(state, today));
     if (backlog || easy) newLeft = 0;
     let fresh = [...newMain, ...newExtra].slice(0, newLeft);
 
     const vacation = !ignoreLimits && !force && today <= u.vacationUntil;
     if (vacation) { due = []; fresh = []; }
-    const hold = vacation ? 'vacation' : backlog ? 'backlog' : easy ? 'easy' : null;
+    const examStop = !ignoreLimits && !!exam && exam.cap === 0;
+    const hold = vacation ? 'vacation' : backlog ? 'backlog' : easy ? 'easy' : examStop ? 'exam' : null;
 
     // Chỉ nghỉ, tồn đọng, ngày nhẹ chặn mở tầng; hết từ mới (newLeft = 0) thì tầng vẫn mở
     const opened = tiersOpenedOn(state, today);
@@ -336,7 +375,7 @@
     if (!vacation) fresh = fresh.concat(newTier.slice(0, ignoreLimits ? Infinity : tierLeft));
     return {
       due, fresh, totalDue: dueAll.length, totalNew: newMain.length + newExtra.length,
-      overdue, late7, late8, buried, hold, tierLeft,
+      overdue, late7, late8, buried, hold, tierLeft, exam,
     };
   }
 

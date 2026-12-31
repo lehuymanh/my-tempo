@@ -771,6 +771,7 @@
   .review-shell .review-top { margin-bottom: var(--sp-3); }
   .review-shell .flash { min-height: 280px; padding-bottom: var(--sp-6); }
   .review-shell .flash:not(.flash--anchored) { padding-top: var(--sp-6); }
+  .review-shell .flash:not(.flash--anchored):has(.mc__sentence) { padding-top: 56px; }  /* chừa chỗ nút nghe ở góc */
   .review-shell .grades { margin-top: var(--sp-3); }
 }
 /* Trình duyệt trên laptop 1366x768 chỉ còn khoảng 650 px: từ đứng cao hơn để lật xong đáp án ít bị thanh chấm che */
