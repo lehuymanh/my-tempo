@@ -1,0 +1,441 @@
+/**
+ * Kiểm thử tra từ điển nhanh (A1–A4):
+ * - Cửa sổ nhỏ cạnh app dùng chung ('nhip-dict'), chọn 1 loại từ điển mặc định (không mở đồng loạt nhiều popup).
+ * - Phân tích chữ người học tự dán từ Cambridge / Oxford / Merriam-Webster (nguồn 'nguoi-hoc').
+ * - Định dạng "Chép nhanh & đóng", đóng handle cửa sổ nhỏ, tô sáng HTML an toàn trong trình đọc đoạn trích.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { ROOT } from '../lib/content.mjs';
+
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+function loadApp(files, { window: more = {}, globals = {} } = {}) {
+  const storage = new Map();
+  const localStorage = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+  };
+  const listeners = {};
+  const document = {
+    body: {
+      children: [],
+      classList: { add() {}, remove() {} },
+      appendChild(el) { this.children.push(el); return el; },
+      removeChild(el) { this.children = this.children.filter((x) => x !== el); },
+      querySelectorAll() { return []; },
+    },
+    activeElement: null,
+    addEventListener(ev, fn) { (listeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+    querySelector() { return null; },
+    getElementById() { return null; },
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        style: { setProperty() {}, removeProperty() {} },
+        classList: { add() {}, remove() {}, contains: () => false },
+        attrs: {},
+        dataset: {},
+        children: [],
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        hidden: false,
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        removeAttribute(k) { delete this.attrs[k]; },
+        appendChild(c) { this.children.push(c); return c; },
+        remove() { this.removed = true; },
+        addEventListener() {},
+        click() { this.clicks = (this.clicks || 0) + 1; },
+        focus() {},
+        select() {},
+        closest() { return null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+      };
+    },
+  };
+  const window = {
+    document,
+    screenX: 0, screenY: 0, outerWidth: 1200, innerWidth: 1200, innerHeight: 800,
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1080 },
+    location: { hash: '#/vocab' },
+    addEventListener() {}, removeEventListener() {},
+    TA_CONTENT: null,
+    ...more,
+  };
+  const ctx = vm.createContext({
+    window, document, localStorage, navigator: { onLine: true },
+    console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+    ...globals,
+  });
+  for (const f of files) vm.runInContext(read(f), ctx, { filename: f });
+  return { TA: window.TA, window, storage, listeners };
+}
+
+const DOMAIN_FILES = [
+  'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
+  'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js', 'js/core/router.js',
+  'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
+  'js/domain/contexts.js', 'js/domain/dict.js', 'js/domain/dict-rank.js',
+];
+
+const FEATURE_FILES = [
+  ...DOMAIN_FILES,
+  'js/features/shared/views.js',
+  'js/features/shared/dict-view.js',
+  'js/features/shared/dict-engine.js',
+  'js/features/mw.js',
+  'js/features/shared/lookup-card.js',
+];
+
+test('parseDictPaste: tách Cambridge Anh–Việt, Oxford, Merriam-Webster, bỏ dòng nhiễu và gắn nguồn nguoi-hoc', () => {
+  const { TA } = loadApp(DOMAIN_FILES);
+  const camb = `reimburse
+verb [T]
+UK /ˌriː.ɪmˈbɜːs/ US /ˌriː.ɪmˈbɝːs/
+Add to word list
+hoàn trả chi phí
+to pay back money to someone who has spent it for you
+The company will reimburse you for your travel expenses.`;
+  const r1 = TA.vocab.parseDictPaste(camb, 'reimburse');
+  assert.equal(r1.source, 'nguoi-hoc');
+  assert.equal(r1.detectedFrom, 'cambridge');
+  assert.equal(r1.pos, 'v');
+  assert.equal(r1.ipa, '/ˌriː.ɪmˈbɜːs/');
+  assert.equal(r1.meaning, 'hoàn trả chi phí');
+  assert.equal(r1.example, 'The company will reimburse you for your travel expenses.');
+
+  const mw = `agenda
+noun
+\\ ə-ˈjen-də \\
+Definition of agenda
+a list of things to be considered or done
+e.g. Several items remain on the agenda.`;
+  const r2 = TA.vocab.parseDictPaste(mw, 'agenda');
+  assert.equal(r2.source, 'nguoi-hoc');
+  assert.equal(r2.detectedFrom, 'mw');
+  assert.equal(r2.pos, 'n');
+  assert.equal(r2.ipa, '/ə-ˈjen-də/');
+  assert.equal(r2.meaning, '');
+  assert.equal(r2.enDef, 'a list of things to be considered or done');
+  assert.equal(r2.example, 'Several items remain on the agenda.');
+
+  // Không đoán bừa khi dữ liệu mơ hồ
+  const empty = TA.vocab.parseDictPaste('Cambridge\nAdd to word list\n   ', 'budget');
+  assert.deepEqual([...empty.fields], []);
+  assert.equal(empty.pos, '');
+  assert.equal(empty.meaning, '');
+});
+
+test('formatQuickCopy: định dạng gọn bỏ qua trường trống', () => {
+  const { TA } = loadApp(DOMAIN_FILES);
+  assert.equal(
+    TA.vocab.formatQuickCopy({ word: 'reimburse', ipa: '/ˌriːɪmˈbɜːrs/', pos: 'v', meaning: 'hoàn trả', example: 'We will reimburse you.' }),
+    'reimburse /ˌriːɪmˈbɜːrs/ (v.) hoàn trả — We will reimburse you.'
+  );
+  assert.equal(TA.vocab.formatQuickCopy({ word: 'agenda', meaning: 'chương trình họp' }), 'agenda chương trình họp');
+  assert.equal(TA.vocab.formatQuickCopy({ word: '' }), '');
+});
+
+test('mw.openSite: chỉ mở 1 cửa sổ popup duy nhất theo từ điển đã chọn, lưu lựa chọn và đóng được bằng closePopup()', () => {
+  const opened = [];
+  const winStubs = [];
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        const w = { url, name, features, closed: false, focused: 0, focus() { this.focused += 1; }, close() { this.closed = true; } };
+        opened.push({ url, name, features });
+        winStubs.push(w);
+        return w;
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  // Lưu và đọc từ điển mặc định (Oxford, Cambridge A-V, Cambridge A-A)
+  assert.equal(TA.mw.setPreferredSite('oxford'), true);
+  assert.equal(TA.mw.preferredSite(), 'oxford');
+  assert.equal(TA.mw.setPreferredSite('cambridge'), true);
+  assert.equal(TA.mw.preferredSite(), 'cambridge');
+  assert.equal(TA.mw.setPreferredSite('cambridgeEn'), true);
+  assert.equal(TA.mw.preferredSite(), 'cambridgeEn');
+  assert.equal(TA.mw.setPreferredSite('invalid-site'), false);
+  assert.equal(TA.mw.preferredSite(), 'cambridgeEn');
+
+  // urlForSite chỉ chấp nhận gốc cố định + từ sạch
+  assert.equal(TA.mw.urlForSite('cambridge', 'take off'), 'https://dictionary.cambridge.org/dictionary/english-vietnamese/take-off');
+  assert.equal(TA.mw.urlForSite('cambridgeEn', 'take off'), 'https://dictionary.cambridge.org/dictionary/english/take-off');
+  assert.equal(TA.mw.urlForSite('oxford', 'take off'), 'https://www.oxfordlearnersdictionaries.com/definition/english/take-off');
+  assert.equal(TA.mw.urlForSite('oxford', 'https://evil.com'), '');
+
+  // popupFeaturesFor đặt sát cạnh phải cửa sổ app và cho phép resizable
+  const feats = TA.mw.popupFeaturesFor();
+  assert.match(feats, /popup,width=480,height=\d+,left=1208,top=0,resizable=yes,scrollbars=yes/);
+
+  // Mở bằng openPreferred: chỉ đúng 1 popup duy nhất cho từ điển đang chọn
+  TA.mw.setPreferredSite('oxford');
+  assert.equal(TA.mw.openPreferred('budget'), true);
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].name, 'nhip-dict');
+  assert.equal(opened[0].url, 'https://www.oxfordlearnersdictionaries.com/definition/english/budget');
+  assert.equal(TA.mw.hasPopup(), true);
+  assert.equal(TA.mw.popupInfo().site, 'oxford');
+
+  // Chuyển sang Cambridge -> vẫn dùng chung tên 'nhip-dict', không tạo popup thứ 2
+  assert.equal(TA.mw.openSite('cambridge', 'budget'), true);
+  assert.equal(opened.length, 2);
+  assert.equal(opened[1].name, 'nhip-dict');
+  assert.equal(TA.mw.closePopup(), true);
+  assert.equal(winStubs[1].closed, true);
+  assert.equal(TA.mw.hasPopup(), false);
+  assert.equal(TA.mw.closePopup(), false);
+});
+
+test('dictView.extBar: dùng nút popup cho Cambridge/Oxford và giữ thẻ a an toàn cho YouGlish', () => {
+  const { TA } = loadApp(FEATURE_FILES);
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.ui = { canSpeak: () => false };
+  const bar = String(TA.dictView.extBar('agenda'));
+  assert.match(bar, /data-ext-site="cambridge"/);
+  assert.match(bar, /data-ext-site="oxford"/);
+  assert.match(bar, /rel="noopener noreferrer"/);
+  assert.match(bar, /youglish\.com\/pronounce\/agenda\/english/);
+});
+
+test('lookup.highlightWord và gatherExcerpts: thoát HTML an toàn và gom nguồn offline không trùng', () => {
+  const { TA } = loadApp(FEATURE_FILES);
+  const safe = String(TA.lookup.highlightWord('The <script>alert(1)</script> budget was cut.', 'budget'));
+  assert.ok(!safe.includes('<script>'), 'phải thoát thẻ HTML lạ');
+  assert.match(safe, /&lt;script&gt;/);
+  assert.match(safe, /<mark class="lk-mark">budget<\/mark>/);
+
+  const st = TA.store.defaults();
+  st.exercises = [{
+    id: 'ex1', title: 'Mini Test', status: 'done',
+    questions: [{ no: 101, part: 5, prompt: 'The annual ___ was approved yesterday.', options: ['budget', 'chair', 'paper', 'desk'], answer: 'A' }],
+  }];
+  const data = {
+    head: 'budget',
+    card: { contexts: [{ sentence: 'We reviewed the budget.', source: { kind: 'press', origin: 'pasted', outlet: 'VOA Learning English' } }] },
+    examples: [
+      { en: 'We reviewed the budget.', from: 'Bài học 1' }, // trùng câu trên -> khử trùng
+      { en: 'Keep the budget realistic.', from: 'Bài học 2' },
+    ],
+  };
+  const list = TA.lookup.gatherExcerpts(st, data);
+  assert.equal(list.filter((x) => x.en === 'We reviewed the budget.').length, 1);
+  assert.ok(list.some((x) => x.outlet === 'VOA Learning English'));
+  assert.ok(list.some((x) => x.en === 'Keep the budget realistic.'));
+  assert.ok(list.some((x) => x.en === 'The annual budget was approved yesterday.'));
+});
+
+test('mw.NEWS_SITES & openNews: đủ 10 nguồn báo, gắn nhãn paywall cho Nikkei, chỉ mở 1 popup nhip-dict và lưu nguồn ưa thích', () => {
+  const opened = [];
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        opened.push({ url, name, features });
+        return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  assert.deepEqual([...TA.mw.NEWS_SITE_KEYS], ['gnews', 'voa', 'bbc', 'bbcLearn', 'guardian', 'globalVoices', 'dw', 'aljazeera', 'france24', 'nikkei']);
+  assert.equal(TA.mw.NEWS_SITES.nikkei.paywall, true);
+  assert.match(TA.mw.NEWS_SITES.nikkei.name, /trả phí/);
+  assert.equal(TA.mw.preferredNewsSite(), 'gnews');
+  assert.equal(TA.mw.setPreferredNewsSite('voa'), true);
+  assert.equal(TA.mw.preferredNewsSite(), 'voa');
+  assert.equal(TA.mw.setPreferredNewsSite('evil'), false);
+  assert.equal(TA.mw.preferredNewsSite(), 'voa');
+
+  assert.equal(TA.mw.newsUrlFor('gnews', 'supply chain'), 'https://news.google.com/search?q=supply%20chain&hl=en-US&gl=US&ceid=US%3Aen');
+  assert.equal(TA.mw.newsUrlFor('voa', 'https://evil.com'), '');
+
+  assert.equal(TA.mw.openNews('gnews', 'reimburse'), true);
+  assert.equal(TA.mw.openNews('bbc', 'reimburse'), true);
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0].name, 'nhip-dict');
+  assert.equal(opened[1].name, 'nhip-dict');
+  assert.equal(TA.mw.closePopup(), true);
+});
+
+test('Hồi quy review #29: đủ 7 MUST-FIX + IPA ngày tháng + chọn câu chứa từ đích', () => {
+  const opened = [];
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        opened.push({ url, name, features });
+        return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  // #4 & #5: Unicode tiếng Việt POS + giữ nguyên định nghĩa bắt đầu bằng "used to" / "usually" / "American companies"
+  const viPos = TA.vocab.parseDictPaste('nhắc nhở\nđộng từ\nused to tell someone again', 'remind');
+  assert.equal(viPos.pos, 'v');
+  assert.equal(viPos.enDef, 'used to tell someone again');
+  assert.equal(TA.vocab.parseDictPaste('danh từ', 'budget').pos, 'n');
+  assert.equal(TA.vocab.parseDictPaste('tính từ', 'urgent').pos, 'adj');
+  const usLine = TA.vocab.parseDictPaste('American companies cut travel budgets.', 'budget');
+  assert.equal(usLine.example, 'American companies cut travel budgets.');
+
+  // IPA không nhận nhầm ngày tháng 12/5/2024 thành "/5/"
+  const dateOnly = TA.vocab.parseDictPaste('Due 12/5/2024 in full.', 'due');
+  assert.equal(dateOnly.ipa, '');
+
+  // #1: Enter trong ô tìm nhanh trả null để form submit hoạt động thay vì lưu từ cũ
+  assert.equal(TA.lookup.keyAction({ key: 'Enter', target: { tagName: 'INPUT', hasAttribute: (a) => a === 'data-lk-search-input' } }), null);
+  assert.equal(TA.lookup.keyAction({ key: 'Enter', target: { tagName: 'INPUT', dataset: { lkNewsField: 'text' }, hasAttribute: () => false } }), null);
+
+  // #2: Mở MW rồi chuyển Oxford đều dùng CHUNG 1 tên popup duy nhất 'nhip-dict'
+  assert.equal(TA.mw.open('budget'), true);
+  assert.equal(TA.mw.openSite('oxford', 'budget'), true);
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0].name, 'nhip-dict');
+  assert.equal(opened[1].name, 'nhip-dict');
+  assert.equal(TA.mw.closePopup(), true);
+
+  // #3: Đồng bộ preferredSite() khi bấm chọn trang trong Cài đặt
+  TA.mw.setPreferredSite('mw');
+  assert.equal(TA.mw.preferredSite(), 'mw');
+  TA.mw.setPreferredSite('learners');
+  assert.equal(TA.mw.preferredSite(), 'learners');
+  assert.equal(st.settings.mw.site, 'learners');
+
+  // bestSentenceFor: ưu tiên câu chứa từ đích thay vì cắt cứng 260 ký tự đầu
+  const para = `${'A'.repeat(280)}. The final budget was approved unanimously. More text follows here.`;
+  assert.equal(TA.lookup.bestSentenceFor(para, 'budget'), 'The final budget was approved unanimously.');
+});
+
+test('Hồi quy review #31: ngăn kéo rỗng Escape/route:change/exam-lock, lọc copyright/Synonyms, POS đầy đủ, IPA and/or/but, #3 click, #6 search sạch, #7 không bịa published', async () => {
+  const busHandlers = {};
+  const fakeDoc = {
+    body: {
+      children: [],
+      classList: { add() {}, remove() {} },
+      appendChild(el) { this.children.push(el); return el; },
+      removeChild(el) { this.children = this.children.filter((x) => x !== el); },
+      querySelectorAll() { return []; },
+    },
+    activeElement: null,
+    listeners: {},
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+    querySelector() { return null; },
+    getElementById() { return null; },
+    createElement(tag) {
+      const node = {
+        tagName: tag.toUpperCase(),
+        style: { setProperty() {}, removeProperty() {} },
+        classList: { add() {}, remove() {}, contains: () => false },
+        attrs: {}, dataset: {}, children: [], textContent: '', innerHTML: '', className: '', hidden: false,
+        handlers: {},
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        removeAttribute(k) { delete this.attrs[k]; },
+        hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+        appendChild(c) { this.children.push(c); return c; },
+        remove() { this.removed = true; },
+        addEventListener(ev, fn) { (this.handlers[ev] ||= []).push(fn); },
+        click() { this.clicks = (this.clicks || 0) + 1; },
+        focus() {}, select() {}, contains: () => false,
+        matches(sel) { return sel === '[data-lk-search-form]' && this.attrs['data-lk-search-form'] !== undefined; },
+        closest() { return null; },
+        querySelector(sel) {
+          if (sel === '[data-lk-search-input]') return this._inp ||= { value: 'invoice', focus() {}, dataset: {}, hasAttribute: (a) => a === 'data-lk-search-input' };
+          return null;
+        },
+        querySelectorAll() { return []; },
+      };
+      return node;
+    },
+  };
+  const loc = { hash: '#/vocab' };
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: { document: fakeDoc, location: loc },
+    globals: { document: fakeDoc, location: loc },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+  const origOn = TA.bus.on;
+  TA.bus.on = (ev, fn) => { (busHandlers[ev] ||= []).push(fn); return origOn(ev, fn); };
+
+  // Re-eval lookup-card? Instead check behavior directly on already-bound TA.bus
+  // Hồi quy B & 2 điểm nhỏ trong parseDictPaste
+  const noisy = TA.vocab.parseDictPaste(
+    '© Cambridge University Press 2024\nSynonyms: plan, allowance\nđại từ\nphó từ\nthán từ\ntừ hạn định\nan amount of money available for spending\nand/or/but words',
+    'budget'
+  );
+  assert.equal(noisy.ipa, '', 'không nhận /or/ từ and/or/but');
+  assert.equal(noisy.meaning, '', 'không đưa nhãn POS tiếng Việt vào nghĩa');
+  assert.equal(noisy.enDef, 'an amount of money available for spending', 'giữ lại định nghĩa thật sau khi bỏ copyright & Synonyms:');
+
+  // #3: click trực tiếp [data-mw-site="learners"] trong Cài đặt cập nhật cả preferredSite() và settings.mw.site
+  TA.mw.setPreferredSite('mw');
+  const fakeBtn = { dataset: { mwSite: 'learners' }, setAttribute() {}, parentElement: { querySelectorAll: () => [] } };
+  for (const fn of fakeDoc.listeners.click || []) fn({ target: { closest: (s) => (s === '[data-mw-site]' ? fakeBtn : null) }, preventDefault() {} });
+  assert.equal(TA.mw.preferredSite(), 'learners');
+  assert.equal(st.settings.mw.site, 'learners');
+
+  // Hồi quy A: openQuick('') có st tối thiểu, Escape gọi stopPropagation() và đóng ngăn kéo
+  await TA.lookup.openQuick('');
+  assert.equal(TA.lookup.isOpen(), true);
+  const drawer = fakeDoc.body.children.at(-1);
+  let stopped = false, prevented = false;
+  for (const fn of drawer.handlers.keydown || []) fn({ key: 'a', target: {}, stopPropagation() { stopped = true; }, preventDefault() { prevented = true; } });
+  assert.equal(stopped, true, 'ngăn kéo rỗng phải chặn phím lọt xuống trang');
+  for (const fn of drawer.handlers.keydown || []) fn({ key: 'Escape', target: {}, stopPropagation() {}, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(TA.lookup.isOpen(), false);
+
+  // Hồi quy A: route:change sang trang khác cũng tự đóng ngăn kéo rỗng
+  await TA.lookup.openQuick('');
+  assert.equal(TA.lookup.isOpen(), true);
+  loc.hash = '#/progress';
+  TA.bus.emit('route:change');
+  assert.equal(TA.lookup.isOpen(), false);
+
+  // #7: mã nguồn lookup-card.js không gán published: trong data-lk-news-save (không bịa ngày xuất bản)
+  const lkSrc = read('js/features/shared/lookup-card.js');
+  const saveBlock = lkSrc.slice(lkSrc.indexOf("hit('[data-lk-news-save]')"), lkSrc.indexOf("hit('[data-lk-reader-pick]')"));
+  assert.doesNotMatch(saveBlock, /published\s*:/, 'không bịa ngày xuất bản khi lưu đoạn báo dán');
+
+  // #6: tìm từ mới trong data-lk-search-form không spread st.picked (không mang sentence/blank/rect cũ)
+  const searchBlock = lkSrc.slice(lkSrc.indexOf("[data-lk-search-form]"), lkSrc.indexOf("data-lk-search-input") + 280);
+  assert.doesNotMatch(searchBlock, /\.\.\.st\.picked/, 'không mang sentence/blank/rect của từ cũ sang từ mới');
+});
+
+test('Hồi quy review #36: POS tiếng Việt mở rộng, IPA dính chữ có ký tự phiên âm, giữ câu ví dụ Copyright law, lọc Đồng nghĩa/Trái nghĩa/All rights reserved', () => {
+  const { TA } = loadApp(DOMAIN_FILES);
+  const p = TA.vocab.parseDictPaste(
+    'ngoại động từ\nnội động từ\ndanh từ số nhiều\nDanh từ:\n(danh từ)\ndanh từ, động từ\ntính từ [trước danh từ]\nTừ đồng nghĩa: quỹ\nTrái nghĩa: nợ\nSynonyms & Antonyms: plan\nAll rights reserved.\n(c) 2024 Publisher\nngân sách dự phòng',
+    'budget'
+  );
+  assert.equal(p.meaning, 'ngân sách dự phòng');
+  assert.equal(TA.vocab.parseDictPaste('UK/ˈbʌdʒ.ɪt/', 'budget').ipa, '/ˈbʌdʒ.ɪt/');
+  assert.equal(TA.vocab.parseDictPaste('budget/ˈbʌdʒɪt/noun', 'budget').ipa, '/ˈbʌdʒɪt/');
+  assert.equal(TA.vocab.parseDictPaste('and/or/but words', 'word').ipa, '');
+  assert.equal(TA.vocab.parseDictPaste('Copyright law protects authors and their work.', 'copyright').example, 'Copyright law protects authors and their work.');
+  assert.equal(TA.vocab.parseDictPaste('Copyright 2024 Example Press', 'budget').enDef, '');
+});

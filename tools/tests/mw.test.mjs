@@ -347,20 +347,20 @@ test('popupFeatures: cửa sổ nhỏ 520 × 720, bên phải cửa sổ ứng d
 });
 
 // ---------- Mở trang tra ----------
-test('open: window.open đúng địa chỉ, tên nhip-mw, kích thước 520 × 720, rồi focus(); từ gần đây được ghi nhớ', () => {
+test('open: window.open đúng địa chỉ, dùng chung 1 tên cửa sổ nhip-dict, kích thước 520 × 720, rồi focus(); từ gần đây được ghi nhớ', () => {
   const a = load();
   assert.equal(a.TA.mw.open('  Take   Off '), true);
   assert.equal(a.env.opened.length, 1);
   const [url, name, feats] = a.env.opened[0];
   assert.equal(url, `${MW}Take%20Off`);
-  assert.equal(name, 'nhip-mw');
+  assert.equal(name, 'nhip-dict');
   assert.match(feats, /^popup,width=520,height=720,left=-?\d+,top=-?\d+$/);
   assert.equal(a.env.popups[0].focused, 1, 'focus() cửa sổ nhỏ');
   assert.deepEqual(clone(a.TA.mw.recent()), ['Take Off']);
   assert.equal(a.toasts.length, 0, 'tra được thì không báo gì');
   // Lần sau: cùng tên cửa sổ (trình duyệt dùng lại cửa sổ đó), focus() lại
   a.TA.mw.open('agenda');
-  assert.deepEqual(a.env.opened.map((x) => x[1]), ['nhip-mw', 'nhip-mw']);
+  assert.deepEqual(a.env.opened.map((x) => x[1]), ['nhip-dict', 'nhip-dict']);
   assert.equal(a.env.opened[1][0], `${MW}agenda`);
   assert.deepEqual(clone(a.TA.mw.recent()), ['agenda', 'Take Off']);
   // Learner's
@@ -664,7 +664,7 @@ test('Ô tra: Enter tra và đóng, từ không hợp lệ báo ngay trong ô (r
   const u = a.TA.mw.ui();
   assert.equal(a.TA.mw.isOpen(), true);
   assert.equal(u.pop.getAttribute('role'), 'dialog');
-  assert.equal(u.pop.getAttribute('aria-label'), 'Tra nhanh Merriam-Webster');
+  assert.equal(u.pop.getAttribute('aria-label'), 'Tra nhanh từ điển');
   assert.equal(u.pop.id, 'mw-pop');
   assert.equal(a.doc.activeElement, u.input, 'tiêu điểm ở ô nhập');
   assert.deepEqual([u.input.getAttribute('placeholder'), u.input.getAttribute('lang'), u.input.getAttribute('autocomplete'), u.input.getAttribute('spellcheck')], ['Tra từ tiếng Anh', 'en', 'off', 'false']);
@@ -981,7 +981,7 @@ test('Bôi đen 1–4 từ tiếng Anh trong nội dung trang: biểu tượng h
   a.state.settings.mw.site = 'learners';
   const click = dispatch(icon, 'click', {});
   assert.equal(click.defaultPrevented, true);
-  assert.deepEqual(a.env.opened.map((x) => [x[0], x[1]]), [[`${LD}reimburse`, 'nhip-mw']]);
+  assert.deepEqual(a.env.opened.map((x) => [x[0], x[1]]), [[`${LD}reimburse`, 'nhip-dict']]);
   assert.equal(icon.hidden, true);
   assert.deepEqual(clone(a.TA.mw.recent()), ['reimburse']);
   // Nhãn theo trang đang chọn
@@ -1253,26 +1253,46 @@ test('Hướng dẫn và README: mục "Tra nhanh Merriam-Webster" trong #tu-die
   assert.match(readme, /^- `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ \(cần mạng, chỉ từ tra được gửi đi\)/m);
 });
 
-test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ hai gốc địa chỉ cố định, không dựng HTML từ dữ liệu người học bằng innerHTML', () => {
+test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ các gốc địa chỉ cố định (MW, Cambridge, Oxford, YouGlish), không dựng HTML từ dữ liệu người học bằng innerHTML', () => {
   const src = read('js/features/mw.js');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.src\s*=|<iframe|<script|importScripts|navigator\.serviceWorker/);
   const urls = [...code.matchAll(/https?:\/\/[^\s'"`)]+/g)].map((m) => m[0]);
-  assert.deepEqual(urls.sort(), ['https://www.britannica.com/dictionary/', 'https://www.merriam-webster.com/dictionary/']);
+  assert.deepEqual(urls.sort(), [
+    'https://asia.nikkei.com/search?query=',
+    'https://dictionary.cambridge.org/dictionary/english-vietnamese/',
+    'https://dictionary.cambridge.org/dictionary/english/',
+    'https://globalvoices.org/?s=',
+    'https://learningenglish.voanews.com/s?k=',
+    'https://news.google.com/search?q=',
+    'https://www.aljazeera.com/search/',
+    'https://www.bbc.co.uk/learningenglish/english/search?q=',
+    'https://www.bbc.co.uk/search?q=',
+    'https://www.britannica.com/dictionary/',
+    'https://www.dw.com/search/?searchNavigationId=9097&languageCode=en&item=',
+    'https://www.france24.com/en/search?q=',
+    'https://www.merriam-webster.com/dictionary/',
+    'https://www.oxfordlearnersdictionaries.com/definition/english/',
+    'https://www.theguardian.com/search?q=',
+    'https://youglish.com/pronounce/',
+  ]);
   // innerHTML chỉ nhận biểu tượng do mã tạo ra (TA.icon), không bao giờ từ người học: một chỗ gán duy nhất (el()), mọi html: là TA.icon
   assert.equal((code.match(/innerHTML\s*=/g) || []).length, 1, 'chỉ một chỗ gán innerHTML (trong el())');
   const htmlProps = [...code.matchAll(/\bhtml: ([^\n]+)/g)].map((m) => m[1]);
   assert.ok(htmlProps.length >= 4 && htmlProps.every((p) => p.startsWith('String(TA.icon(')), JSON.stringify(htmlProps));
-  assert.doesNotMatch(code, /\bwindow\.open\([^)]*\b(?:word|raw|text)\b/, 'địa chỉ mở luôn qua urlFor');
-  // Địa chỉ mở ra chỉ đến từ urlFor
-  assert.equal((code.match(/window\.open\(/g) || []).length, 1);
+  assert.doesNotMatch(code, /\bwindow\.open\([^)]*\b(?:word|raw|text)\b/, 'địa chỉ mở luôn qua urlFor/urlForSite/newsUrlFor');
+  // Địa chỉ mở ra chỉ đến từ urlFor, urlForSite hoặc newsUrlFor (chỉ dùng 'nhip-mw' hoặc 'nhip-dict')
+  assert.equal((code.match(/window\.open\(/g) || []).length, 3);
   assert.match(code, /window\.open\(url, WIN_NAME, popupFeatures\(\)\)/);
+  assert.match(code, /window\.open\(url, DICT_WIN_NAME, popupFeaturesFor\(\)\)/);
   assert.match(code, /const url = urlFor\(word, settings\(\)\.site\)/);
+  assert.match(code, /const url = urlForSite\(site, word\)/);
+  assert.match(code, /const url = newsUrlFor\(key, word\)/);
   // Mọi chỗ đọc, ghi localStorage đều bọc try/catch
   for (const m of code.matchAll(/localStorage\.\w+\(/g)) {
     const before = code.slice(Math.max(0, m.index - 220), m.index);
     assert.match(before, /try \{[^}]*$/, `localStorage không bọc try/catch gần: ${before.slice(-60)}`);
   }
-  // Không lưu dữ liệu học vào localStorage: chỉ hai khoá tiện ích của từng máy
-  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:mw-pos', 'nhip-toeic:mw-recent']);
+  // Không lưu dữ liệu học vào localStorage: chỉ các khoá tiện ích từng máy
+  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:dict-site', 'nhip-toeic:mw-pos', 'nhip-toeic:mw-recent', 'nhip-toeic:news-site']);
 });

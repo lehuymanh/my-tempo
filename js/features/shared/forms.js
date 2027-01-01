@@ -233,7 +233,7 @@
     const body = html`${isEdit ? html`<div data-detail-box>${wordDetail(state, card)}</div>` : ''}<form class="stack vf" id="vocab-form" novalidate>
       ${isEdit ? html`<h3 class="section-title">Sửa từ</h3>` : ''}
       <div class="vf__word stack">
-        ${field('Từ / cụm từ', html`<div class="input-row input-row--tools"><input class="input" name="word" value="${c.word}" required autocomplete="off" lang="en"${isEdit ? '' : raw(' data-autofocus')} placeholder="vd. reimburse"><span class="input-row__btns"><button type="button" class="btn btn--sm" data-dict-lookup title="Tra từ điển trên máy: nghĩa theo từ loại, dạng từ, họ từ, mức độ (không cần mạng)">Tra từ điển</button>${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-image title="Tìm ảnh minh hoạ khớp cả từ tiếng Anh và nghĩa tiếng Việt (Wikidata / Commons / Openverse, gửi từ ra mạng; tự bỏ qua từ trừu tượng). Ảnh chỉ hiện ở mặt sau thẻ.">${TA.icon('image', { size: 15 })}Tìm ảnh</button>` : ''}</span></div>`, { required: true })}
+        ${field('Từ / cụm từ', html`<div class="input-row input-row--tools"><input class="input" name="word" value="${c.word}" required autocomplete="off" lang="en"${isEdit ? '' : raw(' data-autofocus')} placeholder="vd. reimburse"><span class="input-row__btns"><button type="button" class="btn btn--sm" data-dict-lookup title="Tra từ điển trên máy: nghĩa theo từ loại, dạng từ, họ từ, mức độ (không cần mạng)">Tra từ điển</button>${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-image title="Tìm ảnh minh hoạ khớp cả từ tiếng Anh và nghĩa tiếng Việt (Wikidata / Commons / Openverse, gửi từ ra mạng; tự bỏ qua từ trừu tượng). Ảnh chỉ hiện ở mặt sau thẻ.">${TA.icon('image', { size: 15 })}Tìm ảnh</button>` : ''}<button type="button" class="btn btn--sm" data-dict-paste-clip title="Dán đoạn chữ vừa chép từ Cambridge / Oxford / MW để tự điền loại từ, IPA, nghĩa, ví dụ (nguồn: người học)">${TA.icon('clipboard', { size: 15 })}Dán nhanh</button></span></div>`, { required: true })}
         <p class="field__hint" data-dup hidden></p>
         <p class="field__hint spell-line" data-spell hidden aria-live="polite"></p>
         <p class="field__hint" data-mw-note hidden>Đang xem Merriam-Webster: chỉ hiện ô Từ và Từ loại. Chữ bạn đã gõ ở ô khác vẫn giữ nguyên.</p>
@@ -635,6 +635,33 @@
           } else if (got.type === 'source') applyMwMode();
         };
         el.querySelector('[data-dict-lookup]').addEventListener('click', () => lookup());
+        const pasteBtn = el.querySelector('[data-dict-paste-clip]');
+        if (pasteBtn && TA.vocab.parseDictPaste) {
+          pasteBtn.addEventListener('click', async () => {
+            let txt = '';
+            try { if (navigator.clipboard && navigator.clipboard.readText) txt = await navigator.clipboard.readText(); } catch { txt = ''; }
+            if (!String(txt || '').trim()) {
+              TA.ui.toast('Chưa đọc được bảng nhớ tạm — hãy bấm Ctrl+C từ Cambridge/Oxford/MW rồi thử lại.', { type: 'info' });
+              return;
+            }
+            const parsed = TA.vocab.parseDictPaste(txt, form.word.value);
+            if (!parsed.fields.length) {
+              TA.ui.toast('Chưa tách được trường nào từ nội dung đã chép.', { type: 'info' });
+              return;
+            }
+            const filled = [];
+            if (!form.word.value.trim() && parsed.word) { form.word.value = parsed.word; filled.push('từ'); }
+            if (!form.pos.value && parsed.pos) { form.pos.value = parsed.pos; filled.push('từ loại'); }
+            if (!form.ipa.value.trim() && parsed.ipa) { form.ipa.value = parsed.ipa; filled.push('IPA'); }
+            if (!form.meaning.value.trim() && (parsed.meaning || parsed.enDef)) {
+              form.meaning.value = parsed.meaning || parsed.enDef;
+              filled.push(parsed.meaning ? 'nghĩa' : 'định nghĩa Anh');
+            }
+            if (!form.example.value.trim() && parsed.example) { form.example.value = parsed.example; filled.push('ví dụ'); }
+            if (filled.length) { checkDup(); TA.ui.toast(`Đã dán (${filled.join(', ')}) — nguồn: người học dán`); }
+            else TA.ui.toast('Các ô tương ứng đều đã có chữ (giữ nguyên chữ của bạn).', { type: 'info' });
+          });
+        }
         dictBox.addEventListener('input', (e) => panel.input(e.target));
         dictBox.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('de-more')) panel.toggled(e.target.open); }, true);
         dictBox.addEventListener('keydown', (e) => {
