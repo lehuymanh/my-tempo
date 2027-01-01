@@ -926,6 +926,7 @@ test('Trang #/dictation/new (vm, mở bằng index.html): chọn tệp, nhận S
   assert.equal(N.state().media, null, 'tạo xong thì trang về trạng thái đầu');
   assert.equal(ctx.location.hash, `/dictation/${d1.id}`, 'mở bài đầu tiên');
   assert.match(toasts.at(-1), /Đã tạo 2 bài chép chính tả/);
+  assert.deepEqual([d1.cluster.id, d1.cluster.title, d1.cluster.pos, d3.cluster.pos], [d3.cluster.id, 'Họp quý', 0, 1], 'mặc định: các nhóm vào chung một cụm');
   assert.equal(fetched.length, 0, 'mở bằng index.html: không fetch ở bất kỳ bước nào');
   const idb = T.sessions.dictationsOf(state, ses);
   assert.equal(idb.length, 2, 'bài gắn vào buổi học hiện ở tab Chép chính tả');
@@ -1066,6 +1067,35 @@ test('Trang #/dictation/new (vm, mở bằng Nhip.cmd): tệp vào kho tệp c�
   T.store.update = real;
   assert.equal(removed.length, 1, 'dọn tệp đã gửi khi không tạo được bài');
   assert.match(removed[0], /^file_/);
+});
+
+test('Trang #/dictation/new: cả video trong 1 bài thì câu đánh số liền, mỗi nhóm một phần; bỏ chọn cụm thì các bài rời', async () => {
+  const { T, state } = loadWizard();
+  const N = T.dictationNew;
+  const page = T.registry.pages().find((p) => p.id === 'dictation-new');
+  N.deps.probe = async () => ({ duration: 120, width: 640, height: 360, canPlay: 'maybe' });
+  N.deps.filesAvailable = async () => true;
+  N.deps.putFile = async (f) => ({ id: 'file_t1', name: f.name });
+  const ready = async () => { await N.setMedia(fileLike('Hop.mp4', Buffer.alloc(100), 'video/mp4')); await N.setSubtitleFile(fileLike('hop.srt', srtOf(TALK))); N.go(4); };
+  const show = () => stripTags(page.render({ params: {}, query: {}, state }));
+  await ready();
+  assert.match(show(), /Tạo cụm cho các nhóm đã chọn/);
+  assert.match(show(), /Cả video trong 1 bài/);
+  N.editText(TALK[12], 'Sửa câu 13.');
+  N.state().oneLesson = true;
+  assert.match(show(), /Sẽ tạo 1 bài chép \(25 câu\)/);
+  const [one] = await N.create();
+  assert.equal(state.dictations.length, 1);
+  assert.deepEqual(plainJ(one.segments.map((s) => s.i)), TALK.map((_, i) => i));
+  assert.deepEqual(plainJ(one.segments.map((s) => s.text)), TALK);
+  assert.deepEqual(plainJ(one.overrides), { 12: { text: 'Sửa câu 13.' } });
+  assert.equal(one.chapters.length, 3);
+  assert.equal(T.dictations.split(state, one.id).length, 3);
+  state.dictations.length = 0;
+  await ready();
+  N.state().cluster = false;
+  const loose = await N.create();
+  assert.deepEqual([loose.length, loose.some((d) => d.cluster)], [3, false]);
 });
 
 test('Trang #/dictation/new (Nhip.cmd): video gửi dở được máy chủ giữ thì gửi tiếp: bài trỏ tới id máy chủ trả về (id của lần gửi đầu), người học thấy thông báo tiếp tục từ bao nhiêu phần trăm', async () => {

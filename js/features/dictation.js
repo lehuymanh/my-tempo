@@ -15,6 +15,19 @@
   const pct = (x) => Math.round((Number(x) || 0) * 100);
   const MAX_REQUEUE = 4;
 
+  // Lá chắn tiện ích: báo trình duyệt, bộ dịch trang, trình quản lý mật khẩu và các tiện ích sửa lỗi đừng chen vào chỗ đang chép.
+  // Chỉ là lời đề nghị: trang web không có quyền tắt tiện ích (màn giới thiệu nói rõ, focusTip).
+  const QUIET = 'translate="no" spellcheck="false" autocorrect="off" autocapitalize="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false" data-lpignore="true" data-1p-ignore data-bwignore="true" data-form-type="other"';
+  const shield = { box: raw(QUIET), input: raw(`${QUIET} autocomplete="off" aria-autocomplete="none"`) };   // đi kèm class "notranslate"
+
+  /** Lựa chọn nhỏ của máy này (localStorage có thể bị chặn). */
+  const local = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* bộ nhớ trình duyệt bị chặn */ } },
+  };
+  const AUTO_KEY = 'nhip-toeic:dictation-auto-next', TIP_KEY = 'nhip-toeic:dictation-focus-tip', SUGGEST_KEY = 'nhip-toeic:dictation-suggest-off';
+  const AUTO_WAIT = 3000;   // ms: đếm ngược trước khi tự sang bài tiếp trong cụm
+
   /** Lượt chép đang mở (một bài một lúc); null ở màn giới thiệu. */
   let run = null;
 
@@ -62,7 +75,7 @@
   // halt, attach, dispose; media() cho thời gian hiện tại (màn Đánh dấu câu, lùi 2 giây) của cả hai loại.
   const player = {
     el: null, key: '', seq: 0, timer: 0, vfc: 0, onTU: null, playing: false, loopActive: false, listeners: new Set(),
-    ready: null, blobUrl: '', track: null, trackUrl: '', yt: null,
+    ready: null, blobUrl: '', track: null, trackUrl: '', captions: false, yt: null,
     range: null, own: false,   // range: { from, stopAt, rate } của câu đang chép; own: tệp đang phát theo lệnh của Nhịp
     ensure(rec) {
       if (rec && isYoutube(rec)) return this.ensureYoutube(rec);
@@ -77,6 +90,15 @@
       el.className = 'dict-media';
       el.setAttribute('playsinline', '');
       el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true;
+      for (const [k, v] of [['disablepictureinpicture', ''], ['disableremoteplayback', ''], ['controlslist', 'nodownload noplaybackrate']]) el.setAttribute(k, v);
+      el.disablePictureInPicture = true; el.disableRemotePlayback = true;
+      // Phụ đề nhúng trong tệp (MP4, MKV) lộ đáp án: tắt khi có siêu dữ liệu, khi trình duyệt thêm track, khi ai đó bật lại
+      el.addEventListener('loadedmetadata', () => this.hideAllTracks(el));
+      const tracks = el.textTracks;
+      if (tracks) {
+        const hide = () => this.hideAllTracks(el);
+        if (typeof tracks.addEventListener === 'function') { tracks.addEventListener('addtrack', hide); tracks.addEventListener('change', hide); } else tracks.onaddtrack = hide;
+      }
       el.addEventListener('error', () => this.emit('error'));
       el.addEventListener('play', () => this.adopt(el));
       this.el = el;
@@ -126,9 +148,18 @@
       el.src = url;
       return true;
     },
+    /** Tắt mọi track phụ đề của tệp, trừ phụ đề của Nhịp đang được phép hiện (câu đã kiểm tra). */
+    hideAllTracks(el) {
+      const list = el && el.textTracks;
+      if (!list) return;
+      const own = this.captions && this.track ? this.track.track : null;
+      for (let i = 0; i < list.length; i++) if (list[i] && list[i] !== own && list[i].mode !== 'disabled') list[i].mode = 'disabled';
+    },
     /** Phụ đề WebVTT dựng từ các câu (chữ đã sửa, mốc đã chỉnh): bật khi người học đã kiểm tra câu, không lộ đáp án trước khi gõ. */
     setTrack(rec, show) {
       const el = this.el;
+      this.captions = false;
+      if (el && el.classList) el.classList.remove('is-captioned');
       if (!show) { if (this.track && this.track.track) this.track.track.mode = 'disabled'; return true; }
       if (!el || el.tagName !== 'VIDEO' || !TA.subtitles || typeof Blob !== 'function' || !URL.createObjectURL) return false;
       this.dropTrack();
@@ -137,14 +168,16 @@
       const tr = document.createElement('track');
       tr.kind = 'subtitles'; tr.label = 'Phụ đề'; tr.srclang = 'en'; tr.src = this.trackUrl;
       el.appendChild(tr);
-      if (tr.track) tr.track.mode = 'showing';
       this.track = tr;
+      this.captions = true;
+      if (tr.track) tr.track.mode = 'showing';
+      if (el.classList) el.classList.add('is-captioned');   // css/dictation.css ẩn ::cue khi chưa có lớp này
       return true;
     },
     dropTrack() {
       if (this.track) { try { this.track.remove(); } catch { /* bỏ qua */ } }
       if (this.trackUrl) { try { URL.revokeObjectURL(this.trackUrl); } catch { /* bỏ qua */ } }
-      this.track = null; this.trackUrl = '';
+      this.track = null; this.trackUrl = ''; this.captions = false;
     },
     attach(box) {
       if (this.yt) { if (box) this.yt.attach(box); return; }
@@ -157,7 +190,9 @@
     },
     /** Tệp chạy mà không qua play() (phím phát trên bàn phím, tai nghe, thanh Lặp A–B): vẫn trong câu đang chép và tự dừng ở cuối câu. */
     adopt(el) {
-      if (this.el !== el || el.paused || this.own || !this.range) return;
+      if (this.el !== el) return;
+      this.hideAllTracks(el);
+      if (el.paused || this.own || !this.range) return;
       const { from, stopAt } = this.range;
       if (!this.loopActive && (el.currentTime < from - 0.3 || el.currentTime >= stopAt - 0.3)) { try { el.currentTime = from; } catch { /* bỏ qua */ } }
       this.seq += 1;
@@ -190,6 +225,7 @@
       el.preservesPitch = true;
       el.playbackRate = rate;
       try { el.currentTime = Math.max(0, from); } catch { /* chưa có siêu dữ liệu: phát từ đầu */ }
+      this.hideAllTracks(el);
       this.own = true;
       try { await el.play(); } catch { if (my === this.seq) this.own = false; return false; }
       if (my !== this.seq) return true;
@@ -229,6 +265,7 @@
       if (this.ready) { if (!(await this.ready)) return false; if (my !== this.seq) return true; }
       el.playbackRate = 1;
       try { if (from != null) el.currentTime = Math.max(0, from); } catch { /* bỏ qua */ }
+      this.hideAllTracks(el);
       this.own = true;
       try { await el.play(); } catch { if (my === this.seq) this.own = false; return false; }
       this.playing = true;
@@ -417,8 +454,7 @@
     }
     keepView();
     run.pos += 1;
-    if (run.pos >= run.queue.length) finish();
-    else openView();
+    if (run.pos >= run.queue.length) { run.completed = true; finish(); } else openView();
   }
 
   /** Về câu trước trong hàng đợi; trả false khi đang ở câu đầu. */
@@ -597,6 +633,7 @@
           <h1 class="page-title dict-title">${rec.title}</h1>
           <p class="subtle">${segList(rec).length} câu · ${prog.done}/${prog.total} câu đạt (≥ 95% từ đúng)${due.length ? ` · ${due.length} câu đến lượt ôn` : ''}</p>
           ${V.meter(prog.done, prog.total || 1, { label: 'Số câu đã chép đạt' })}
+          ${clusterBar(state, rec)}
           ${rec.summary ? html`<p class="small dict-summary">${rec.summary}</p>` : ''}
           ${canRecord() && canPlay ? html`<p class="small muted">Chép xong một câu, bạn có thể đọc theo câu đó ngay: nói theo, ghi âm rồi nghe lại.</p>` : ''}
           ${isYoutube(rec) ? html`<div class="dict-yt-intro">${youtubeBox(state)}
@@ -617,10 +654,12 @@
             </div>
             ${timed && canPlay ? offsetPanel(rec) : ''}
           </form>
+          ${focusTip(rec)}
         </section>
         <aside class="span-5 stack">
           <section class="card">
             <div class="card__head"><h2 class="card__title">Các câu</h2><span class="card__hint">bấm số để bắt đầu từ câu đó</span></div>
+            ${chapterList(rec)}
             ${dots(rec)}
           </section>
           <section class="card dict-keycard">
@@ -669,8 +708,9 @@
         <div class="review-counts"><span>Câu <b>${k}</b>/${n}</span>${item.relearn ? html`<span class="chip chip--warn">Học lại</span>` : ''}<span data-timer>0:00</span></div>
       </div>
       <div class="dict-shell">
-        <section class="card dict-card">
+        <section class="card dict-card notranslate${run.checked ? ' is-checked' : ''}" ${shield.box}>
           <div class="dict-head row-wrap">
+            ${chapterOf(rec, item.i) ? html`<span class="chip chip--outline dict-chapter-chip">${chapterLabel(chapterOf(rec, item.i))}</span>` : ''}
             ${seg.speaker ? html`<span class="dict-speaker" title="Người nói">${seg.speaker}</span>` : ''}
             <span class="xs muted">${run.mode === 'first' ? 'Chữ cái đầu' : run.mode === 'cloze' ? `Điền khuyết ${pct(run.ratio)}%` : 'Gõ hết'} · <span data-dict-speed>${fmtSpeed(run.speed)}</span></span>
             ${seg.retimed ? html`<span class="chip chip--outline xs">mốc bạn sửa</span>` : ''}
@@ -688,10 +728,11 @@
           <p class="listen-peek" data-peek lang="en" aria-live="polite" hidden></p>
           ${hasFile(rec) && !isYoutube(rec) && TA.audioLoop ? TA.audioLoop.render({ id: 'dict-ab', speed: run.speed ?? st.speed, compact: true }) : ''}
           ${timedMedia(rec) ? nudgePanel(rec, seg) : ''}
+          ${chapterJump(rec, item.i)}
           ${mask ? html`<p class="dict-mask" lang="en" aria-label="Câu có từ bị che">${mask.display}</p>` : ''}
           ${hint && !run.checked ? html`<div class="dict-hint" data-hint aria-live="polite"><span class="xs muted">Gợi ý ${hint.level}/4 · ${hint.words} từ${hint.slow ? ' · vừa phát chậm 0,6×' : ''}</span><p lang="en">${hint.mask}</p></div>` : ''}
           <label class="sr-only" for="dict-input">${placeholder}</label>
-          <textarea id="dict-input" class="input dict-input" data-typed data-autosize rows="2" lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="${placeholder}"${run.checked ? raw(' readonly') : ''} data-autofocus>${run.typed}</textarea>
+          <textarea id="dict-input" class="input dict-input notranslate" data-typed data-autosize rows="2" lang="en" ${shield.input} placeholder="${placeholder}"${run.checked ? raw(' readonly') : ''} data-autofocus>${run.typed}</textarea>
           <p class="dict-punct-tip xs muted">Chấm theo từ — không cần gõ dấu phẩy, dấu chấm, dấu câu hay viết hoa.</p>
           ${run.checked ? resultView(rec, seg, ctx.state) : html`
             <div class="row-wrap dict-actions">
@@ -753,6 +794,7 @@
             <a class="btn" href="#/dictation/${rec.id}" data-action="leave">Về bài chép</a>
             <a class="btn btn--ghost" href="${backHref(state, rec)}" data-action="leave">${sessionOf(state, rec) ? 'Về buổi học' : 'Danh sách bài chép'}</a>
           </div>
+          ${nextBox(state, rec)}
         </div>
       </section>
       <section class="span-6 card">
@@ -907,7 +949,7 @@
         <span class="dict-time num">${marked != null ? `${clock(marked)} → ${end != null ? clock(end) : '…'}` : `${clock(e.start)}–${clock(e.end)}`}</span>
         <div class="dict-mark__text">
           ${editing ? html`<label class="sr-only" for="dict-edit-${s.i}">Sửa lời thoại câu ${k + 1}</label>
-            <textarea id="dict-edit-${s.i}" class="input" rows="2" lang="en" spellcheck="false" data-edit-input="${s.i}">${e.text}</textarea>
+            <textarea id="dict-edit-${s.i}" class="input notranslate" rows="2" lang="en" ${shield.input} data-edit-input="${s.i}">${e.text}</textarea>
             <div class="row-wrap" style="margin-top:6px">
               <button type="button" class="btn btn--sm btn--primary" data-edit-save="${s.i}">Lưu lời thoại</button>
               <button type="button" class="btn btn--sm btn--ghost" data-edit-cancel>Huỷ</button>
@@ -934,7 +976,7 @@
         <div class="review-counts"><span>Đã đánh dấu <b data-mark-count>${run.marks.length}</b>/${segs.length}</span></div>
       </div>
       <div class="dict-shell">
-        <section class="card dict-card">
+        <section class="card dict-card notranslate" ${shield.box}>
           <h2 class="section-title">Đánh dấu câu</h2>
           <p class="small subtle">Bấm <b>Phát từ đầu</b>, rồi nhấn <kbd>Space</kbd> đúng lúc mỗi câu <b>bắt đầu</b>. Nhấn sai thì <kbd>Backspace</kbd>;
             <kbd>←</kbd> / <kbd>→</kbd> lùi, tới 5 giây. Câu cuối: nhấn <kbd>Space</kbd> thêm một lần khi câu kết thúc (không nhấn thì lấy tới hết tệp).
@@ -972,9 +1014,364 @@
     return out;
   }
 
+  // ---------- Mẹo chép tập trung ----------
+  /** Nói thật về giới hạn: Nhịp không tắt được tiện ích hay phụ đề của máy; kèm việc người học tự làm được. */
+  function focusTip(rec) {
+    if (local.get(TIP_KEY) === '1') return '';
+    const server = !!(TA.storage && TA.storage.mode === 'server');
+    return html`<details class="dict-offset dict-focus"><summary>Phụ đề hoặc bản dịch vẫn hiện khi đang chép?</summary>
+      <div class="dict-offset__body small">
+        <p>Nhịp tắt phụ đề của ${isYoutube(rec) ? 'trình phát YouTube' : 'video'} và đề nghị các tiện ích đừng dịch, đừng sửa chữ bạn gõ. Nhưng trình duyệt <strong>không cho trang web tắt tiện ích</strong> (eJOY, Language Reactor…) hay Phụ đề trực tiếp (Live Caption) của máy. Nếu chúng còn hiện, bạn tự tắt bằng một trong các cách sau:</p>
+        <ul>
+          <li><strong>Chặn tiện ích ở trang Nhịp${isYoutube(rec) ? ' và YouTube' : ''}:</strong> mở trang quản lý tiện ích của trình duyệt, vào Chi tiết của tiện ích, mục Quyền truy cập trang web, chọn “Khi nhấp vào”.</li>
+          <li><strong>Tắt Live Caption:</strong> Chrome, Edge: Cài đặt → Hỗ trợ tiếp cận → Phụ đề trực tiếp. Windows 11: nhấn <kbd>Win</kbd> <kbd>Ctrl</kbd> <kbd>L</kbd>.</li>
+          <li><strong>Cửa sổ ẩn danh:</strong> ${server ? 'dán địa chỉ trang này vào cửa sổ ẩn danh. Tiện ích mặc định không chạy ở đó, tiến độ vẫn lưu như thường.' : 'tiện ích mặc định không chạy ở đó, nhưng bạn đang mở bằng index.html nên cửa sổ ẩn danh không thấy bài và tiến độ. Hãy mở Nhịp bằng biểu tượng Nhịp TOEIC trước.'}</li>
+        </ul>
+        <div class="row-wrap"><button type="button" class="btn btn--sm btn--ghost" data-tip-off>Đã hiểu, ẩn mẹo này</button></div>
+      </div></details>`;
+  }
+
+  // ---------- Phần của bài đã gộp ----------
+  /** "TED Talk · phần 2/4" → "Phần 2"; tên khác thì giữ nguyên. */
+  const chapterLabel = (c) => { const m = /phần (\d+)(?:\s*\/\s*\d+)?\)?\s*$/iu.exec(c.title || ''); return m ? `Phần ${m[1]}` : c.title || 'Phần'; };
+  const chapterOf = (rec, i) => D.chaptersOf(rec).find((c) => i >= c.from && i < c.from + c.count) || null;
+  /** Vị trí trong hàng đợi của câu đầu tiên thuộc phần bắt đầu ở câu `from`; −1 khi lượt này không có câu nào của phần đó. */
+  function chapterPos(from) {
+    const rec = run && D.get(TA.store.get(), run.id);
+    const c = rec && D.chaptersOf(rec).find((x) => x.from === from);
+    return c ? run.queue.findIndex((q) => q.i >= c.from && q.i < c.from + c.count) : -1;
+  }
+  function chapterList(rec) {
+    const ch = D.chaptersOf(rec);
+    if (!ch.length) return '';
+    const p = rec.progress || {};
+    const can = playable(rec);
+    return html`<ol class="dict-chapters" aria-label="Các phần của bài">${ch.map((c) => {
+      const done = segList(rec).slice(c.from, c.from + c.count).filter((s) => p[s.i] && p[s.i].tries && p[s.i].best >= E.PARAMS.PASS).length;
+      return html`<li><button type="button" class="dict-chapter" data-start-at="${c.from}"${attr('disabled', !can)} title="${c.title}">
+        <span class="dict-chapter__name">${chapterLabel(c)}</span><span class="xs muted num">${done}/${c.count} câu đạt</span></button></li>`;
+    })}</ol>
+    <div class="row-wrap dict-chapters__foot"><button type="button" class="btn btn--sm btn--ghost" data-dict-split title="Các bài cũ trở lại, tiến độ giữ nguyên">${TA.icon('undo')}Tách lại thành ${ch.length} bài</button></div>`;
+  }
+  /** Chuyển phần ngay khi đang chép. */
+  function chapterJump(rec, i) {
+    const ch = D.chaptersOf(rec).filter((c) => chapterPos(c.from) >= 0);
+    if (ch.length < 2) return '';
+    return html`<details class="dict-nudge"><summary>Chuyển sang phần khác</summary>
+      <div class="row-wrap dict-nudge__body dict-chapter-jump">${ch.map((c) => html`<button type="button" class="btn btn--sm${i >= c.from && i < c.from + c.count ? ' btn--primary' : ''}" data-chapter-jump="${c.from}"${i >= c.from && i < c.from + c.count ? raw(' aria-current="true"') : ''}>${chapterLabel(c)}</button>`)}</div></details>`;
+  }
+  /** Liên kết cũ tới bài đã gộp: chỉ sang đúng câu trong bài mới. */
+  function mergedNotice({ rec, chapter }, query) {
+    const q = query && /^\d+$/.test(String(query.i ?? '')) ? Number(query.i) : null;
+    const idx = chapter.src && Array.isArray(chapter.src.idx) ? chapter.src.idx : null;
+    const k = q == null ? 0 : idx ? Math.max(0, idx.indexOf(q)) : Math.min(q, chapter.count - 1);
+    return V.empty({ icon: 'layers', title: 'Bài này đã được gộp', text: `Các câu và tiến độ nằm trong bài “${rec.title}”.`, actions: html`<a class="btn btn--primary" href="#/dictation/${rec.id}?i=${chapter.from + k}">Mở bài đã gộp</a>` });
+  }
+
+  // ---------- Cụm bài ----------
+  const clusterHref = (id) => `#/dictation?cum=${encodeURIComponent(id)}`;
+  const lessonsText = (p) => `${p.lessonsDone}/${p.lessons} bài xong · ${p.done}/${p.total} câu đạt`;
+
+  function clusterCards(state, groups) {
+    if (!groups.length) return '';
+    return html`<section class="dict-clusters" aria-label="Các cụm bài"><div class="stack-sm">${groups.map((c) => {
+      const p = D.clusterProgress(state, c);
+      return html`<article class="card card--flat card--pad-sm dict-cluster">
+        <span class="dict-item__icon" aria-hidden="true">${TA.icon('layers')}</span>
+        <div class="dict-cluster__main">
+          <a class="dict-cluster__title" href="${clusterHref(c.id)}">${c.title}</a>
+          <div class="xs muted">${lessonsText(p)}</div>
+          ${V.meter(p.done, p.total || 1, { thin: true, label: `Số câu đạt của cụm ${c.title}` })}
+        </div>
+        ${p.next ? html`<button type="button" class="btn btn--sm btn--primary" data-lesson-start="${p.next.id}" title="${p.next.title}">${TA.icon('play')}${p.attempted ? 'Chép tiếp' : 'Bắt đầu'}</button>` : html`<span class="chip">${TA.icon('check')}Xong cả cụm</span>`}
+      </article>`;
+    })}</div></section>`;
+  }
+  /** Nhãn "Tên cụm · bài 2/5" của một bài; c lấy từ D.clusterIndex (không thuộc cụm thì ''). */
+  function clusterChip(c) {
+    return c ? html`<a class="chip chip--outline dict-cluster-chip" href="${clusterHref(c.id)}">${TA.icon('layers')}<span class="truncate">${c.title}</span> · bài ${c.at}/${c.count}</a>` : '';
+  }
+  /** Màn giới thiệu: bài đang ở đâu trong cụm, sang bài trước, bài sau. */
+  function clusterBar(state, rec) {
+    const c = rec.cluster && D.getCluster(state, rec.cluster.id);
+    if (!c) return '';
+    const k = c.items.findIndex((x) => x.id === rec.id), prev = c.items[k - 1], next = c.items[k + 1];
+    return html`<nav class="dict-cluster-bar" aria-label="Cụm bài">
+      ${clusterChip({ id: c.id, title: c.title, at: k + 1, count: c.items.length })}<span class="spacer"></span>
+      ${prev ? html`<a class="btn btn--sm btn--ghost" href="#/dictation/${prev.id}" title="${prev.title}">${TA.icon('chevron-left')}Bài trước</a>` : ''}
+      ${next ? html`<a class="btn btn--sm btn--ghost" href="#/dictation/${next.id}" title="${next.title}">Bài sau${TA.icon('chevron-right')}</a>` : ''}
+    </nav>`;
+  }
+
+  /** Gợi ý cụm cho các bài trong `list` cùng buổi, cùng video; bấm Ẩn thì không gợi ý nhóm đó nữa (máy này). */
+  const hiddenSuggest = () => { try { const x = JSON.parse(local.get(SUGGEST_KEY) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+  function suggestBox(state, list) {
+    const ids = new Set(list.map((d) => d.id)), off = hiddenSuggest();
+    const all = D.suggestClusters(state).filter((g) => !off.includes(g.key) && g.ids.every((x) => ids.has(x)));
+    if (!all.length) return '';
+    return html`<div class="stack-sm dict-suggest">${all.slice(0, 3).map((g) => html`<div class="callout callout--quiet">${TA.icon('layers')}<div>
+      <p><strong>${g.title}</strong>: ${g.ids.length} bài cùng ${isVideo(D.get(state, g.ids[0])) ? 'một video' : 'một tệp nghe'}. Xếp thành cụm để chép lần lượt, khỏi tìm từng bài.</p>
+      <div class="row-wrap"><button type="button" class="btn btn--sm btn--primary" data-suggest-make="${g.key}">Tạo cụm</button><button type="button" class="btn btn--sm btn--ghost" data-suggest-off="${g.key}">Ẩn gợi ý</button></div>
+    </div></div>`)}</div>`;
+  }
+
+  // Chọn nhiều bài (trang danh sách, tab buổi học): scope là nơi đang chọn
+  const pick = { scope: '', ids: new Set(), title: '', into: '' };
+  const picking = (scope) => !!scope && pick.scope === scope;
+  const resetPick = (scope = '') => Object.assign(pick, { scope, ids: new Set(), title: '', into: '' });
+  const pickButton = (scope) => html`<button type="button" class="btn btn--sm" data-pick-open="${scope}">${TA.icon('check')}Chọn nhiều bài</button>`;
+  const pickedIn = (state, list) => list.filter((d) => pick.ids.has(d.id) && D.get(state, d.id));
+  function pickBar(state, list) {
+    const on = pickedIn(state, list);
+    const groups = D.clusters(state);
+    return html`<form class="card card--flat card--pad-sm dict-pick" data-pick-form novalidate aria-label="Xếp các bài đã chọn">
+      <p class="small">Đã chọn <strong>${on.length}</strong> bài. Cụm giữ từng bài riêng và chép lần lượt; gộp thì nhiều đoạn của một video thành một bài.</p>
+      <div class="row-wrap dict-pick__row">
+        ${groups.length ? html`<label class="field"><span class="field__label">Đưa vào</span><select class="input" name="into" data-pick-into><option value="">Cụm mới</option>${groups.map((c) => html`<option value="${c.id}"${attr('selected', pick.into === c.id)}>${c.title}</option>`)}</select></label>` : ''}
+        ${pick.into ? '' : html`<label class="field dict-pick__name"><span class="field__label">Tên cụm</span><input class="input" type="text" name="title" maxlength="120" autocomplete="off" data-pick-title value="${pick.title}" placeholder="${on.length ? D.commonTitle(on) : 'Đặt tên cho cụm'}"></label>`}
+      </div>
+      <div class="row-wrap">
+        <button type="submit" class="btn btn--primary"${attr('disabled', on.length < (pick.into ? 1 : 2))}>${pick.into ? 'Thêm vào cụm' : 'Tạo cụm'}</button>
+        <button type="button" class="btn" data-pick-merge${attr('disabled', on.length < 2)}>Gộp thành 1 bài</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-pick-close>Thôi chọn</button>
+      </div>
+    </form>`;
+  }
+  /** Các dòng tick; cụm của mọi bài tra từ một bảng dựng một lần. */
+  function pickRows(state, list) {
+    const index = D.clusterIndex(state);
+    return html`<div class="stack-sm">${list.map((d) => pickRow(d, index.get(d.id)))}</div>`;
+  }
+  function pickRow(d, c) {
+    const p = E.progressOf(d);
+    return html`<label class="card card--flat card--pad-sm dict-item dict-pick-row">
+      <input type="checkbox" data-pick-id="${d.id}"${attr('checked', pick.ids.has(d.id))}>
+      <span class="dict-pick-row__text"><span class="dict-pick-row__title">${d.title}</span>
+        <span class="xs muted">${[`${segList(d).length} câu`, mediaLabel(d), `${p.done}/${p.total} câu đạt`, c ? `cụm ${c.title}` : '', d.contentOwned ? 'tài liệu lớp' : ''].filter(Boolean).join(' · ')}</span></span>
+    </label>`;
+  }
+
+  let renaming = '';   // cụm đang đổi tên
+  function clusterPage(state, id) {
+    const c = D.getCluster(state, id);
+    if (!c) return V.empty({ icon: 'layers', title: 'Không tìm thấy cụm bài', text: 'Cụm đã được bỏ, hoặc không còn bài nào. Các bài chép vẫn ở trong danh sách.', actions: html`<a class="btn btn--primary" href="#/dictation">Danh sách bài chép</a>` });
+    const p = D.clusterProgress(state, c);
+    const ids = c.items.map((d) => d.id);
+    return html`
+      <nav class="crumbs"><a href="#/dictation">Chép chính tả</a>${TA.icon('chevron-right')}<span>Cụm bài</span></nav>
+      <header class="page-head">
+        <div class="page-head__text">
+          ${renaming === id ? html`<form class="row-wrap dict-rename" data-cluster-rename="${id}" novalidate><label class="sr-only" for="dict-cluster-name">Tên cụm</label>
+            <input class="input" id="dict-cluster-name" name="title" type="text" maxlength="120" autocomplete="off" value="${c.title}"><button type="submit" class="btn btn--primary">Lưu tên</button><button type="button" class="btn btn--ghost" data-rename-cancel>Huỷ</button></form>`
+            : html`<h1 class="page-title dict-cluster-name">${c.title}</h1>`}
+          <p class="page-lede">${lessonsText(p)}</p>
+        </div>
+        <div class="row-wrap">${p.next ? html`<button type="button" class="btn btn--primary" data-lesson-start="${p.next.id}">${TA.icon('play')}${p.attempted ? 'Chép tiếp' : 'Bắt đầu'}: bài ${ids.indexOf(p.next.id) + 1}</button>` : html`<span class="chip">${TA.icon('check')}Xong cả cụm</span>`}</div>
+      </header>
+      ${V.meter(p.done, p.total || 1, { label: 'Số câu đạt của cả cụm' })}
+      <ol class="dict-cluster-list">${c.items.map((d, k) => {
+        const x = E.progressOf(d), ses = sessionOf(state, d);
+        const move = (delta, icon, label, off) => html`<button type="button" class="btn btn--sm btn--ghost btn--icon${delta < 0 ? ' dict-up' : ''}" data-cluster-move="${d.id}:${delta}" aria-label="${label} “${d.title}”" title="${label}"${off ? raw(' aria-disabled="true"') : ''}>${TA.icon(icon)}</button>`;
+        return html`<li class="card card--flat card--pad-sm dict-cluster-row">
+          <span class="dict-cluster-row__n num" aria-hidden="true">${k + 1}</span>
+          <div class="dict-cluster-row__text"><a href="#/dictation/${d.id}">${d.title}</a>
+            <span class="xs muted">${[`${x.done}/${x.total} câu đạt`, mediaLabel(d), ses ? TA.sessions.label(state, ses) : ''].filter(Boolean).join(' · ')}</span></div>
+          <div class="dict-cluster-row__act">${move(-1, 'chevron-down', 'Đưa lên', k === 0)}${move(1, 'chevron-down', 'Đưa xuống', k === c.items.length - 1)}
+            <button type="button" class="btn btn--sm btn--ghost btn--icon" data-cluster-drop="${d.id}" aria-label="Bỏ “${d.title}” khỏi cụm" title="Bỏ khỏi cụm (bài vẫn còn)">${TA.icon('x')}</button></div>
+        </li>`;
+      })}</ol>
+      <div class="row-wrap dict-cluster-foot">
+        ${renaming === id ? '' : html`<button type="button" class="btn btn--sm" data-rename-open="${id}">${TA.icon('pen')}Đổi tên</button>`}
+        ${D.mergeProblem(state, ids) ? '' : html`<button type="button" class="btn btn--sm" data-cluster-merge="${id}">${TA.icon('layers')}Gộp cả cụm thành 1 bài</button>`}
+        <button type="button" class="btn btn--sm btn--ghost" data-cluster-clear="${id}">Bỏ cụm</button>
+      </div>`;
+  }
+
+  /** Mở bài và chép ngay: câu chưa chép, không còn thì câu chưa đạt, đã đạt hết thì từ đầu. Chưa phát được thì mở màn giới thiệu. */
+  function startLesson(ctx, id, opts = {}) {
+    const rec = D.get(TA.store.get(), id);
+    if (!rec) return false;
+    const p = E.progressOf(rec);
+    const ok = segList(rec).length && playable(rec) && begin(rec, p.fresh.length ? 'continue' : p.wrong.length ? 'wrong' : 'all', opts);
+    ctx.navigate(ok ? `/dictation/${id}?i=${run.queue[0].i}` : `/dictation/${id}`);
+    return !!ok;
+  }
+  const dropRun = (ids) => { if (run && ids.includes(run.id)) { player.halt(); stopShadow(); revokeRecordings(); run = null; } };
+
+  /** Gộp các bài `ids` (hỏi trước, có Hoàn tác); trả về bài mới hoặc null. */
+  async function mergeLessons(ctx, ids, title) {
+    const why = D.mergeProblem(TA.store.get(), ids);
+    if (why) { toast(why, { type: 'info', timeout: 6000 }); return null; }
+    const ok = await TA.ui.confirm({ title: `Gộp ${ids.length} bài thành một?`, message: 'Các câu nối theo thứ tự trong video, mỗi bài cũ thành một phần. Tiến độ, mốc và chữ bạn đã sửa, ghi chú và lỗi sai đều giữ nguyên. Tách lại lúc nào cũng được.', confirmLabel: 'Gộp bài' });
+    if (!ok) return null;
+    let rec = null;
+    TA.store.update((s) => { rec = D.merge(s, ids, { title }); });
+    if (!rec) { toast('Chưa gộp được: các bài vừa thay đổi ở cửa sổ khác. Thử lại nhé.', { type: 'error' }); return null; }
+    dropRun(ids);
+    const id = rec.id;
+    resetPick();
+    ctx.navigate(`/dictation/${id}`);
+    toast(`Đã gộp ${ids.length} bài thành “${rec.title}”`, { type: 'ok', timeout: 8000, action: { label: 'Hoàn tác', run: () => splitLesson(ctx, D.get(TA.store.get(), id)) } });
+    return rec;
+  }
+  /** Tách bài đã gộp về các bài cũ rồi mở cụm của chúng, hoặc danh sách. */
+  function splitLesson(ctx, rec) {
+    if (!rec) return null;
+    let made = null;
+    const old = rec.id;
+    dropRun([old]);
+    TA.store.update((s) => { made = D.split(s, old); });
+    if (!made) return null;
+    const c = made[0].cluster;
+    TA.router.navigate(c ? clusterHref(c.id).slice(1) : backHref(TA.store.get(), made[0]).slice(1));
+    toast(`Đã tách lại thành ${made.length} bài, tiến độ giữ nguyên`, { type: 'ok' });
+    return made;
+  }
+
+  /** Sự kiện của cụm, gợi ý, chọn nhiều; dùng chung cho danh sách, trang cụm, màn giới thiệu, tab buổi học. */
+  function bindClusters(root, ctx, scope) {
+    const draw = () => ctx.rerender();
+    const change = (fn) => { let r; TA.store.update((s) => { r = fn(s); }, { quiet: true }); return r; };
+    const ids = () => [...pick.ids].filter((x) => D.get(TA.store.get(), x));
+    ctx.on('click', '[data-lesson-start]', (e, b) => startLesson(ctx, b.dataset.lessonStart));
+    ctx.on('click', '[data-suggest-make]', (e, b) => {
+      const g = D.suggestClusters(TA.store.get()).find((x) => x.key === b.dataset.suggestMake);
+      if (!g) { draw(); return; }
+      change((s) => { D.setCluster(s, g.ids, { title: g.title }); });
+      toast(`Đã tạo cụm “${g.title}” (${g.ids.length} bài)`, { type: 'ok', action: { label: 'Hoàn tác', run: () => { change((s) => { D.clearCluster(s, g.ids); }); if (root.isConnected) draw(); } } });
+      draw();
+    });
+    ctx.on('click', '[data-suggest-off]', (e, b) => { local.set(SUGGEST_KEY, JSON.stringify([...hiddenSuggest(), b.dataset.suggestOff].slice(-200))); draw(); });
+    // Chọn nhiều
+    ctx.on('click', '[data-pick-open]', (e, b) => { resetPick(b.dataset.pickOpen); draw(); });
+    ctx.on('click', '[data-pick-close]', () => { resetPick(); draw(); });
+    ctx.on('change', '[data-pick-id]', (e, el) => { if (el.checked) pick.ids.add(el.dataset.pickId); else pick.ids.delete(el.dataset.pickId); draw(); });
+    ctx.on('input', '[data-pick-title]', (e, el) => { pick.title = el.value; });
+    ctx.on('change', '[data-pick-into]', (e, el) => { pick.into = el.value; draw(); });
+    ctx.on('submit', '[data-pick-form]', (e) => {
+      e.preventDefault();
+      const on = ids();
+      if (on.length < (pick.into ? 1 : 2)) return;
+      const title = pick.title.trim() || D.commonTitle(on.map((x) => D.get(TA.store.get(), x)));
+      const c = change((s) => { const x = D.setCluster(s, on, pick.into ? { id: pick.into } : { title }); return x && { id: x.id, title: x.title, n: x.items.length }; });
+      if (!c) return;
+      resetPick();
+      toast(`Cụm “${c.title}” có ${c.n} bài`, { type: 'ok' });
+      ctx.navigate(clusterHref(c.id).slice(1));
+    });
+    ctx.on('click', '[data-pick-merge]', () => mergeLessons(ctx, ids(), pick.title.trim() || undefined));
+    // Trang cụm
+    ctx.on('click', '[data-cluster-move]', (e, b) => {
+      const at = b.dataset.clusterMove.lastIndexOf(':'), id = b.dataset.clusterMove.slice(0, at);
+      if (!change((s) => D.moveInCluster(s, id, Number(b.dataset.clusterMove.slice(at + 1))))) return;
+      draw();
+      const st = TA.store.get(), d = D.get(st, id), c = D.getCluster(st, d.cluster.id);
+      announce(`${d.title}: vị trí ${c.items.findIndex((x) => x.id === id) + 1} trên ${c.items.length}`);
+    });
+    ctx.on('click', '[data-cluster-drop]', (e, b) => {
+      const id = b.dataset.clusterDrop, st = TA.store.get(), d = D.get(st, id), c = d && d.cluster && D.getCluster(st, d.cluster.id);
+      if (!c) return;
+      const order = c.items.map((x) => x.id);
+      change((s) => { D.clearCluster(s, id); });
+      toast(`Đã bỏ “${d.title}” khỏi cụm, bài vẫn còn trong danh sách`, { action: { label: 'Hoàn tác', run: () => { change((s) => { D.clearCluster(s, order); D.setCluster(s, order, { id: c.id, title: c.title }); }); if (root.isConnected) draw(); } } });
+      draw();
+    });
+    ctx.on('click', '[data-rename-open]', (e, b) => { renaming = b.dataset.renameOpen; draw(); const t = root.querySelector('#dict-cluster-name'); if (t) { t.focus(); t.select(); } });
+    const endRename = () => { renaming = ''; draw(); const b = root.querySelector('[data-rename-open]'); if (b) b.focus(); };
+    ctx.on('click', '[data-rename-cancel]', endRename);
+    ctx.on('keydown', '[data-cluster-rename]', (e) => { if (e.key === 'Escape') { e.preventDefault(); endRename(); } });
+    ctx.on('submit', '[data-cluster-rename]', (e, form) => {
+      e.preventDefault();
+      const t = form.querySelector('input').value;
+      if (!change((s) => D.renameCluster(s, form.dataset.clusterRename, t))) { toast('Tên cụm không được để trống', { type: 'info' }); return; }
+      endRename();
+    });
+    ctx.on('click', '[data-cluster-merge]', (e, b) => { const c = D.getCluster(TA.store.get(), b.dataset.clusterMerge); if (c) mergeLessons(ctx, c.items.map((d) => d.id), c.title); });
+    ctx.on('click', '[data-cluster-clear]', async (e, b) => {
+      const c = D.getCluster(TA.store.get(), b.dataset.clusterClear);
+      if (!c || !(await TA.ui.confirm({ title: `Bỏ cụm “${c.title}”?`, message: `${c.items.length} bài trong cụm vẫn còn, tiến độ giữ nguyên. Chỉ tên cụm và thứ tự bài bị bỏ.`, confirmLabel: 'Bỏ cụm' }))) return;
+      change((s) => { D.clearCluster(s, c.items.map((d) => d.id)); });
+      toast('Đã bỏ cụm');
+      ctx.navigate('/dictation');
+    });
+    if (!scope) return;
+    ctx.cleanup(() => { if (!root.isConnected) renaming = ''; });
+  }
+
+  // ---------- Màn kết quả: bài tiếp trong cụm ----------
+  const nextLesson = (state, rec) => D.nextInCluster(state, rec.id, { unfinished: true });
+  function nextBox(state, rec) {
+    if (!rec.cluster) return '';
+    const next = nextLesson(state, rec);
+    if (!next) return html`<p class="small dict-next">${TA.icon('check')}Các bài khác trong cụm đã xong. <a href="${clusterHref(rec.cluster.id)}" data-action="leave">Xem cụm</a></p>`;
+    return html`<div class="dict-next">
+      <button type="button" class="btn" data-next-lesson="${next.id}"><span>Bài tiếp: ${next.title}</span>${TA.icon('arrow-right')}</button>
+      <label class="check"><input type="checkbox" data-auto-next${attr('checked', local.get(AUTO_KEY) === '1')}> Tự sang bài tiếp</label>
+      <p class="small dict-next__count" data-next-count hidden><span>Sang bài tiếp sau <b class="num" data-next-left>3</b> giây</span> <button type="button" class="btn btn--sm" data-next-stop>Ở lại <kbd>Esc</kbd></button>
+        <span class="dict-next__bar" aria-hidden="true"><span></span></span></p>
+    </div>`;
+  }
+  /** Đếm ngược chỉ chạy một lần mỗi lượt, khi chép hết hàng câu (không phải thoát giữa chừng, không phải lượt ôn); bấm chuột, nhấn phím hay chuyển tiêu điểm là dừng. */
+  function mountNext(root, ctx, rec) {
+    const box = root.querySelector('[data-next-count]');
+    const next = nextLesson(TA.store.get(), rec);
+    if (!next) return;
+    const mine = run;
+    let timer = 0;
+    const stop = (say) => {
+      clearTimeout(timer);
+      timer = 0;
+      if (typeof mine.autoAt === 'number') { mine.autoAt = 'off'; if (say) announce('Đã dừng, ở lại trang kết quả'); }
+      if (box) box.hidden = true;
+    };
+    const go = () => { const o = { mode: mine.mode, ratio: mine.ratio, hints: mine.hints, speed: mine.speed }; stop(); startLesson(ctx, next.id, o); };
+    const tick = () => {
+      timer = 0;
+      if (run !== mine || typeof mine.autoAt !== 'number') return;
+      if (document.hidden || document.querySelector('.panel, .dialog[open], .palette')) { stop(); return; }
+      const left = mine.autoAt - Date.now();
+      if (left <= 0) { go(); return; }
+      const n = root.querySelector('[data-next-left]');
+      if (n) n.textContent = String(Math.ceil(left / 1000));
+      timer = setTimeout(tick, Math.min(200, left));
+    };
+    if (mine.autoAt === undefined) {
+      const ok = mine.completed && mine.which !== 'due' && mine.which !== 'wrong' && Object.keys(mine.first).length && local.get(AUTO_KEY) === '1';
+      mine.autoAt = ok ? Date.now() + AUTO_WAIT : 'off';
+      if (ok) announce(`Sang bài “${next.title}” sau 3 giây. Nhấn Esc để ở lại.`);
+    }
+    if (typeof mine.autoAt === 'number') {
+      if (box) box.hidden = false;
+      const bar = box && box.querySelector('.dict-next__bar');
+      if (bar && TA.motion && TA.motion.reduced()) bar.hidden = true;
+      else if (bar) bar.firstElementChild.style.animationDelay = `${mine.autoAt - AUTO_WAIT - Date.now()}ms`;   // vẽ lại giữa chừng: chạy tiếp
+      tick();
+    }
+    ctx.on('click', '[data-next-lesson]', go);
+    ctx.on('change', '[data-auto-next]', (e, el) => { local.set(AUTO_KEY, el.checked ? '1' : '0'); });
+    ctx.on('click', '*', (e) => { if (timer && !e.target.closest('[data-next-lesson]')) stop(true); });
+    if (!timer) return;
+    // Phím nào cũng dừng (Tab, mũi tên…): người dùng bàn phím không bị kéo đi giữa chừng. Gắn sau một nhịp để phím Enter vừa kết thúc
+    // lượt chép không tự dừng; giữ phím (repeat) không tính. Trình đọc màn hình chuyển tiêu điểm không qua phím: nghe focusin,
+    // sau khi router đặt xong tiêu điểm đầu trang.
+    const onKey = (e) => { if (!timer || e.repeat) return; if (e.key === 'Escape') e.preventDefault(); stop(true); };
+    const onFocus = () => { if (timer) stop(true); };
+    const arm = [setTimeout(() => document.addEventListener('keydown', onKey, true), 0), setTimeout(() => root.addEventListener('focusin', onFocus), 300)];
+    ctx.cleanup(() => {
+      clearTimeout(timer);
+      timer = 0;
+      arm.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey, true);
+      root.removeEventListener('focusin', onFocus);
+    });
+  }
+
   // ---------- Danh sách mọi bài ----------
+  const HUB = 'hub';
   function hubPage(ctx) {
     const state = ctx.state;
+    if (ctx.query && ctx.query.cum) return clusterPage(state, ctx.query.cum);
     const list = U.sortBy(state.dictations || [], (d) => d.updatedAt || d.createdAt || '', -1);
     const due = D.dueSegments(state);
     return html`
@@ -986,7 +1383,7 @@
         ${list.length ? html`<div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>` : ''}
       </header>
       ${due.length ? html`<div style="margin-bottom:18px">${V.callout(html`<strong>${due.length} câu đến lượt ôn</strong> trong ${new Set(due.map((x) => x.dictation.id)).size} bài. <a href="#/dictation/${due[0].dictation.id}?on=1">Ôn ngay</a>`, { icon: 'repeat' })}</div>` : ''}
-      ${list.length ? html`<div class="stack-sm">${list.map((d) => listItem(state, d, due))}</div>`
+      ${list.length ? hubLists(state, list, due)
         : V.empty({
           icon: 'headphones',
           title: 'Chưa có bài chép chính tả',
@@ -994,6 +1391,20 @@
           // Hai lối vào ngay trong khung; "Lấy từ buổi học" chỉ hiện khi đã có buổi
           actions: html`<a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Có video hoặc âm thanh</a>${(state.sessions || []).length ? html`<a class="btn" href="#/calendar">${TA.icon('book')}Lấy từ buổi học</a>` : ''}`,
         })}`;
+  }
+
+  /** Đang chọn nhiều: mọi bài thành ô tick. Không thì cụm ở trên, gợi ý cụm, rồi các bài chưa vào cụm nào. */
+  function hubLists(state, list, due) {
+    if (picking(HUB)) return html`${pickBar(state, list)}${pickRows(state, list)}`;
+    const groups = D.clusters(state);
+    const loose = list.filter((d) => !d.cluster);
+    return html`
+      ${clusterCards(state, groups)}
+      ${suggestBox(state, list)}
+      ${loose.length ? html`<section class="dict-loose">
+        ${list.length > 1 ? html`<div class="row-wrap dict-loose__head"><h2 class="section-title">${groups.length ? 'Bài chưa vào cụm' : 'Các bài'}</h2><span class="spacer"></span>${pickButton(HUB)}</div>` : ''}
+        <div class="stack-sm">${loose.map((d) => listItem(state, d, due))}</div>
+      </section>` : html`<div class="row-wrap">${pickButton(HUB)}</div>`}`;
   }
 
   function listItem(state, d, due) {
@@ -1095,6 +1506,8 @@
       keywords: 'nghe chep dictation listening shadowing doc theo noi theo nhai giong',
     },
     render: (ctx) => hubPage(ctx),
+    mount(root, ctx) { bindClusters(root, ctx, HUB); },
+    unmount() { resetPick(); },
   });
 
   TA.registry.page({
@@ -1105,6 +1518,8 @@
       const rec = D.get(ctx.state, ctx.params.id);
       if (!rec || !segList(rec).length) {
         if (run && run.id === ctx.params.id) { stopShadow(); revokeRecordings(); run = null; }
+        const into = rec ? null : D.findMerged(ctx.state, ctx.params.id);
+        if (into) return mergedNotice(into, ctx.query);
         return V.empty({ icon: 'headphones', title: rec ? 'Bài chép này chưa có câu nào' : 'Không tìm thấy bài chép', text: rec ? '' : 'Bài này có thể đã bị xoá.', actions: html`<a class="btn btn--primary" href="#/dictation">Danh sách bài chép</a>` });
       }
       // Kết quả lượt chỉ hiện khi địa chỉ còn ?i= của lượt; mở lại #/dictation/:id (không ?i) là về màn giới thiệu
@@ -1151,6 +1566,9 @@
         form.addEventListener('change', () => readForm());
       }
       ctx.on('click', '[data-begin]', (e, b) => start(b.dataset.begin));
+      bindClusters(root, ctx, '');
+      ctx.on('click', '[data-tip-off]', () => { local.set(TIP_KEY, '1'); rerender(); });
+      ctx.on('click', '[data-dict-split]', () => splitLesson(ctx, fresh()));
       ctx.on('click', '[data-start-at]', (e, b) => { if (playable(rec)) start(b.dataset.startAt); });
       ctx.on('click', '[data-action="shadow-start"]', () => {
         const o = readForm();
@@ -1326,6 +1744,18 @@
       if (run.checked) { clearAutoplay(); autoplayTimer = setTimeout(() => { autoplayTimer = 0; replay(); }, 30); }
     });
     ctx.on('toggle', '.dict-nudge', (e, d) => { if (run) run.nudgeOpen = d.open; }, true);
+    ctx.on('click', '[data-chapter-jump]', (e, b) => {
+      const at = chapterPos(Number(b.dataset.chapterJump));
+      if (at < 0 || at === run.pos) return;
+      if (input && !run.checked) run.typed = input.value;
+      player.halt();
+      stopShadow();
+      keepView();
+      run.pos = at;
+      openView();
+      const i = run.queue[at].i;
+      if (ctx.query && String(ctx.query.i) === String(i)) rerender(); else ctx.setQuery({ i });
+    });
     ctx.on('click', '[data-action="slow"]', slow);
     ctx.on('click', '[data-action="back"]', back);
     ctx.on('click', '[data-action="check"]', () => doCheck(false));
@@ -1535,6 +1965,7 @@
   }
 
   function mountDone(root, ctx, rec, rerender) {
+    mountNext(root, ctx, rec);
     ctx.on('click', '[data-action="retry-wrong"]', () => {
       const wrong = runStats().wrong;
       const o = { mode: run.mode, ratio: run.ratio, hints: run.hints, speed: run.speed };
@@ -2091,7 +2522,8 @@
 
   /** Cho kiểm thử (tools/tests/dictation.test.mjs) và tab buổi học. */
   TA.dictationPage = {
-    begin, beginShadow, check, advance, runStats, logMistakes, marksToTimes, unfinished, playable, player, removeRecord, shiftAll, nudge,
+    startLesson, mergeLessons, splitLesson, begin, beginShadow, check, advance, runStats, logMistakes, marksToTimes, unfinished, playable, player, removeRecord, shiftAll, nudge,
+    clusterUi: { cards: clusterCards, suggest: suggestBox, picking, pickButton, pickBar, pickRows, chip: clusterChip, bind: bindClusters, reset: resetPick }, shield,
     shadowOpen, revokeRecordings,
     get run() { return run; }, set run(v) { run = v; },
     setTyped(t) { if (run) run.typed = String(t); },
