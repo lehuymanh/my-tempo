@@ -43,6 +43,7 @@
     const done = TA.store.known.isDate(doneAt);
     return html`<section class="card vmap" data-vmap aria-label="Bản đồ phủ TOEIC">
       <h2 class="vmap__title">Bản đồ phủ TOEIC</h2>
+      <p class="small muted vmap__lede">TSL: từ hay gặp trong đề TOEIC. BSL: từ tiếng Anh thương mại.</p>
       <div class="vmap__rows">${ROWS.map((r) => row(r, loaded ? groups : null, estimate))}</div>
       <div class="vmap__foot">
         <p class="vmap__note${error ? ' vmap__off' : ''}">${SCOPE}</p>
@@ -51,7 +52,7 @@
       </div>
       <div class="vmap__actions">
         <button type="button" class="btn" data-vmap-act="check"${attr('disabled', !loaded)}>${done ? 'Thăm dò lại' : 'Thăm dò 2 phút'}</button>
-        <button type="button" class="btn btn--primary" data-vmap-act="next"${attr('disabled', !loaded)}>Học 5 từ TSL tiếp theo</button>
+        <button type="button" class="btn btn--primary" data-vmap-act="next"${attr('disabled', !loaded)}>Học 5 từ tiếp</button>
       </div>
     </section>`;
   }
@@ -91,7 +92,7 @@
       draw(html`<p class="vquiz__count">${at + 1}/${items.length}</p>
         <p class="vquiz__word" lang="en">${x.word}</p>
         <div class="vquiz__acts">
-          <button type="button" class="btn" data-vq="no" data-autofocus>Chưa chắc ←</button>
+          <button type="button" class="btn" data-vq="no" data-autofocus>← Chưa chắc</button>
           <button type="button" class="btn btn--primary" data-vq="yes">Biết nghĩa →</button>
         </div>`, focus);
       live.innerHTML = String(html`${at + 1}/${items.length}: <span lang="en">${x.word}</span>`);
@@ -189,6 +190,9 @@
     return html`<p class="vnext__meaning muted">Chưa có nghĩa: chưa vào ôn cho tới khi có nghĩa.</p>`;
   }
 
+  /** Nhãn từ loại giống nơi khác ("n" → "n."). */
+  const posLabel = (pos) => (pos ? ((TA.toeic && TA.toeic.pos(pos)) || {}).label || pos : '');
+
   async function openNext(ctx) {
     const [core, learner] = await Promise.all([TA.dict.ensureCore(), TA.dict.ensureLearner().catch(() => null)]);
     const state = TA.store.get();
@@ -198,12 +202,12 @@
     TA.ui.panel({
       title: 'Học 5 từ TSL tiếp theo',
       body: html`<ul class="vnext">${rows.map((r, i) => html`<li class="vnext__row">
-        <label class="check vnext__pick"><input type="checkbox" data-vn-pick="${i}" checked><span><b lang="en">${r.word}</b> <span class="xs muted">${r.sense && r.sense.pos ? r.sense.pos : ''}</span></span></label>
+        <label class="check vnext__pick"><input type="checkbox" data-vn-pick="${i}" checked><span><b lang="en">${r.word}</b> <span class="xs muted">${posLabel(r.sense && r.sense.pos)}</span></span></label>
         ${meaningHtml(r.sense)}
         ${r.sense && r.sense.vi ? '' : html`<label class="vnext__vi"><span class="xs">Nghĩa tiếng Việt</span><input class="input" type="text" data-vn-vi="${i}" maxlength="200" autocomplete="off"></label>`}
       </li>`)}</ul>`,
-      foot: html`<button type="button" class="btn btn--ghost vnext__btn" data-close>Huỷ</button>
-        <button type="button" class="btn btn--primary vnext__btn" data-vn-add>Thêm</button>`,
+      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost vnext__btn" data-close>Huỷ</button>
+        <button type="button" class="btn btn--primary vnext__btn" data-vn-add>Thêm vào sổ</button>`,
       onMount(el, api) {
         el.querySelector('[data-vn-add]').addEventListener('click', (e) => {
           if (added || e.detail > 1) return;

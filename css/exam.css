@@ -691,6 +691,8 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-4); }
 .exam-card { display: flex; flex-direction: column; gap: var(--sp-3); }
 .exam-card__head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.exam-card__head .menu-wrap { margin-block: -6px; }   /* nút ⋯ cao hơn chữ: kéo lại để thẳng tên đề */
+@media (pointer: coarse) { .exam-card__head .menu-wrap { margin-block: -10px; } }
 .exam-card__title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .exam-card__title a { color: inherit; }
 .exam-card__meta { margin: 0; }

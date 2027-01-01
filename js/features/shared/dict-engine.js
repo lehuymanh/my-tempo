@@ -450,7 +450,7 @@
       if (arr(e.synonyms).length) rows.push(row('Đồng nghĩa', en(e.synonyms.slice(0, limits().synonyms))));
       if (arr(e.antonyms).length) rows.push(row('Trái nghĩa', en(e.antonyms.slice(0, limits().antonyms))));
       if (e.collocations.length) {
-        rows.push(row('Cụm từ', html`<ul class="dict-list">${e.collocations.map((c, i) => html`<li><span lang="en">${c.text}</span>${c.vi ? html` <span class="lk__dim">${c.vi}</span>` : ''} <span class="dict-src">${srcName(c.source)}</span>
+        rows.push(row('Cụm từ', html`<ul class="dict-list">${e.collocations.map((c, i) => html`<li class="de-colloc"><span><span lang="en">${c.text}</span>${c.vi ? html` <span class="lk__dim">${c.vi}</span>` : ''} <span class="dict-src">${srcName(c.source)}</span></span>
           <button type="button" class="link-btn de-plus" data-de-colloc="${i}"${c.vd ? html` data-dict-vd-colloc="${c.vd}"` : ''} aria-label="Lưu cụm “${c.text}”">+</button></li>`)}</ul>`));
       }
       if (model.note) rows.push(row('Lưu ý sử dụng', model.note));

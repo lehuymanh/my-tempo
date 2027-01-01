@@ -70,8 +70,8 @@
             <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span>
               ${counts.newNoMeaning ? html`<span class="xs muted">${counts.newNoMeaning} từ chưa có nghĩa, chưa vào ôn</span>` : ''}</div>
             <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${counts.mature}</span></div>
-            <div class="stat"><span class="stat__label">Đến hạn hôm nay</span><span class="stat__value">${counts.due}</span>
-              ${counts.due ? html`<a class="link-btn" href="#/review">Ôn ngay ${TA.icon('arrow-right')}</a>` : ''}</div>
+            <div class="stat"><span class="stat__label">Từ đến hạn hôm nay</span><span class="stat__value">${counts.due}</span>
+              ${counts.due ? html`<a class="link-btn" href="#/review">Mở Ôn tập ${TA.icon('arrow-right')}</a>` : ''}</div>
           </div>
         </div>
 
@@ -112,6 +112,7 @@
       ctx.on('input', '#vocab-search', () => onSearch());
       ctx.cleanup(() => onSearch.cancel());   // rời trang trong 220 ms thì không kéo người học quay lại #/vocab
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ status: b.dataset.filter, q: search.value, n: null }));
+      if (TA.nav && TA.nav.reveal) TA.nav.reveal(root.querySelector('.toolbar .segmented'));   // điện thoại: cuộn nút đang chọn vào giữa
       ctx.on('click', '[data-action="more"]', () => ctx.setQuery({ q: search.value, n: Math.max(PAGE, Number(ctx.query.n) || PAGE) + PAGE }));
       ctx.on('click', '[data-action="new"]', () => TA.forms.vocab());
       ctx.on('click', '[data-action="bulk"]', () => TA.forms.bulkVocab());

@@ -20,9 +20,10 @@
     const resting = u.vacationUntil >= today;
     const check = (key, label, hint) => html`<div class="vu-row"><label class="check"><input type="checkbox" data-vu="${key}" aria-describedby="vu-${key}"${attr('checked', u[key])}> ${label}</label>
       <p class="field__hint" id="vu-${key}">${hint}</p></div>`;
-    const num = (key, label, min, max, hint) => html`<div class="vu-row"><label class="vu-inline"><span>${label}</span><input class="input vu-num" type="number" inputmode="numeric" data-vu="${key}" min="${min}" max="${max}" value="${u[key]}" aria-describedby="vu-${key}"></label>
+    const num = (key, label, min, max, hint) => html`<div class="vu-row"><label class="vu-inline"><span>${label}</span><input class="input input--sm vu-num" type="number" inputmode="numeric" data-vu="${key}" min="${min}" max="${max}" value="${u[key]}" aria-describedby="vu-${key}"></label>
       <p class="field__hint" id="vu-${key}">${hint}</p></div>`;
     return html`<h3 class="section-title">Cách học từ</h3>
+      <p class="field__hint">Đổi là lưu ngay, không cần bấm Lưu.</p>
       ${check('onboarding15s', 'Làm quen từ mới trước khi hỏi', 'Xem từ, nghĩa và ví dụ một lượt, rồi mới hỏi sau ít nhất 3 thẻ khác.')}
       ${check('burySiblings', 'Một ngày một mặt', 'Mỗi từ chỉ hỏi một kiểu thẻ trong ngày; kiểu còn lại để hôm sau.')}
       ${check('tiersEnabled', 'Luyện câu và gõ từ khi đã nhớ', 'Từ nhớ được từ 7 ngày sẽ có thêm thẻ chọn 1 trong 4 từ cho câu, từ 14 ngày có thêm thẻ gõ từ (tối đa 10 thẻ mới mỗi ngày). Tắt thì mọi thẻ lật như cũ, lịch đã học vẫn giữ.')}
@@ -39,7 +40,7 @@
         <p class="small" role="status">${resting ? html`Đang nghỉ tới hết ngày <b>${U.fmtDate(u.vacationUntil, 'numeric')}</b>.` : 'Đang không nghỉ.'}</p>
         <div class="vu-inline">
           ${VACATION_DAYS.map((n) => html`<button type="button" class="toggle" data-vu-days="${n}" aria-pressed="${resting && u.vacationUntil === U.addDays(today, n - 1)}">${n} ngày</button>`)}
-          <label class="vu-inline"><span>hoặc tới hết ngày</span><input class="input" type="date" data-vu-date min="${today}" max="${U.addDays(today, VACATION_MAX - 1)}" value="${resting ? u.vacationUntil : ''}"></label>
+          <label class="vu-inline"><span>hoặc tới hết ngày</span><input class="input input--sm" type="date" data-vu-date min="${today}" max="${U.addDays(today, VACATION_MAX - 1)}" value="${resting ? u.vacationUntil : ''}"></label>
           ${resting ? html`<button type="button" class="btn btn--sm" data-vu-off>Tắt nghỉ</button>` : ''}
         </div>
         <p class="field__hint">Nghỉ tối đa ${VACATION_MAX} ngày. Lịch ôn không bị dời; hết nghỉ thì thẻ trễ được xếp dần.</p>
@@ -106,7 +107,7 @@
     return html`<div class="tts-neural stack-sm" data-tts-neural>
       <div class="row-wrap" style="justify-content:space-between">
         <div>
-          <strong class="small">Giọng đọc tự nhiên offline (Kokoro-82M Neural)</strong>
+          <strong class="small">Giọng đọc tự nhiên (Kokoro, không cần mạng)</strong>
           <p class="xs muted">${neuralSummaryText(info)}</p>
         </div>
         <span class="chip ${tone}">${badge}</span>
@@ -120,7 +121,7 @@
         </div>
       </div>` : ''}
       ${isReady ? html`
-        <label class="check"><input type="checkbox" data-speech-opt="neural"${attr('checked', sp.neural !== false)}> Dùng giọng Neural Kokoro-82M cho từ chưa có bản ghi &amp; mọi câu ví dụ</label>
+        <label class="check"><input type="checkbox" data-speech-opt="neural"${attr('checked', sp.neural !== false)}> Dùng giọng Kokoro cho câu ví dụ và từ chưa có bản ghi</label>
         <div class="tts-neural__voices">
           <label class="field">
             <span class="field__label">Giọng Mỹ (Kokoro)</span>
@@ -132,18 +133,18 @@
           </label>
         </div>
         <div class="row-wrap">
-          <button type="button" class="btn btn--sm btn--primary" data-tts-sample="us">${TA.icon('volume')}Nghe thử câu TOEIC (Mỹ)</button>
+          <button type="button" class="btn btn--sm btn--primary" data-tts-sample="us">${TA.icon('volume')}Nghe thử (Mỹ)</button>
           <button type="button" class="btn btn--sm" data-tts-sample="uk">${TA.icon('volume')}Nghe thử (Anh)</button>
-          <button type="button" class="btn btn--sm btn--ghost" data-tts-delete>Xoá model</button>
+          <button type="button" class="btn btn--sm btn--ghost" data-tts-delete>Xoá giọng đọc</button>
         </div>
       ` : !isDownloading ? html`
         <div class="row-wrap">
           <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:340px" aria-label="Chọn bản giọng đọc tự nhiên">
             <option value="q8f16"${attr('selected', neuralState.variant === 'q8f16')}>Gọn &amp; rõ (~86 MB, khuyên dùng)</option>
             <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao FP16 (~158 MB)</option>
-            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh INT8 (~91 MB)</option>
+            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Bản INT8 (~91 MB)</option>
           </select>
-          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${['stopped', 'disabled', 'no-engine'].includes(st) ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
+          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${['stopped', 'disabled', 'no-engine'].includes(st) ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc</button>
         </div>
       ` : ''}
     </div>`;
@@ -159,7 +160,7 @@
     return html`<div class="voice-row">
       <label class="voice-row__label" for="voice-${a}">Giọng ${S.NAME[a]} <small lang="en">${S.LANG[a]}</small></label>
       <select class="input input--sm" id="voice-${a}" data-voice="${a}">
-        <option value="">${list.length ? 'Tự động (ưu tiên giọng tự nhiên nhất)' : 'Chưa có giọng'}</option>
+        <option value="">${list.length ? 'Tự động (tự nhiên nhất)' : 'Chưa có giọng'}</option>
         ${list.map((v) => html`<option value="${v.voiceURI}"${attr('selected', v.voiceURI === cur)}>${v.name}${v.localService === false ? ' (trực tuyến)' : ''}</option>`)}
         ${missing ? html`<option value="${cur}" selected>Giọng đã chọn không còn dùng được</option>` : ''}
       </select>
@@ -177,7 +178,7 @@
     const curPick = S.pickVoice(voices, sp.accent === 'rotate' ? 'us' : sp.accent, { allowOnline: sp.allowOnline, allowOnlineSentences: sp.allowOnlineSentences, word: true });
     const usingLegacyOnly = !(neuralState.info && neuralState.info.state === 'ready' && sp.neural !== false) && curPick.voice && S.voiceTier && S.voiceTier(curPick.voice) === 'legacy';
     return html`
-      ${usingLegacyOnly ? TA.views.callout(html`Đang rơi về giọng Windows cũ (<strong>${curPick.voice.name}</strong>) nên nghe hơi cứng. Bạn có thể tải <b>Kokoro-82M offline</b> bên dưới, hoặc dùng Edge và bật <b>Cho phép giọng trực tuyến (Natural)</b> để nghe tự nhiên hơn.`, { icon: 'info', tone: 'quiet' }) : ''}
+      ${usingLegacyOnly ? TA.views.callout(html`Nhịp đang dùng giọng Windows cũ (<strong>${curPick.voice.name}</strong>) nên nghe hơi cứng. Bạn có thể tải <b>giọng Kokoro</b> bên dưới, hoặc dùng Edge và bật <b>Cho phép giọng trực tuyến (Natural)</b> để nghe tự nhiên hơn.`, { icon: 'info', tone: 'quiet' }) : ''}
       ${neuralPanel(sp)}
       <div class="field"><span class="field__label" id="sp-accent">Giọng</span>
         <div class="segmented segmented--wrap" role="group" aria-labelledby="sp-accent">${[...S.ACCENTS, 'rotate'].map((a) => html`<button type="button" data-speech-accent="${a}" aria-pressed="${sp.accent === a}">${a === 'rotate' ? 'Xoay vòng' : S.NAME[a]}</button>`)}</div>
@@ -340,7 +341,7 @@
         </div>
         <label class="field">
           <span class="field__label">Chọn một nghĩa thì điền vào ô Nghĩa</span>
-          <select class="input" data-dict-fill>${[['vi', 'Nghĩa tiếng Việt (thiếu thì lấy nghĩa tiếng Anh)'], ['en', 'Nghĩa tiếng Anh']].map(([v, l]) => html`<option value="${v}"${attr('selected', (di.fillMode === 'en' ? 'en' : 'vi') === v)}>${l}</option>`)}</select>
+          <select class="input" data-dict-fill>${[['vi', 'Tiếng Việt (thiếu thì tiếng Anh)'], ['en', 'Nghĩa tiếng Anh']].map(([v, l]) => html`<option value="${v}"${attr('selected', (di.fillMode === 'en' ? 'en' : 'vi') === v)}>${l}</option>`)}</select>
         </label>
         ${TA.storage.mode === 'server' ? html`<div>
           <label class="check"><input type="checkbox" data-dict-opt="online" aria-describedby="dict-online-note"${attr('checked', di.online)}> Tra trực tuyến mỗi lần tra từ điển</label>
@@ -447,7 +448,7 @@
   function cloudBackupBody() {
     const head = html`<div>
       <p style="font-weight:600">Sao lưu vào thư mục đồng bộ (OneDrive / Google Drive / Dropbox…)</p>
-      <p class="field__hint">Nhịp chỉ ghi bản sao lưu vào thư mục bạn chọn trên máy này — không kết nối Internet; ứng dụng đồng bộ của hệ điều hành tự đồng bộ lên đám mây.</p>
+      <p class="field__hint">Nhịp chỉ ghi bản sao lưu vào thư mục bạn chọn, không tự kết nối Internet. Nếu đó là thư mục OneDrive, Google Drive hoặc Dropbox thì ứng dụng ấy tự đưa lên mạng.</p>
     </div>`;
 
     if (TA.storage.mode === 'server') {
@@ -473,7 +474,7 @@
           <button type="button" class="btn" data-cloud-run${!savedDir || busy ? ' disabled' : ''}>${TA.icon('download')}${cloudSync.running ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
         </div>
         <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${initialLoading ? 'Đang kiểm tra thư mục đồng bộ trên máy…' : cloudStatusLine()}</p>
-        <p class="field__hint">Mỗi lần sao lưu ghi <code>nhip-&lt;ngày&gt;.db</code> và <code>.json</code> (dữ liệu học, không kèm tệp đính kèm trong <code>du-lieu/tep/</code>) cùng <code>noi-viet-&lt;ngày&gt;.sqlite3</code> (danh sách bài Nói &amp; Viết, điểm, nhận xét; không có bản ghi âm, đề và ảnh). Muốn giữ đủ mọi thứ, hãy chép cả thư mục <code>du-lieu/</code>.</p>`;
+        <p class="field__hint">Mỗi lần sao lưu ghi <code>nhip-&lt;ngày&gt;.db</code> và <code>.json</code> (dữ liệu học, không kèm tệp đính kèm trong <code>du-lieu/tep/</code>) cùng <code>noi-viet-&lt;ngày&gt;.sqlite3</code> (danh sách bài Nói &amp; Viết, điểm, nhận xét; không có bản ghi âm, đề và ảnh).</p>`;
     }
 
     if (typeof window.showDirectoryPicker === 'function') {
@@ -670,10 +671,10 @@
               <div class="stat"><span class="stat__label">Tệp đính kèm</span><span class="stat__value" style="font-size:var(--fs-xl)">${U.fmtBytes(fileBytes)}</span><span class="stat__delta">${fileList.length} tệp${wordImages ? `, ${wordImages} ảnh từ vựng` : ''} (${TA.storage.mode === 'server' ? 'du-lieu/tep/' : 'IndexedDB'})</span></div>
               <div class="stat"><span class="stat__label">Sao lưu gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)" data-last-backup>${lastBackup}</span></div>
             </div>
-            <p class="small muted" data-storage-info aria-live="polite">${TA.storage.mode === 'server' ? 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.' : 'Đang kiểm tra bộ nhớ trình duyệt…'}</p>
+            <p class="small muted" data-storage-info aria-live="polite"${attr('hidden', TA.storage.mode === 'server')}>${TA.storage.mode === 'server' ? '' : 'Đang kiểm tra bộ nhớ trình duyệt…'}</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary" data-action="export">${TA.icon('download')}Xuất sao lưu</button>
-              <label class="check"><input type="checkbox" data-with-files> Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(video và tệp lớn không vào bản sao lưu)</span></label>
+              <label class="check"><input type="checkbox" data-with-files> <span>Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(không gồm video và tệp lớn)</span></span></label>
             </div>
             ${TA.storage.mode === 'server' ? html`<p class="small muted">Tệp sao lưu (.json) gồm từ vựng, buổi học, bài tập, chép chính tả, ghi chép, cài đặt và nhật ký ôn; không gồm bài Nói &amp; Viết (bài làm, bản ghi âm, bài viết). Muốn giữ cả những thứ đó, hãy chép cả thư mục <code>du-lieu/</code>.</p>` : ''}
             <div class="row-wrap">
@@ -747,15 +748,15 @@
         }
       };
       if (info && TA.storage.mode === 'server') {
-        info.textContent = 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.';
         // Sao lưu tự động hỏng (ổ đầy, tệp bị giữ, đường dẫn quá dài): nói ra thay vì hứa một bản sao lưu không có
         fetch('/api/backup', { credentials: 'same-origin' })
           .then((r) => r.json())
           .then((j) => {
             if (!info.isConnected || !j || !j.error || !j.error.message) return;
             info.textContent = `Chưa sao lưu tự động được: ${j.error.message} Dữ liệu học vẫn được lưu trong du-lieu/nhip.db nhưng chưa có bản dự phòng; hãy bấm “Xuất sao lưu” để giữ một bản.`;
+            info.hidden = false;
           })
-          .catch(() => { /* máy chủ cũ chưa có GET /api/backup: giữ lời mặc định */ });
+          .catch(() => { /* máy chủ cũ chưa có GET /api/backup: để ẩn */ });
       } else if (info) showStorage();
 
       // Lưu kiểu quiet để chữ gõ dở ở một mục không mất khi lưu mục khác, đổi màu, hay cửa sổ khác sửa:
@@ -909,7 +910,7 @@
         }
       });
       ctx.on('click', '[data-tts-delete]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Xoá model Kokoro-82M?', message: 'Xoá tệp model và cache giọng đọc trên máy. Có thể tải lại bất kỳ lúc nào.', confirmLabel: 'Xoá', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Xoá giọng đọc Kokoro?', message: 'Xoá tệp giọng đọc và âm thanh đã tạo trên máy. Có thể tải lại bất kỳ lúc nào.', confirmLabel: 'Xoá', danger: true });
         if (!alive || !ok) return;
         try {
           const info = await TA.sw.ttsDeleteModel();

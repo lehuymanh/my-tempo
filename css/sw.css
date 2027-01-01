@@ -124,6 +124,8 @@
 .sw-task-item__q {
   font-family: var(--font-mono);
   flex-shrink: 0;
+  min-width: 72px;
+  justify-content: center;
 }
 
 .sw-task-item__name {
@@ -157,7 +159,7 @@
 
 @media (min-width: 1081px) {
   .app-header__inner {
-    padding-inline: var(--sp-5);
+    padding-inline: var(--sp-6);
     gap: var(--sp-4);
   }
   .main-nav {
@@ -380,6 +382,7 @@
   align-items: center;
   gap: var(--sp-3);
   flex: 1 1 280px;
+  min-width: 0;
   justify-content: flex-end;
 }
 
@@ -2153,6 +2156,10 @@
   width: 100%;
 }
 
+.sw-paths-table .td-act .row-wrap {
+  flex-wrap: nowrap;
+}
+
 .sw-path-code {
   display: block;
   overflow-wrap: anywhere;
@@ -2183,6 +2190,8 @@
 }
 
 .sw-api-key-form {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
 }
@@ -2191,10 +2200,27 @@
   flex: 1 1 220px;
 }
 
+@media (max-width: 560px) {
+  .sw-api-key-form .input {
+    flex-basis: 100%;
+  }
+}
+
 /* Ô chọn mô hình nghe: cùng hàng với nút khi đủ rộng */
 [data-sw-asr] select {
   flex: 1 1 240px;
   max-width: 480px;
+}
+
+/* Màn hẹp: ô chọn → mô tả → nút → tiến trình/lỗi (DOM giữ nguyên) */
+@media (max-width: 640px) {
+  [data-sw-asr] > .row-wrap:has(select) { display: contents; }
+  [data-sw-asr] select { flex: none; max-width: none; order: 1; }
+  .settings-section #sw-asr-desc { order: 2; margin-top: 0; }
+  [data-sw-asr] > .row-wrap .btn { order: 3; align-self: flex-start; }
+  [data-sw-asr] > .meter,
+  [data-sw-asr] > .meter ~ p,
+  [data-sw-asr] > .sw-error-text { order: 4; }
 }
 
 /* ---------- Tự học không cần AI (gợi ý khung, bài mẫu & tự rà rubric) ---------- */

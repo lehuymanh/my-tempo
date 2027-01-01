@@ -59,7 +59,7 @@ test('Sổ từ: thẻ nghỉ ghi "Đang nghỉ", từ chờ khám ghi "Chờ kh
     assert.match(cardOf(page, c.id), new RegExp(label));
     assert.doesNotMatch(cardOf(page, c.id), /Đến hạn ôn/);
   }
-  assert.match(page, /Đến hạn hôm nay<\/span><span class="stat__value">1</);
+  assert.match(page, /Từ đến hạn hôm nay<\/span><span class="stat__value">1</);
   assert.deepEqual(cardsIn(vocabPage(TA, st, 'due')), [ok.id]);
 });
 

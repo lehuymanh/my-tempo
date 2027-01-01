@@ -30,7 +30,7 @@
 .dict-entry__close {
   flex-shrink: 0;
   min-width: 36px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 var(--sp-3);
   gap: 4px;
   border-radius: var(--r-md);
@@ -46,6 +46,14 @@
   .dict-entry__close:hover { background: var(--surface-3); color: var(--ink); }
 }
 .dict-entry__title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+/* Điện thoại: đầu thẻ một hàng, nút đóng chỉ còn biểu tượng */
+@media (max-width: 560px) {
+  .dict-entry__head { flex-wrap: nowrap; }
+  .dict-entry__head .spacer { display: none; }
+  .dict-entry__title { flex: 1 1 0; }
+  .dict-entry__head .dict-entry__close { width: 44px; padding: 0; }
+  .dict-entry__close span { display: none; }
+}
 .dict-entry__title svg { flex: none; width: 16px; height: 16px; }
 .dict-entry__title b { font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 
@@ -194,7 +202,8 @@
   gap: 6px var(--sp-2);
   padding-top: 2px;
 }
-.dict-ext__label { font-size: var(--fs-xs); color: var(--ink-3); }
+.dict-ext__label { flex-basis: 100%; font-size: var(--fs-xs); color: var(--ink-3); }
+.dict-list li.de-colloc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); }
 .dict-ext__link { min-height: 28px; padding-inline: 10px; font-size: var(--fs-xs); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) {
   .dict-ext__link:hover { color: var(--accent-text); }

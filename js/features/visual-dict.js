@@ -1027,9 +1027,9 @@
         const out = root.querySelector('[data-vd-coord-out]');
         const text = out ? out.textContent : '';
         if (!text) return;
-        const done = () => TA.ui.toast('Đã chép đoạn JSON (chưa lưu vào đâu: dán vào bản chép trang)', { type: 'ok' });
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => TA.ui.toast('Không chép được: chọn đoạn JSON rồi Ctrl C', { type: 'info' }));
-        else TA.ui.toast('Trình duyệt không cho chép tự động: chọn đoạn JSON rồi Ctrl C', { type: 'info' });
+        const done = () => TA.ui.toast('Đã sao chép đoạn JSON (chưa lưu vào đâu: dán vào bản chép trang)', { type: 'ok' });
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => TA.ui.toast('Không sao chép được: chọn đoạn JSON rồi Ctrl C', { type: 'info' }));
+        else TA.ui.toast('Trình duyệt không cho sao chép tự động: chọn đoạn JSON rồi Ctrl C', { type: 'info' });
       });
 
       ctx.on('click', '[data-vd-speak]', (e, b) => {

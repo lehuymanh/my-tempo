@@ -92,7 +92,7 @@
 
   /** Màn hẹp: thanh cuộn ngang và về đầu mỗi lần vẽ trang. Đưa trang đang mở vào giữa để thấy nó và các mục hai bên. */
   function reveal(bar) {
-    const cur = bar && bar.querySelector('[aria-current="page"]');
+    const cur = bar && (bar.querySelector('[aria-current="page"]') || bar.querySelector('[aria-selected="true"], [aria-pressed="true"]'));
     if (!cur || bar.scrollWidth <= bar.clientWidth) return;
     const a = cur.getBoundingClientRect();
     const left = a.left - bar.getBoundingClientRect().left + bar.scrollLeft;

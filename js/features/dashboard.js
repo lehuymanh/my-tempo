@@ -42,7 +42,7 @@
           <div class="today-item__text"><div class="today-item__title">${title}</div>
           <div class="today-item__sub">Khoảng ${Math.max(1, Math.round((reviewCount * 9) / 60))} phút · tự nhớ trước khi lật thẻ</div></div>
           ${reviewCount > tp.quickCards
-            ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Nhịp ${tp.minMinutes}p</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`
+            ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Ôn ${tp.minMinutes} phút</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`
             : html`<a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a>`}</li>`);
       } else {
         items.push(html`<li class="today-item"><span class="today-item__icon">${TA.icon('check')}</span>
@@ -198,7 +198,7 @@
       return html`<div class="skill-row${sk.available === false ? ' is-unavailable' : ''}">
         <div class="skill-row__head">
           <a class="skill-row__label" href="${U.safeUrl(sk.href || '#/progress')}">${sk.label}</a>
-          <span class="skill-row__score num">${val}<small> / ${sk.scaleMax}</small>${sk.target != null ? html` <small>· MT ${sk.target}</small>` : ''}</span>
+          <span class="skill-row__score num">${val}<small> / ${sk.scaleMax}</small>${sk.target != null ? html` <small>· mục tiêu ${sk.target}</small>` : ''}</span>
         </div>
         ${V.meter(pct, 100, { thin: true, label: `${sk.label}: ${val} trên ${sk.scaleMax}` })}
         ${detail ? html`<div class="skill-row__detail truncate">${detail}</div>` : ''}
@@ -297,7 +297,7 @@
     render({ state, today }) {
       const fs = TA.stats.fourStrands(state, { days: 14, today });
       return html`<section class="card" aria-labelledby="st-title">
-        <div class="card__head"><h2 class="card__title" id="st-title">Cân bằng 4 mạch học</h2><a class="card__hint" href="#/method#p-strands">14 ngày · Nation 25%</a></div>
+        <div class="card__head"><h2 class="card__title" id="st-title">Cân bằng 4 mạch học</h2><a class="card__hint" href="#/method#p-strands">14 ngày · mỗi mạch 25%</a></div>
         <div class="strand-list">${fs.strands.map((x) => html`<div class="strand-row">
           <div class="strand-row__head">
             <span class="strand-row__label">${x.label}</span>

@@ -224,7 +224,7 @@
     announce('Đã hoàn tác. Chấm lại thẻ này.');
   }
   const undoBtn = () => (run && run.past.length
-    ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="undo">${TA.icon('undo')}Hoàn tác lượt vừa chấm <kbd>Z</kbd></button>` : '');
+    ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="undo">${TA.icon('undo')}Hoàn tác <kbd>Z</kbd></button>` : '');
 
   // ---------- Cách hỏi của mục đang xem ----------
   /** Trạng thái riêng của mục đang xem (câu hỏi, lựa chọn, chữ đã gõ); mục mới thì làm mới. */
@@ -304,10 +304,8 @@
   function setupLine(state) {
     const st = state.settings;
     const a = TA.srs.algo(state);
-    const kind = TA.srs.extraKind(state);
-    return html`<p class="xs muted review-setup">Lịch ${a.id === 'fsrs' ? `FSRS-6, mục tiêu nhớ ${Math.round((st.fsrs?.retention || 0.9) * 100)}%` : 'SM-2'}
-      · ${TA.srs.gradeButtons(st).length} nút chấm · Thẻ thêm: ${kind ? TA.srs.EXTRA_LABELS[kind] : 'không'}
-      · <a href="#/settings#on-tap">Đổi</a></p>`;
+    return html`<p class="xs muted review-setup">${a.id === 'fsrs' ? `Mục tiêu nhớ ${Math.round((st.fsrs?.retention || 0.9) * 100)}%` : 'Lịch SM-2'}
+      · <a href="#/settings#on-tap">Đổi cách ôn</a></p>`;
   }
 
   // ---------- Lý do tạm dừng, hai giỏ trễ, từ hay quên, ôn lọc tạm ----------
@@ -425,6 +423,8 @@
     const extras = [...q.due, ...q.fresh].filter((c) => c.kind && !isTier(c)).length;
     const tiers = [...q.due, ...q.fresh].filter(isTier).length;
     const newCount = q.fresh.filter((c) => !isTier(c)).length;
+    const newTier = q.fresh.length - newCount;
+    const within = [tiers > newTier && `${tiers} thẻ chọn câu, gõ từ`, extras && `${extras} thẻ thêm`].filter(Boolean).join(', ');
     const minM = state.settings?.habit?.minMinutes || 5;
     const cap = quickLimit(state);
     const canQuick = !ses && total > cap;
@@ -453,16 +453,16 @@
             <div><div class="stat__label">Cần ôn bây giờ</div><div class="big-number">${total}</div></div>
             <div class="row-wrap small">
               <span class="chip">${TA.icon('repeat')}${q.due.length} đến hạn${dueNote(state, q, today)}</span>
-              <span class="chip chip--info">${TA.icon('spark')}${newCount} thẻ mới${!ses ? freshNote(state, q) : ''}</span>
-              ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
-              ${tiers ? html`<span class="chip chip--outline">${TA.icon('layers')}${tiers} thẻ chọn câu, gõ từ</span>` : ''}
+              <span class="chip chip--info">${TA.icon('spark')}${newCount} từ mới${!ses ? freshNote(state, q) : ''}</span>
+              ${newTier ? html`<span class="chip chip--outline">${TA.icon('layers')}${newTier} thẻ luyện câu mới</span>` : ''}
               <span class="chip chip--outline">${TA.icon('clock')}khoảng ${minutes} phút</span>
             </div>
+            ${within ? html`<p class="small muted">Trong đó ${within}.</p>` : ''}
             ${lateBuckets(state, q, !filter)}
             ${again ? html`<p class="small muted">Lượt ôn trước dừng giữa chừng. Các thẻ đã chấm đã lưu, còn ${total} thẻ.</p>` : ''}
             ${setupLine(state)}
             ${canQuick
-              ? html`<div class="row-wrap">${preferQuick
+              ? html`<div class="row-wrap review-go">${preferQuick
                   ? html`<button type="button" class="btn btn--primary btn--lg" data-action="quick" data-autofocus>${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ) <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="start">${TA.icon('play')}Ôn hết (${total} thẻ)</button>`
                   : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}${startLabel} <kbd style="margin-left:6px">Enter</kbd></button>
@@ -619,7 +619,7 @@
         <div class="type__acts">
           <button type="submit" class="btn btn--primary">Kiểm tra</button>
           <button type="button" class="btn" data-action="type-skip">Không nhớ</button>
-          ${TA.srs.up(state).teachMeHint && cur.hint < 2 ? html`<button type="button" class="btn btn--ghost" data-action="teach">Gợi ý ${cur.hint + 1}/2 (Teach Me)</button>` : ''}
+          ${TA.srs.up(state).teachMeHint && cur.hint < 2 ? html`<button type="button" class="btn btn--ghost" data-action="teach">Gợi ý ${cur.hint + 1}/2</button>` : ''}
         </div>
       </form>
       ${cur.hint ? html`<p class="type__hint">Gợi ý: <span lang="en">${TA.typing.teachHint(answer, cur.hint)}</span></p>` : ''}

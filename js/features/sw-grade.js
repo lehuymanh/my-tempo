@@ -74,9 +74,9 @@
         <div class="sw-grade-ways">
           <div class="sw-grade-way">
             <h3 class="sw-grade-way__title">Nhờ trợ lý AI chấm giúp</h3>
-            <p class="xs muted">Chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
+            <p class="xs muted">Sao chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
             <div class="row-wrap">
-              <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp aria-describedby="sw-grade-copy-blocked">${TA.icon('copy')}Chép lời nhắn chấm bài</button>
+              <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp aria-describedby="sw-grade-copy-blocked">${TA.icon('copy')}Sao chép lời nhắn chấm bài</button>
             </div>
             <p class="xs sw-grade-blocked" role="status" id="sw-grade-copy-blocked" data-sw-grade-copy-blocked hidden></p>
             <details class="sw-grade-preview">
@@ -433,7 +433,7 @@
         </td>
         <td class="r td-act">
           <div class="row-wrap">
-            ${pathStr ? html`<button type="button" class="btn btn--ghost btn--sm" data-sw-copy-text="${pathStr}">${TA.icon('copy')}Chép</button>` : ''}
+            ${pathStr ? html`<button type="button" class="btn btn--ghost btn--sm" data-sw-copy-text="${pathStr}">${TA.icon('copy')}Sao chép</button>` : ''}
             ${key && canOpen ? html`<button type="button" class="btn btn--ghost btn--sm" data-sw-open-folder="${key}">Mở thư mục</button>` : ''}
           </div>
         </td>
@@ -469,10 +469,10 @@
     const [tone, badge] = info.ready ? ['chip--accent', 'Sẵn sàng']
       : info.downloading ? ['chip--info', `Đang tải ${pct}%`]
         : failed ? ['chip--danger', 'Lỗi'] : ['chip--outline', 'Chưa tải'];
-    const name = `“${current.label}”`;
-    const summary = info.ready ? `Đang dùng ${name}. Đã có trên máy, chạy offline.`
+    const name = ASR_NAMES[info.model] || info.model;
+    const summary = info.ready ? `Đang dùng ${name}. Đã có trên máy, không cần mạng.`
       : info.downloading ? `Đang tải ${name} (chỉ tải một lần).`
-        : failed ? `Chưa tải được ${name}: ${info.download_error}`
+        : failed ? info.download_error
           : `Đang chọn ${name}, chưa có trên máy. Tải trước để lượt phân tích đầu không phải chờ.`;
     return html`
       <div class="row-wrap" style="justify-content:space-between">
@@ -616,9 +616,9 @@
 
             <div class="row-wrap">
               ${desktop && desktop.found && !desktop.connected ? html`
-                <button type="button" class="btn btn--primary btn--sm" data-sw-connect-desktop>${TA.icon('bolt')}${other ? 'Chuyển Claude Desktop sang bản này' : 'Kết nối toeic-speaking cho Claude Desktop'}</button>` : ''}
-              <button type="button" class="btn btn--sm" data-sw-copy-text="${setup.claude_code_command || ''}">${TA.icon('copy')}Chép lệnh Claude Code</button>
-              <button type="button" class="btn btn--ghost btn--sm" data-sw-copy-text="${TA.sw.checkMcpPrompt()}">${TA.icon('copy')}Chép lời nhắn thử MCP</button>
+                <button type="button" class="btn btn--primary btn--sm" data-sw-connect-desktop>${TA.icon('bolt')}${other ? 'Chuyển Claude Desktop sang bản này' : 'Kết nối Claude Desktop'}</button>` : ''}
+              <button type="button" class="btn btn--sm" data-sw-copy-text="${setup.claude_code_command || ''}">${TA.icon('copy')}Sao chép lệnh Claude Code</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-sw-copy-text="${TA.sw.checkMcpPrompt()}">${TA.icon('copy')}Sao chép lời nhắn thử</button>
             </div>
             <p class="xs" role="status" aria-live="polite" data-sw-connect-result></p>
             <details class="ai-manual">
@@ -660,7 +660,7 @@
                 <input type="checkbox" data-sw-api-pref ${showApi ? 'checked' : ''}>
                 Hiện tuỳ chọn chấm qua Claude API (trả phí) ở trang xem lại bài
               </label>
-              <p class="field__hint">Mặc định ẩn (cách chính là Claude Code tự động hoặc dán lời nhắn miễn phí theo gói Claude của bạn). API key nếu nhập sẽ cất trong Windows Credential Manager, không bao giờ lưu dạng chữ thường trong tệp.</p>
+              <p class="field__hint">Mặc định ẩn (cách chính là Claude Code tự động hoặc dán lời nhắn miễn phí theo gói Claude của bạn). API key nếu nhập sẽ cất trong Windows Credential Manager, không ghi ra tệp.</p>
 
               <div class="sw-api-key-box" data-sw-api-key-box ${showApi ? '' : 'hidden'}>
                 <p class="small" role="status" aria-live="polite" data-sw-api-key-status>

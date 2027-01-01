@@ -608,7 +608,7 @@
             <button type="button" class="btn btn--danger btn--sm" data-sw-video-cancel hidden>${TA.icon('x')}Huỷ</button>
           </div>
           <form class="sw-yt-form" data-sw-yt-form novalidate>
-            <label class="small sw-yt-form__label" for="sw-yt-url">${TA.icon('link')}Hoặc dán link YouTube của một đề</label>
+            <label class="small sw-yt-form__label" for="sw-yt-url">${TA.icon('link', { size: 16 })}Hoặc dán link YouTube của một đề</label>
             <div class="sw-yt-form__row">
               <input id="sw-yt-url" type="url" class="input input--sm" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=…" data-sw-yt-url>
               <label class="sr-only" for="sw-yt-quality">Chất lượng video</label>
@@ -837,11 +837,11 @@
 
         ${exam.kind === 'video' && !exam.ready ? html`
           <details class="sw-mark-help" data-sw-mark-help="${exam.id}">
-            <summary>${TA.icon('spark')}Nhờ trợ lý AI đánh dấu chỗ bắt đầu câu (chưa đủ)</summary>
+            <summary>${TA.icon('spark', { size: 16 })}Nhờ trợ lý AI đánh dấu chỗ bắt đầu câu (chưa đủ)</summary>
             <p class="xs muted">Sao chép lời nhắn bên dưới và dán vào Claude Desktop hoặc Claude Code (đã kết nối MCP <code>toeic-speaking</code>) để đánh dấu chỗ bắt đầu của 11 câu cho video này:</p>
             <pre class="prompt-box sw-cmd-box">${markVideoPrompt(exam.id)}</pre>
             <div class="row-wrap sw-mark-help__actions">
-              <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${exam.id}">${TA.icon('copy')}Chép lời nhắn</button>
+              <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${exam.id}">${TA.icon('copy')}Sao chép lời nhắn</button>
             </div>
           </details>` : ''}
       </li>`;
@@ -1248,7 +1248,7 @@
               <summary>${TA.icon('spark')}Hoặc nhờ trợ lý AI đánh dấu chỗ bắt đầu câu</summary>
               <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
               <div class="row-wrap sw-mark-help__actions">
-                <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
+                <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Sao chép lời nhắn</button>
               </div>
             </details>`);
         }

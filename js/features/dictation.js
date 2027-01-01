@@ -679,12 +679,12 @@
             <span class="dict-player__icon" aria-hidden="true">${TA.icon(isTts(rec) ? 'volume' : 'headphones')}</span>
           </div>`}
           <div class="row-wrap dict-controls">
-            <button type="button" class="btn" data-action="replay">${TA.icon('play')}Nghe lại <kbd>Tab</kbd></button>
+            <button type="button" class="btn" data-action="replay">${TA.icon('play')}Nghe lại <kbd>Tab</kbd>${TA.listenKeys ? html` <kbd>S</kbd>` : ''}</button>
             <button type="button" class="btn" data-action="slow">Chậm ${fmtSpeed(slowNext)} <kbd>Shift Tab</kbd></button>
             ${isTts(rec) ? '' : html`<button type="button" class="btn btn--ghost" data-action="back">${TA.icon('undo')}Lùi 2 giây <kbd>Ctrl ←</kbd></button>`}
             ${isFileVideo(rec) ? html`<button type="button" class="btn btn--ghost" data-action="toggle-video" aria-pressed="${!!st.showVideo}">${TA.icon(st.showVideo ? 'eye-off' : 'eye')}${st.showVideo ? 'Ẩn hình' : 'Hiện hình'}</button>` : ''}
           </div>
-          ${TA.listenKeys ? TA.listenKeys.bar({ prev: run.pos > 0, next: run.checked, peek: !run.checked && !!run.hints }) : ''}
+          ${TA.listenKeys ? TA.listenKeys.bar({ disable: ['s'], prev: run.pos > 0, next: run.checked, peek: !run.checked && !!run.hints }) : ''}
           <p class="listen-peek" data-peek lang="en" aria-live="polite" hidden></p>
           ${hasFile(rec) && !isYoutube(rec) && TA.audioLoop ? TA.audioLoop.render({ id: 'dict-ab', speed: run.speed ?? st.speed, compact: true }) : ''}
           ${timedMedia(rec) ? nudgePanel(rec, seg) : ''}
@@ -1005,7 +1005,7 @@
         <span class="dict-item__icon" aria-hidden="true">${TA.icon(isTts(d) ? 'volume' : 'headphones')}</span>
         <div style="flex:1;min-width:0">
           <div class="truncate" style="font-weight:600">${d.title}</div>
-          <div class="row-wrap xs muted" style="margin-top:4px"><span>${segList(d).length} câu</span><span>· ${mediaLabel(d)}</span>${ses ? html`<span>· ${TA.sessions.label(state, ses)}</span>` : ''}${nDue ? html`<span class="chip chip--warn">${nDue} câu đến hạn</span>` : ''}</div>
+          <div class="row-wrap xs muted" style="margin-top:4px"><span>${[`${segList(d).length} câu`, mediaLabel(d), ses ? TA.sessions.label(state, ses) : ''].filter(Boolean).join(' · ')}</span>${nDue ? html`<span class="chip chip--warn">${nDue} câu đến hạn</span>` : ''}</div>
         </div>
         <div style="width:96px;text-align:right" class="stack-sm"><span class="small num">${p.done}/${p.total}</span>${V.meter(p.done, p.total || 1, { thin: true, label: 'Số câu đạt' })}</div>
       </div>

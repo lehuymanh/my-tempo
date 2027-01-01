@@ -273,15 +273,17 @@ p { margin: 0; text-wrap: pretty; }
   z-index: 1;   /* dưới vùng nội dung: menu mở từ thẻ cuối trang phủ lên chân trang, không bị che */
   max-width: var(--container);
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-6) var(--sp-10);
-  border-top: 1px solid var(--line);
+  padding: 0 var(--sp-6) var(--sp-10);
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--sp-2) var(--sp-6);
   justify-content: space-between;
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+/* Vạch ngăn chỉ rộng bằng nội dung (điện thoại: hết màn) */
+.app-footer::before { content: ""; flex: 0 0 100%; border-top: 1px solid var(--line); margin-bottom: calc(var(--sp-6) - var(--sp-2)); }
 /* Liên kết chân trang: vùng bấm cao ≥ 24 px (chữ 12 px chỉ cao 15 px) mà dòng không phình ra nhiều */
 .app-footer a { display: inline-block; padding-block: 5px; color: var(--ink-2); }
 
@@ -373,6 +375,11 @@ p { margin: 0; text-wrap: pretty; }
   max-width: 62ch;
 }
 .page-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* Điện thoại: nút chính chiếm trọn hàng đầu, các nút phụ chia đều */
+@media (max-width: 560px) {
+  .page-actions .btn { flex: 1 1 auto; }
+  .page-actions .btn--primary { order: -1; flex-basis: 100%; }
+}
 
 .section-title {
   font-size: var(--fs-lg);
@@ -381,7 +388,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
   margin-bottom: var(--sp-4);

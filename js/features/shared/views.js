@@ -321,10 +321,10 @@
     return html`<div class="bars">${groups.map(([sec, name, icon]) => html`
       <div class="bars__group">${TA.icon(icon)}${name}</div>
       ${rows.filter((r) => r.part.sec === sec).map((r) => html`
-        <div class="bar-row" data-tip="${r.total ? `Part ${r.part.id}: ${r.correct}/${r.total} câu đúng qua ${r.n} bài` : `Part ${r.part.id}: chưa có bài`}">
+        <div class="bar-row bar-row--part" data-tip="${r.total ? `Part ${r.part.id}: ${r.correct}/${r.total} câu đúng qua ${r.n} bài` : `Part ${r.part.id}: chưa có bài`}">
           <span class="bar-row__label">P${r.part.id} · ${r.part.name}</span>
           <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${U.clamp((r.pct ?? 0) / 100, 0, 1).toFixed(4)};background:var(--viz-${sec === 'L' ? 1 : 2})"></span></span>
-          <span class="bar-row__value">${r.pct == null ? html`<small>chưa có</small>` : html`${U.fmtPct(r.pct)} <small>${r.total}c</small>`}</span>
+          <span class="bar-row__value">${r.pct == null ? html`<small>chưa có</small>` : html`${U.fmtPct(r.pct)} <small>· ${r.total} câu</small>`}</span>
         </div>`)}
     `)}</div>`;
   }
