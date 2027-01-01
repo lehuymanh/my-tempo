@@ -185,7 +185,7 @@
   display: block;
   width: 36%;
   aspect-ratio: 1;
-  background: var(--khung) 0 0 / 800% 300% no-repeat;   /* khung đầu của tấm 8 cột × 3 hàng */
+  background: var(--khung) 0 0 / 800% auto no-repeat;   /* khung đầu của tấm 8 cột; số hàng mỗi con một khác nên chiều cao theo tỉ lệ ảnh */
 }
 
 @media (max-width: 560px) {

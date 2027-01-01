@@ -1,0 +1,169 @@
+/** Kiểm thử xem trước linh vật (tấm khung, biến --b) và dáng đi theo loài (bảng DANG_DI, đi tuần, CSS từng con). */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const { loadDomain, plain } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'domain-loader.mjs')).href);
+const LV = loadDomain(['js/core/namespace.js', 'assets/linh-vat/danh-sach.js', 'js/core/utils.js', 'js/core/events.js', 'js/core/store.js', 'js/domain/linh-vat.js'], { root: ROOT }).linhVat;
+const DS = JSON.parse(read('assets/linh-vat/danh-sach.json'));
+const MA = DS.con.map((c) => c.ma);
+const boChuThich = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** Rộng, cao của PNG (IHDR). */
+function coPng(rel) {
+  const b = fs.readFileSync(path.join(ROOT, rel));
+  return { rong: b.readUInt32BE(16), cao: b.readUInt32BE(20) };
+}
+
+// ---------- Xem trước ----------
+
+test('xem trước báo thức: một ô của tấm khung luôn vuông với mọi con, dù tấm có bao nhiêu hàng', () => {
+  const css = boChuThich(read('css/bao-thuc.css'));
+  const khoi = /\.al-stage__art\s*\{([^}]*)\}/.exec(css)[1];
+  assert.match(khoi, /aspect-ratio:\s*1\b/);
+  const co = /\/\s*([\d.]+)%\s+(auto|[\d.]+%)/.exec(khoi);
+  assert.ok(co, 'background có cỡ');
+  const soHang = new Set();
+  const { cols, px } = JSON.parse(read('assets/bao-thuc/khung/khung.json'));
+  for (const ma of MA) {
+    const { rong, cao } = coPng(`assets/bao-thuc/khung/${ma}-ring.png`);
+    assert.equal(rong, cols * px, `${ma}: ${cols} cột`);
+    soHang.add(cao / px);
+    // khung hiển thị cạnh 1: ảnh rộng co[1] %, cao theo tỉ lệ thật (auto) hoặc theo % chép cứng
+    const oRong = Number(co[1]) / 100 / cols;
+    const oCao = (co[2] === 'auto' ? (Number(co[1]) / 100) * (cao / rong) : parseFloat(co[2]) / 100) / (cao / px);
+    assert.ok(Math.abs(oRong - 1) < 1e-9 && Math.abs(oCao - 1) < 1e-9, `${ma}: ô ${oRong} × ${oCao}, phải 1 × 1 (tấm ${cao / px} hàng)`);
+  }
+  assert.ok(soHang.size > 1, 'các tấm có số hàng khác nhau: không được chép cứng số hàng');
+});
+
+test('xem trước trong Cài đặt: nơi nào dựng hình sống cũng đặt --b (Bơ, Bưởi, Mật không có giá trị dự phòng)', () => {
+  const css = boChuThich(read('css/linh-vat.css'));
+  assert.match(css, /\.lv-gal\s*\{[^}]*--b:\s*0?\.46s/, 'lưới thẻ trong Cài đặt');
+  assert.match(css, /\.linh-vat\s*\{[^}]*--b:\s*0?\.46s/, 'con đi dạo');
+  assert.match(boChuThich(read('css/bao-thuc.css')), /\.bt-pets\s*\{[^}]*--b:\s*0?\.46s/, 'ô chọn của báo thức');
+});
+
+// ---------- Dáng đi ----------
+
+test('dáng đi: mỗi con trong danh sách một dáng riêng, đúng loài', () => {
+  const di = Object.fromEntries(MA.map((ma) => [ma, LV.dangDi(ma).id]));
+  assert.deepEqual(di, {
+    ket: 'lach-bach', mun: 'ron-ren', corgi: 'lon-ton', tho: 'nhay-coc', canhcut: 'lac-lu', capy: 'thong-tha', ech: 'phong', gaunau: 'nang-ne',
+  });
+  for (const d of LV.DANG_DI) {
+    assert.ok(Object.isFrozen(d) && d.ten && d.chuKy > 0.3 && d.chuKy < 2 && d.v > 0, d.id);
+    assert.ok(d.tam[0] > 0 && d.tam[0] <= d.tam[1] && d.tam[1] <= 2.5, `${d.id}: khoảng đi nhỏ`);
+    assert.ok(d.luot[0] >= 2 && d.luot[0] <= d.luot[1], `${d.id}: ít nhất một vòng đi và về`);
+  }
+  const v = (ma) => LV.dangDi(ma).v;
+  assert.ok(v('capy') < v('canhcut') && v('canhcut') < v('gaunau') && v('gaunau') < v('mun') && v('mun') < v('corgi'), 'capybara chậm nhất, chó chạy lon ton nhanh');
+});
+
+test('dáng đi: loài lạ, con do công cụ tạo và mã hỏng về dáng nhảy chung; khớp theo từ, không theo mảnh chữ', () => {
+  assert.equal(LV.dangDi('khong-co').id, 'nhay-nhot');
+  assert.equal(LV.dangDi(null).id, 'nhay-nhot');
+  assert.equal(LV.dangDi({ loai: 'rồng' }).id, 'nhay-nhot');
+  assert.equal(LV.dangDi({ loai: 'thỏ trắng', kieu: 'xuong' }).id, 'nhay-nhot', 'con xuong không có CSS dáng riêng');
+  assert.equal(LV.dangDi({ loai: 'Chim Cánh Cụt' }).id, 'lac-lu');
+  assert.equal(LV.dangDi({ loai: 'ếch'.normalize('NFD') }).id, 'phong');
+  assert.equal(LV.dangDi({ loai: 'chóp' }).id, 'nhay-nhot');
+});
+
+test('dáng đi: tocDi trung bình một chu kỳ đúng bằng v; con nhảy đứng yên lúc chạm đất, con đi không bao giờ lùi', () => {
+  for (const d of LV.DANG_DI) {
+    const n = 4000;
+    let tong = 0;
+    for (let i = 0; i < n; i += 1) { const t = LV.tocDi(d, (i + 0.5) / n); assert.ok(t >= 0, d.id); tong += t; }
+    assert.ok(Math.abs(tong / n - d.v) < d.v * 0.01, `${d.id}: ${tong / n} so với ${d.v}`);
+    if (d.nhay) {
+      assert.equal(LV.tocDi(d, 0), 0, `${d.id}: ngồi lấy đà thì không trượt`);
+      assert.ok(LV.tocDi(d, (d.nhay[0] + d.nhay[1]) / 2) > d.v, `${d.id}: dời ngang lúc bay`);
+      assert.ok(LV.chamDat(d, 0) && !LV.chamDat(d, (d.nhay[0] + d.nhay[1]) / 2));
+    } else {
+      assert.ok(LV.tocDi(d, 0) < LV.tocDi(d, 0.25), `${d.id}: chậm lại khi đổi chân`);
+      assert.ok(LV.chamDat(d, 0) && LV.chamDat(d, 0.5) && !LV.chamDat(d, 0.25));
+    }
+  }
+  assert.ok(LV.dangDi('ech').nhay && LV.dangDi('tho').nhay, 'ếch, thỏ nhảy');
+  for (const ma of ['ket', 'mun', 'corgi', 'canhcut', 'capy', 'gaunau']) assert.equal(LV.dangDi(ma).nhay, null, `${ma} đi bằng chân, không nhảy`);
+});
+
+test('đi tuần: khoảng nhỏ quanh chỗ đứng, nằm trong mép, dừng trước nút bấm, hẹp quá thì null', () => {
+  const mep = { x1: 0, x2: 1300, y: 700 };
+  const c = 116;
+  for (const ma of MA) {
+    const d = LV.dangDi(ma);
+    for (const r of [0, 0.5, 0.999]) {
+      const t = LV.chonTuan(mep, 650, c, d, () => r);
+      assert.ok(t.trai < 650 && t.phai > 650, `${ma}: đi cả hai phía`);
+      assert.ok(650 - t.trai <= d.tam[1] * c + 1e-6 && t.phai - 650 <= d.tam[1] * c + 1e-6, `${ma}: không đi quá xa`);
+      assert.ok(Number.isInteger(t.luot) && t.luot >= d.luot[0] && t.luot <= d.luot[1]);
+    }
+  }
+  const d = LV.dangDi('mun');
+  const sat = LV.chonTuan(mep, 40, c, d, () => 0.9);
+  assert.ok(sat.trai >= 30 && sat.phai <= 1270, 'không bước ra khỏi mép');
+  const nut = LV.chonTuan(mep, 650, c, d, () => 0.9, (x) => x < 700);
+  assert.ok(nut.phai < 700 && nut.trai < 650, 'dừng trước chỗ bị chặn');
+  assert.equal(LV.chonTuan(mep, 650, c, d, () => 0.9, () => false), null);
+  const choPhep = (x) => x > 660;
+  const che = LV.chonTuan(mep, 650, c, d, () => 0.9, choPhep);
+  assert.ok(choPhep(che.trai) && choPhep(che.phai), 'đứng sẵn ở chỗ bị che: cả hai đầu vẫn là chỗ trống để còn quay lại được');
+  assert.equal(LV.chonTuan({ x1: 600, x2: 690, y: 1 }, 645, c, d, () => 0.9), null, 'mép quá hẹp');
+});
+
+test('đi qua lại trong thẻ xem trước: bắt đầu và kết thúc ở giữa, tới cả hai phía, quay đầu đúng hướng', () => {
+  for (const d of LV.DANG_DI) {
+    const k = LV.khungTuan(d, 46);
+    assert.ok(k.giay >= 2 && k.giay <= 8, `${d.id}: ${k.giay} giây`);
+    const a = k.khung;
+    assert.equal(a[0].offset, 0);
+    assert.equal(a[a.length - 1].offset, 1);
+    assert.equal(a[0].x, 0);
+    assert.equal(a[a.length - 1].x, 0);
+    assert.ok(Math.max(...a.map((f) => f.x)) > 40 && Math.min(...a.map((f) => f.x)) < -40, d.id);
+    for (let i = 1; i < a.length; i += 1) {
+      assert.ok(a[i].offset >= a[i - 1].offset, 'thời gian không lùi');
+      assert.ok(Math.abs(a[i].x) <= 46, 'không ra khỏi khoảng');
+      if (a[i].x !== a[i - 1].x) assert.equal(a[i].huong, Math.sign(a[i].x - a[i - 1].x), `${d.id}: mặt quay theo hướng đi`);
+    }
+  }
+});
+
+// ---------- CSS từng con và ghép vào giao diện ----------
+
+test('CSS dáng đi: mỗi con có phần [data-di] riêng, đủ @keyframes, nhịp lấy từ --di (một nguồn: bảng DANG_DI)', () => {
+  for (const ma of MA) {
+    const css = boChuThich(read(`assets/linh-vat/hinh/${ma}.css`));
+    assert.match(css, new RegExp(`\\.${ma}\\[data-di\\]`), `${ma}: có dáng đi`);
+    const dong = css.split('\n').filter((l) => l.includes('[data-di]')).join('\n');
+    assert.match(dong, /var\(--di[,)]/, `${ma}: nhịp theo --di`);
+    const dung = new Set([...dong.matchAll(new RegExp(`\\b${ma}-di[a-z0-9]*\\b`, 'g'))].map((m) => m[0]));
+    assert.ok(dung.size >= 3, `${ma}: thân, chân, đầu cử động riêng (${[...dung]})`);
+    for (const k of dung) assert.ok(css.includes(`@keyframes ${k}{`), `${ma}: thiếu @keyframes ${k}`);
+    assert.ok(css.indexOf('[data-di]') > css.indexOf(`.${ma}[data-s=hop]{`), `${ma}: nằm sau dáng hop để ghi đè`);
+    const phong = new RegExp(`var\\(--di,([.\\d]+)s\\)`).exec(dong);
+    assert.equal(Number(phong[1]), LV.dangDi(ma).chuKy, `${ma}: giá trị dự phòng khớp DANG_DI`);
+  }
+});
+
+test('giao diện: đi tuần dùng bảng dáng đi, dừng khi bị cắt ngang, chỉ qua lại trong thẻ khi chuyển động Đầy đủ', () => {
+  const ui = boChuThich(read('js/features/linh-vat.js'));
+  const than = (ten) => { const i = ui.indexOf(`function ${ten}(`); assert.ok(i >= 0, ten); return ui.slice(i, ui.indexOf('\n  }', i)); };
+  assert.match(than('buoc'), /LV\.tocDi\(/);
+  assert.match(than('chayHanhDong'), /che\(\)\.diLai[\s\S]*LV\.chonTuan\(/, 'chỉ đi khi được phép đi lại');
+  assert.match(than('nghiViec'), /if \(tinh\(\)\)[\s\S]*tiepTuan\(\)/, 'ngồi yên, đang gõ, Nhẹ/Tắt thì không đi tiếp');
+  for (const ham of ['an', 'roi', 'onDown', 'batDauNhay', 'hanhDong', 'doiMuc']) assert.match(than(ham), /P\.tuan = null/, `${ham} bỏ lượt đi tuần`);
+  assert.match(than('quaLai'), /muc\(\) !== 'full'/, 'Nhẹ, Tắt, prefers-reduced-motion: thẻ xem trước không dời chỗ');
+  assert.match(than('capNhat'), /khoaThi\(\)/);
+  assert.match(than('capNhat'), /P\.tuan = null;\s*if \(P\.viec === 'di'\) P\.viec = 'dung'/, 'đổi con giữa lúc đang đi thì con mới đứng lại');
+});
+
+test('bảng dáng đi trong bản sao thuần là dữ liệu đơn giản', () => {
+  assert.equal(plain(LV.DANG_DI).length, 9);
+});

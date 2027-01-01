@@ -130,3 +130,13 @@ Thêm linh vật mới không cần vẽ tay hay sửa mã: một mô tả JSON 
 - **Cổng nghiệm thu** (`kiem`): kiểm tĩnh (an toàn, tiền tố, dung lượng, đủ dáng, sinh lại từng byte) và dựng thật bằng Chromium (chân 86 %, không chạm mép, cỡ cân, nền sáng và tối, không nháy quá 3 lần/giây, giảm chuyển động). Không có Chromium thì chỉ kiểm tĩnh và nói rõ.
 - **Không vào gói phát hành:** `tools/package.mjs` (`DEV_ONLY`) loại `tools/linh-vat*`; `linh-vat-ds.mjs` và `danh-sach.js` vẫn vào gói. Con do công cụ tạo gỡ bằng `bo`; con vẽ tay không gỡ được bằng công cụ.
 - **Quy trình cho agent:** `docs/agent/tao-linh-vat.md` (`/tao-linh-vat`). Thử bằng `--ra`; thêm vào sản phẩm chính thức phải hỏi người học. Test: `tools/tests/linh-vat-chuan.test.mjs`.
+
+## Dáng đi theo loài và đi tuần (2027-01-02)
+
+Trước đây cả tám con dùng chung một kiểu bật nhảy 0,52 giây, cùng vận tốc. Nay mỗi loài một dáng đi:
+
+- **Bảng `DANG_DI`** (`js/domain/linh-vat.js`) là nguồn duy nhất của nhịp, vận tốc, tầm đi, thời gian nghỉ; `dangDi(con)` tra theo `loai`, không chép mã con. Vịt lạch bạch, mèo rón rén, chó lon ton, thỏ nhảy cóc, cánh cụt lắc lư, capybara thong thả, ếch phóng, gấu nặng nề. Loài lạ và con do công cụ tạo dùng dáng `hop` chung.
+- **Hình:** mỗi `assets/linh-vat/hinh/<mã>.css` có phần `[data-di]` ghi đè chân, thân, đầu của dáng `hop`; nhịp nhận qua `--di`. Khung báo thức không đổi (không có `data-di`).
+- **Đi tuần:** `chonTuan` chọn khoảng nhỏ quanh chỗ đứng, dừng trước nút và chữ; con vật đi, nghỉ, quay đầu vài lượt rồi mới sang việc khác. Dời ngang theo pha bước chân (`tocDi`), chỉ dừng khi chân chạm đất. Kéo, menu, rơi, nhảy, nấp thì bỏ lượt tuần.
+- **Giới hạn cũ giữ nguyên:** chỉ đi ở mức Đầy đủ và cửa sổ từ 720 px; Nhẹ, Tắt, `prefers-reduced-motion` không dời chỗ (kể cả thẻ xem trước); Thi thật thì nấp hẳn.
+- **Xem trước:** tấm khung báo thức 8 cột nhưng số hàng mỗi con một khác, nên `.al-stage__art` dùng `800% auto`, không chép cứng số hàng.

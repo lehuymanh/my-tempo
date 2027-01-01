@@ -205,6 +205,102 @@
     return 'ngu';
   }
 
+  // ---------- Dáng đi theo loài ----------
+
+  /**
+   * Dáng đi của từng loài (hình cử động ở assets/linh-vat/hinh/<mã>.css, phần [data-di]; nhịp truyền qua biến --di).
+   * loai: từ trong tên loài; chuKy: giây một chu kỳ (hai bước, hoặc một cú nhảy); v: px/giây trung bình ở cỡ 116;
+   * nhay: khoảng pha đang bay (chỉ dời ngang lúc đó), null là đi bộ; gon: độ khựng mỗi lần đổi chân, 0..1;
+   * tam: nửa khoảng đi tuần (bội của cỡ); luot: số lượt qua lại; nghi: ms đứng nghỉ trước khi quay đầu.
+   */
+  const DANG_DI = Object.freeze([
+    { id: 'lac-lu', ten: 'Lắc lư hai chân, người đứng thẳng', loai: ['cánh cụt'], chuKy: 0.84, v: 30, nhay: null, gon: 0.7, tam: [0.6, 1.1], luot: [2, 4], nghi: [500, 1300] },
+    { id: 'lach-bach', ten: 'Lạch bạch, lắc mình, gật đầu', loai: ['vịt', 'ngỗng'], chuKy: 0.62, v: 46, nhay: null, gon: 0.55, tam: [0.7, 1.4], luot: [2, 4], nghi: [350, 1000] },
+    { id: 'ron-ren', ten: 'Rón rén, từng chân một, mình thấp', loai: ['mèo'], chuKy: 0.96, v: 58, nhay: null, gon: 0.15, tam: [0.9, 1.7], luot: [2, 3], nghi: [700, 1900] },
+    { id: 'lon-ton', ten: 'Lon ton, hai chân chéo cùng nhịp', loai: ['chó'], chuKy: 0.44, v: 112, nhay: null, gon: 0.25, tam: [1.1, 2.2], luot: [3, 5], nghi: [200, 600] },
+    { id: 'nhay-coc', ten: 'Nhảy từng nhịp ngắn, tai hất ra sau', loai: ['thỏ'], chuKy: 0.78, v: 84, nhay: [0.47, 0.92], gon: 0, tam: [0.9, 1.8], luot: [2, 4], nghi: [500, 1400] },
+    { id: 'phong', ten: 'Ngồi thu mình rồi phóng một cú dài', loai: ['ếch', 'nhái', 'cóc'], chuKy: 1.16, v: 88, nhay: [0.6, 0.95], gon: 0, tam: [1, 2], luot: [2, 3], nghi: [900, 2200] },
+    { id: 'thong-tha', ten: 'Thong thả, giữ quả quýt trên đầu', loai: ['capybara'], chuKy: 1.3, v: 24, nhay: null, gon: 0.5, tam: [0.5, 0.9], luot: [2, 2], nghi: [1200, 2800] },
+    { id: 'nang-ne', ten: 'Nặng nề, dồn cả thân sang từng bên', loai: ['gấu'], chuKy: 1.04, v: 40, nhay: null, gon: 0.65, tam: [0.6, 1.2], luot: [2, 3], nghi: [700, 1700] },
+    // Loài lạ và con do tools/linh-vat.mjs tạo: dáng hop chung 0,52 giây, bay từ 22 % đến 80 % chu kỳ
+    { id: 'nhay-nhot', ten: 'Nhảy nhót', loai: [], chuKy: 0.52, v: 120, nhay: [0.22, 0.8], gon: 0, tam: [0.8, 1.6], luot: [2, 4], nghi: [400, 1200] },
+  ].map((d) => Object.freeze(d)));
+  const DI_CHUNG = DANG_DI[DANG_DI.length - 1];
+
+  /** Dáng đi của một con (mã hoặc mục trong danh sách), theo loài; không nhận ra thì dáng nhảy chung. */
+  function dangDi(con) {
+    const c = typeof con === 'string' ? conOf(con) : con;
+    if (!c || c.kieu === 'xuong' || typeof c.loai !== 'string') return DI_CHUNG;
+    const loai = ` ${c.loai.normalize('NFC').toLowerCase()} `;
+    return DANG_DI.find((d) => d.loai.some((t) => loai.includes(` ${t} `))) || DI_CHUNG;
+  }
+
+  /** Vận tốc ngang (px/giây, cỡ 116) tại pha p ∈ [0,1) của chu kỳ; trung bình cả chu kỳ bằng d.v nên chân không trượt dài. */
+  function tocDi(d, p) {
+    if (d.nhay) return p >= d.nhay[0] && p < d.nhay[1] ? d.v / (d.nhay[1] - d.nhay[0]) : 0;
+    return d.v * (1 - d.gon * Math.cos(4 * Math.PI * p));
+  }
+
+  /** Lúc đứng vững (cả hai chân chạm đất, hoặc chưa bật nhảy): chỉ dừng hoặc quay đầu ở đây. */
+  function chamDat(d, p) {
+    if (d.nhay) return p < d.nhay[0] || p >= d.nhay[1];
+    const q = (p * 2) % 1;
+    return q < 0.14 || q > 0.86;
+  }
+
+  /**
+   * Khoảng đi tuần quanh x trên mép m: nới dần sang hai bên tới khi hết tầm của loài, hết mép hoặc gặp chỗ `duocPhep(x)` từ chối.
+   * → { trai, phai, luot } hoặc null khi không đủ chỗ để đi qua lại.
+   */
+  function chonTuan(m, x, c, d, rng = Math.random, duocPhep = null) {
+    const le = Math.max(30, c * 0.3);
+    const tam = (d.tam[0] + rng() * (d.tam[1] - d.tam[0])) * c;
+    const noi = (dau) => {
+      const han = dau < 0 ? Math.max(m.x1 + le, x - tam) : Math.min(m.x2 - le, x + tam);
+      let toi = x;
+      for (let con = (han - x) * dau; con > 1; con = (han - toi) * dau) {
+        const ke = toi + dau * Math.min(con, c * 0.4);
+        if (duocPhep && !duocPhep(ke)) break;
+        toi = ke;
+      }
+      return toi;
+    };
+    let trai = noi(-1);
+    let phai = noi(1);
+    if (duocPhep && !duocPhep(x)) {   // chỗ đang đứng bị che: đầu này lùi vào bước đầu tiên đã kiểm là trống
+      if (trai === x) trai = Math.min(phai, x + c * 0.4);
+      if (phai === x) phai = Math.max(trai, x - c * 0.4);
+    }
+    if (phai - trai < c * 0.8) return null;
+    return { trai, phai, luot: d.luot[0] + Math.floor(rng() * (d.luot[1] - d.luot[0] + 1)) };
+  }
+
+  /**
+   * Đi qua lại trong thẻ xem trước: từ giữa sang phải, sang trái rồi về giữa. tam: nửa khoảng, đơn vị khung vẽ 400.
+   * Khoảng hẹp nên con nhanh được hãm để mỗi chiều ít nhất 1,1 giây. → { giay, khung: [{ offset, x, huong }] }
+   */
+  function khungTuan(d, tam) {
+    const ti = 400 / CO.vua;
+    const ham = Math.min(1, (2 * tam) / (d.v * ti * 1.1));
+    const vong = Math.max(1, Math.round(4.4 / ((4 * tam) / (d.v * ti * ham))));
+    const dt = d.chuKy / 20;
+    const ds = [{ t: 0, x: 0, huong: 1 }];
+    let t = 0;
+    let x = 0;
+    for (let i = 0; i < vong * 3; i += 1) {
+      const huong = i % 3 === 1 ? -1 : 1;
+      const dich = [tam, -tam, 0][i % 3];
+      if (ds[ds.length - 1].huong !== huong) ds.push({ t, x, huong });
+      while (x !== dich && t < 60) {
+        x += huong * tocDi(d, (t / d.chuKy) % 1) * ti * ham * dt;
+        if ((dich - x) * huong <= 0) x = dich;
+        t += dt;
+        ds.push({ t, x, huong });
+      }
+    }
+    return { giay: t, khung: ds.map((k) => ({ offset: k.t / t, x: k.x, huong: k.huong })) };
+  }
+
   /** Vận tốc đầu để nhảy theo đường cong từ `tu` {x,y} tới `den` {x,y}: { vx, vy, t } (t giây trên không). */
   function nhay(tu, den, g = GRAVITY) {
     const dy = den.y - tu.y;
@@ -265,10 +361,11 @@
   }
 
   TA.linhVat = {
-    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, HANH_DONG,
+    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, HANH_DONG, DANG_DI,
     conOf, nhacOf, hanhDongOf, tiengTep,
     macDinh, sach, anToiNgayMai, dangAn, dangHien, coThuc, cheDo,
     mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi,
+    dangDi, tocDi, chamDat, chonTuan, khungTuan,
     chonViec, chonHanhDong, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
   };
 })(window.TA);

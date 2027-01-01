@@ -129,3 +129,11 @@
 @keyframes canhcut-ll{0%{transform:rotate(86deg)}14%{transform:rotate(46deg)}24%{transform:rotate(25deg)}47%{transform:rotate(86deg)}67%{transform:rotate(-8deg)}85%{transform:rotate(9deg)}}
 @keyframes canhcut-lf{0%{transform:translateY(6px) rotate(18deg)}10%,20%{transform:translate(-10px) rotate(-6deg)}40%{transform:translate(-3px,9px) rotate(22deg)}58%{transform:none}}
 @keyframes canhcut-lu{0%{transform:scale(.3);opacity:0}12%{opacity:1}100%{transform:translate(-48px,-18px) scale(1.1);opacity:0}}
+
+/* đi lắc lư: người thẳng, nghiêng hẳn sang chân trụ, chân kia nhấc lên, cánh dang giữ thăng bằng; nửa phải lật gương */
+@keyframes canhcut-dim{0%,50%,100%{transform:rotate(0) scale(1.015,.985)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+@keyframes canhcut-did{0%,50%,100%{transform:translateY(2px)}25%{transform:rotate(5deg)}75%{transform:rotate(-5deg)}}
+@keyframes canhcut-dicl{0%,50%,100%{transform:rotate(22deg)}25%{transform:rotate(34deg)}75%{transform:rotate(14deg)}}
+@keyframes canhcut-difl{0%,100%{transform:translate(5px)}50%{transform:translate(-5px)}75%{transform:translate(1px,-9px) rotate(-10deg)}}
+@keyframes canhcut-difr{0%,100%{transform:translate(5px)}50%{transform:translate(-5px)}25%{transform:translate(0,-9px) rotate(10deg)}}
+.canhcut[data-di]{--am:canhcut-dim var(--di,.84s) var(--i);--ag:none;--ae:canhcut-did var(--di,.84s) var(--i);--aq:canhcut-w var(--di,.84s) var(--i);--al:canhcut-dicl var(--di,.84s) var(--i);--ar:canhcut-dicl var(--di,.84s) calc(var(--di,.84s)/-2) var(--i);--a1:canhcut-w 2.6s var(--i);--a2:canhcut-w 2.6s -.7s var(--i);--ad:canhcut-w var(--di,.84s) var(--i);--af:canhcut-difl var(--di,.84s) var(--i);--aj:canhcut-difr var(--di,.84s) var(--i)}

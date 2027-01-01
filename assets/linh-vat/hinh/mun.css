@@ -119,3 +119,12 @@
 .mun[data-s=land] .ql{animation:mun-lt .66s ease-out var(--w) both}
 .mun[data-s=land] .i1{--p:-34deg;--q:14deg}.mun[data-s=land] .i2{--p:38deg;--q:-11deg;--w:.02s}.mun[data-s=land] .t1{--p:19deg;--q:-5deg}.mun[data-s=land] .t2{--p:-22deg;--q:6deg}.mun[data-s=land] .d1{--p:6deg;--q:14deg}.mun[data-s=land] .d2{--p:-8deg;--q:24deg;--w:.02s}.mun[data-s=land] .d3{--p:-26deg;--q:48deg;--w:.04s}
 .mun[data-s=land] .bui *{animation:mun-bui .6s ease-out both}.mun .b1{--x:-46px;--y:-14px}.mun .b2{--x:48px;--y:-12px}.mun .b3{--x:-34px;--y:-36px}.mun .b4{--x:32px;--y:-38px}
+
+/* đi rón rén: bốn chân lần lượt (sau, trước, sau, trước), mình thấp và êm, đuôi đưa chậm */
+@keyframes mun-dinhay{0%,50%,100%{transform:translateY(1px) scale(1.01,.985)}25%,75%{transform:translateY(-3px) rotate(-.8deg)}}
+@keyframes mun-didau{0%,50%,100%{transform:translate(-2px,5px) rotate(1deg)}25%,75%{transform:translate(3px,3px) rotate(-1deg)}}
+@keyframes mun-dichan{0%,100%{transform:rotate(-22deg)}62%{transform:rotate(24deg);animation-timing-function:ease-out}80%{transform:translateY(-7px) rotate(4deg) scaleY(.9)}}
+.mun[data-di]{--t:calc(var(--di,.96s)*2);--W:1;--H:0;--X:translate(46px,30px) rotate(3deg)}
+.mun[data-di] .nhay{animation:mun-dinhay var(--di,.96s) ease-in-out infinite}.mun[data-di] .dau{animation:mun-didau var(--di,.96s) var(--e) infinite}.mun[data-di] .bong{animation:none}
+.mun[data-di] .h1,.mun[data-di] .h2,.mun[data-di] .f1,.mun[data-di] .f2{animation:mun-dichan var(--di,.96s) linear var(--w) infinite}
+.mun[data-di] .h1{--w:0s}.mun[data-di] .f1{--w:calc(var(--di,.96s)*-.75)}.mun[data-di] .h2{--w:calc(var(--di,.96s)*-.5)}.mun[data-di] .f2{--w:calc(var(--di,.96s)*-.25)}

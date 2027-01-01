@@ -80,7 +80,7 @@
 
   // ---------- Trạng thái con vật ----------
   const ui = { root: null, lat: null, choi: null, bat: null, svg: null, menu: null, ma: '', on: false, nap: 0, muc: '', co: 0 };
-  const P = { x: 0, y: 0, vx: 0, vy: 0, huong: 1, viec: 'dung', goc: 0, vgoc: 0, gt: 0, ngoi: false, ngu: false, the: null, lech: 0, meps: null, mepAt: 0, tha: false, di: 0, b0: 0 };
+  const P = { x: 0, y: 0, vx: 0, vy: 0, huong: 1, viec: 'dung', goc: 0, vgoc: 0, gt: 0, ngoi: false, ngu: false, the: null, lech: 0, meps: null, mepAt: 0, tha: false, di: 0, b0: 0, tuan: null };
   const CHU_KY_BAM = ['mung', 'bieu-dien', 'dua', 'dao'];
   const ACT_NGAN = { dao: 'Dạo', 'bieu-dien': 'Diễn', mung: 'Mừng', dua: 'Đùa', ngu: 'Ngủ' };
   let bamIdx = 0;
@@ -130,7 +130,17 @@
     if (el.dataset.act === act) { el.dataset.act = ''; void el.getBoundingClientRect(); }
     el.dataset.act = act;
   };
-  const dang = (s) => { if (gan !== s && ui.svg) { gan = s; dat(ui.svg, s); } };
+  /** Gắn dáng đi của loài (data-di, nhịp --di) lên hình; null thì gỡ. */
+  const datDi = (choi, svg, d) => {
+    for (const el of [choi, svg]) {
+      if (!el) continue;
+      if (d) el.dataset.di = d.id; else delete el.dataset.di;
+    }
+    if (choi && d) choi.style.setProperty('--di', `${d.chuKy}s`);
+  };
+  const dang = (s) => { if (!ui.svg) return; datDi(ui.choi, ui.svg, null); if (gan !== s) { gan = s; dat(ui.svg, s); } };
+  /** Dáng đi: nền là dáng hop (mặt nhìn sang bên), CSS của từng con đổi bước chân; luôn chạy lại từ đầu chu kỳ cho khớp với buoc(). */
+  const dangBuoc = () => { if (!ui.svg) return; datDi(ui.choi, ui.svg, LV.dangDi(ui.ma)); gan = 'hop'; dat(ui.svg, 'hop'); };
 
   function ve() {
     if (!ui.root) return;
@@ -261,13 +271,8 @@
     if (!cho) return;
     const cungMep = Math.abs(cho.y - P.y) < 3;
     if (che().diLai && !tinh() && cungMep) {
-      P.di = cho.x;
-      P.huong = cho.x < P.x ? -1 : 1;
-      P.viec = 'di';
-      P.b0 = performance.now(); gio = P.b0;
-      clearTimeout(tm); tm = 0;
-      dang('hop');
-      batLoop();
+      P.tuan = null;
+      batDauDi(cho.x);
     } else if (che().diLai && che().roi && !tinh()) {
       gio = performance.now();
       batDauNhay(cho, meps);
@@ -297,6 +302,7 @@
   /** Thẻ đang đậu không còn (đổi trang, ra khỏi màn hình): rơi êm xuống mép khác, không giật về góc. */
   function roi() {
     P.the = null;
+    P.tuan = null;
     P.meps = null;
     P.tha = false;
     if (che().roi && !document.hidden) {
@@ -396,11 +402,39 @@
     if (tinh()) { datAct(ui.choi, P.ngu ? 'ngu' : ''); dang(P.ngu ? 'sleep' : 'idle'); return; }
     theoDoi();
     if (P.viec !== 'dung') return;
+    if (tiepTuan()) return;
     gio = performance.now();
     const meps = dsMep();
     const khac = meps.some((m) => Math.abs(m.y - P.y) > 8);
     const act = LV.chonHanhDong(Math.random(), khac);
     chayHanhDong(act, { keu: false, tuDong: true });
+  }
+
+  /** Bước tới x trên mép đang đứng, bằng dáng đi của loài. */
+  function batDauDi(x) {
+    clearTimeout(tm); tm = 0;
+    P.di = x;
+    P.huong = x < P.x ? -1 : 1;
+    P.viec = 'di';
+    gio = performance.now();
+    P.b0 = gio;
+    datAct(ui.choi, 'dao');
+    dangBuoc();
+    batLoop();
+  }
+  /** Đi tuần: quay đầu đi lượt kế. Hết lượt, trang đổi chỗ hoặc đầu kia bị che thì thôi (trả false). */
+  function tiepTuan() {
+    const t = P.tuan;
+    P.tuan = null;
+    if (!t || t.luot < 1 || t.the !== P.the) return false;
+    const c = ui.co;
+    const m = mepHienTai();
+    const dich = Math.abs(P.x - t.trai) > Math.abs(P.x - t.phai) ? t.trai : t.phai;
+    const x = Math.max(m.x1 + 30, Math.min(m.x2 - 30, dich));
+    if (Math.abs(x - P.x) < c * 0.3 || !choDep(x, m.y, c)) return false;
+    P.tuan = { ...t, luot: t.luot - 1 };
+    batDauDi(x);
+    return true;
   }
 
   /** Thu dọn dáng/act sau thời lượng hành động khi đang ở chế độ tĩnh (hoặc khi xem thử hành động Ngủ trưa). */
@@ -430,6 +464,7 @@
     clearTimeout(tmNguBuoc); tmNguBuoc = 0;
     clearTimeout(tmAct); tmAct = 0;
     clearTimeout(tm); tm = 0;
+    P.tuan = null;
     if (id === 'dao') {
       P.ngu = false;
       gio = performance.now();
@@ -437,24 +472,25 @@
       const meps = dsMep();
       const khac = meps.some((m) => Math.abs(m.y - P.y) > 8);
       datAct(ui.choi, 'dao');
-      if (!P.ngoi && che().diLai && !document.hidden && khac && Math.random() < 0.42) {
+      if (!P.ngoi && che().diLai && !document.hidden && khac && Math.random() < 0.28) {
         const cho = LV.chonCho(meps, P, Math.random, (m, x) => choDep(x, m.y, c));
         if (cho) { batDauNhay(cho, meps); return true; }
       }
       if (!P.ngoi && che().diLai && !document.hidden) {
         const m = mepHienTai();
-        const x = LV.diemDi(m, Math.random());
-        if (choDep(x, m.y, c)) {
-          P.di = x;
-          P.huong = x < P.x ? -1 : 1;
-          P.viec = 'di';
-          P.b0 = gio;
-          dang('hop');
-          batLoop();
+        const t = LV.chonTuan(m, P.x, c, LV.dangDi(ui.ma), Math.random, (x) => choDep(x, m.y, c));
+        if (t) {
+          P.tuan = { ...t, the: P.the, luot: t.luot - 1 };
+          batDauDi(t.phai - P.x < c * 0.3 || (P.x - t.trai >= c * 0.3 && Math.random() < 0.5) ? t.trai : t.phai);
           return true;
         }
+        for (let i = 0; i < 4; i += 1) {         // chỗ đứng chật: dời hẳn sang chỗ khác trên cùng mép
+          const x = LV.diemDi(m, Math.random());
+          if (choDep(x, m.y, c)) { batDauDi(x); return true; }
+        }
       }
-      dang('hop');
+      if (P.viec === 'di') P.viec = 'dung';
+      dangBuoc();
       henKetThuc(1100);
       return true;
     }
@@ -494,6 +530,7 @@
     P.vx = j.vx; P.vy = j.vy;
     P.huong = j.vx < 0 ? -1 : 1;
     P.the = null;
+    P.tuan = null;
     P.meps = meps; P.mepAt = gio;
     P.viec = 'lay-da';
     P.het = gio + 150;
@@ -517,13 +554,17 @@
       const k = mepDangDi();
       if (k.khuat) { roi(); return; }   // thẻ trôi khỏi màn hình lúc đang đi
       const m = k.m;
-      const p = (((gio - P.b0) / 520) % 1 + 1) % 1;
-      const v = p > 0.22 && p < 0.8 ? 205 : 18;     // chỉ dời ngang lúc bay (22 % đến 80 % chu kỳ) để chân không trượt
-      P.x += P.huong * v * (c / 116) * dt;
+      const d = LV.dangDi(ui.ma);
+      const p = (((gio - P.b0) / (d.chuKy * 1000)) % 1 + 1) % 1;
+      P.x += P.huong * LV.tocDi(d, p) * (c / LV.CO.vua) * dt;   // dời ngang theo pha bước chân để chân không trượt
       P.y = m.y;
       if (P.the) P.lech = P.x - k.trai;
       const het = (P.di - P.x) * P.huong <= 0 || P.x < m.x1 + 16 || P.x > m.x2 - 16;
-      if ((tinh() || het) && (p < 0.1 || p > 0.85)) { datAct(ui.choi, ''); dang('idle'); dung(900 + Math.random() * 2600); }
+      if ((tinh() || het) && LV.chamDat(d, p)) {
+        datAct(ui.choi, '');
+        dang('idle');
+        dung(P.tuan && P.tuan.luot > 0 ? d.nghi[0] + Math.random() * (d.nghi[1] - d.nghi[0]) : 900 + Math.random() * 2600);
+      }
     } else if (P.viec === 'lay-da') {
       if (gio > P.het) { P.viec = 'bay'; dang('hop'); }
     } else if (P.viec === 'bay') {
@@ -767,6 +808,7 @@
     // Đang đi thì đứng lại dưới ngón tay: chạm giữ 560 ms mà con vật bỏ đi thì menu mở sai chỗ và click giả rơi vào trang
     clearTimeout(tm); tm = 0;
     clearTimeout(tmAct); tmAct = 0;
+    P.tuan = null;
     if (P.viec === 'di') { P.viec = 'dung'; dang('idle'); }
     try { ui.bat.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
     keo = { id: e.pointerId, x: e.clientX, y: e.clientY, px: P.x, py: P.y, lx: e.clientX, ly: e.clientY, t: performance.now(), vx: 0, vy: 0, cam: false, menu: false };
@@ -930,6 +972,7 @@
     const c = cai();
     const con = LV.conOf(c.con);
     clearTimeout(tmAct); tmAct = 0;
+    P.tuan = null;
     if (id === 'ngoi') {
       P.ngoi = !P.ngoi;
       P.ngu = false;
@@ -990,6 +1033,7 @@
     ++ui.nap;                                   // huỷ lần nạp hình đang chờ: nạp xong cũng không được hiện lại (tắt, ẩn, vào phòng thi)
     if (!ui.on) return;
     ui.on = false;
+    P.tuan = null;
     clearTimeout(tmKiem); tmKiem = 0;
     clearTimeout(tm); tm = 0;
     clearTimeout(tmAct); tmAct = 0;
@@ -1029,6 +1073,8 @@
         ui.svg = ui.choi.querySelector('svg');
         gan = '';
         datAct(ui.choi, '');
+        P.tuan = null;
+        if (P.viec === 'di') P.viec = 'dung';   // đổi con giữa lúc đang đi: con mới đứng lại, không trượt ở dáng đứng
         hienRa(c);
       });
     } else if (!ui.on) { ui.nap = 0; hienRa(c); }
@@ -1059,6 +1105,7 @@
     ui.muc = m;
     ui.root.dataset.m = m;
     if (!che().diLai) {
+      P.tuan = null;
       if (P.viec === 'di') { dang('idle'); dung(0); }
       clearTimeout(tm); tm = 0;
     }
@@ -1233,6 +1280,19 @@
       sec.querySelectorAll('[data-lv-thu-act]').forEach((b) => { b.disabled = !hoat; });
     };
     const cardTimers = Object.create(null);
+    const cardDi = Object.create(null);
+    /** Thẻ xem trước: con vật đi qua lại trong cảnh của nó (chỉ nhóm .con dời, cảnh đứng yên). → ms, 0 khi không dời. */
+    function quaLai(ma, s, d) {
+      const con = s.querySelector('.con');
+      if (muc() !== 'full' || !con || typeof con.animate !== 'function') return 0;
+      const k = LV.khungTuan(d, 46);
+      const ms = k.giay * 1000;
+      cardDi[ma] = con.animate(k.khung.map((f) => ({
+        offset: f.offset,
+        transform: `translateX(${(200 + f.x).toFixed(1)}px) scaleX(${f.huong}) translateX(-200px)`,
+      })), { duration: ms });
+      return ms;
+    }
     const chayThe = (card, act) => {
       const ma = card && card.dataset.lvCon;
       const choi = card && card.querySelector('.linh-vat__choi');
@@ -1240,6 +1300,9 @@
       if (!ma || !s) return;
       (cardTimers[ma] || []).forEach(clearTimeout);
       cardTimers[ma] = [];
+      if (cardDi[ma]) { cardDi[ma].cancel(); delete cardDi[ma]; }
+      const d = act === 'dao' ? LV.dangDi(ma) : null;
+      datDi(choi, s, d);
       const setPressed = (activeId) => {
         card.querySelectorAll('[data-lv-card-act]').forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.lvCardAct === activeId)));
       };
@@ -1248,11 +1311,12 @@
       dat(s, dangMap[act] || 'cheer');
       datAct(choi, act);
       amThanh.phatHanhDong(ma, act);
+      const het = () => { if (s.isConnected) { datAct(choi, ''); datDi(choi, s, null); dat(s, 'idle'); setPressed(''); } };
       if (act === 'ngu') {
         cardTimers[ma].push(setTimeout(() => { if (s.isConnected) dat(s, 'snooze'); }, 2200));
-        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); setPressed(''); } }, 5200));
+        cardTimers[ma].push(setTimeout(het, 5200));
       } else {
-        cardTimers[ma].push(setTimeout(() => { if (s.isConnected) { datAct(choi, ''); dat(s, 'idle'); setPressed(''); } }, act === 'bieu-dien' ? 3200 : 2200));
+        cardTimers[ma].push(setTimeout(het, (d && quaLai(ma, s, d)) || (act === 'bieu-dien' ? 3200 : 2200)));
       }
     };
     veLai();
@@ -1292,6 +1356,7 @@
     const off2 = TA.bus.on('linh-vat:doi', () => { if (sec.isConnected) setTimeout(veLai, 0); });
     ctx.cleanup(() => {
       Object.values(cardTimers).forEach((list) => list.forEach(clearTimeout));
+      Object.values(cardDi).forEach((a) => a.cancel());
       sec.querySelectorAll('[data-lv-card-act][aria-pressed="true"]').forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
       if (io) io.disconnect();
       if (typeof off === 'function') off();
@@ -1311,6 +1376,6 @@
 
   TA.linhVatUI = {
     settingsSection, mountSettings, hanhDong, chayHanhDong, napCon, capNhat,
-    debug: () => ({ x: P.x, y: P.y, viec: P.viec, ngoi: P.ngoi, ngu: P.ngu, dangDay: P.the ? 'the' : 'san', hien: ui.on, co: ui.co, ma: ui.ma, raf: !!raf, tm: !!tm, s: gan, act: ui.choi ? ui.choi.dataset.act || '' : '' }),
+    debug: () => ({ x: P.x, y: P.y, viec: P.viec, ngoi: P.ngoi, ngu: P.ngu, dangDay: P.the ? 'the' : 'san', hien: ui.on, co: ui.co, ma: ui.ma, raf: !!raf, tm: !!tm, s: gan, act: ui.choi ? ui.choi.dataset.act || '' : '', di: ui.choi ? ui.choi.dataset.di || '' : '', huong: P.huong, tuan: P.tuan ? { ...P.tuan, the: undefined } : null }),
   };
 })(window.TA);

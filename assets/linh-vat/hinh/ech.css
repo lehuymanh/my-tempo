@@ -159,3 +159,16 @@
 .ech[data-s=land]{--e:.7s ease-in-out both;--th:ech-d1 var(--e);--dn:ech-d2 var(--e);--at:ech-d3 var(--e);--af:ech-d4 var(--e);--ln:ech-d5 var(--e);--ma:ech-d6 var(--e);--em:ech-d7 var(--e);--ac:ech-d8 var(--e);--ao:ech-d9 var(--e)}
 .ech[data-s=land] .n4{animation:ech-d6 var(--e)}
 .ech[data-s=land] .p{--l:-.02s}
+
+/* đi: nửa đầu chu kỳ ngồi thu mình, nửa sau phóng một cú cao và dài */
+@keyframes ech-di1{0%,50%,100%{transform:scale(1.08,.9)}25%{transform:scale(1.02,.98)}56.5%{transform:scale(1.16,.82);animation-timing-function:var(--br)}64%{transform:translateY(-46px) scale(.88,1.13)}78%{transform:translateY(-62px);animation-timing-function:ease-in}92%{transform:translateY(-8px) scale(.94,1.07)}96%{transform:scale(1.02,.97)}}
+@keyframes ech-di2{0%,50%,100%{transform:rotate(3deg)}57%{transform:rotate(7deg)}67%{transform:rotate(15deg)}80%{transform:rotate(9deg)}93%{transform:rotate(-3deg)}}
+@keyframes ech-di3{0%,50%,100%{transform:translateY(6px) rotate(4deg)}59%{transform:translateY(8px) rotate(2deg)}69%{transform:translateY(-3px) rotate(-7deg)}81%{transform:translateY(-4px) rotate(-3deg)}94%{transform:rotate(3deg)}}
+@keyframes ech-di4{0%,50%,100%{transform:rotate(16deg)}61%{transform:rotate(8deg)}72%{transform:rotate(-30deg)}85%{transform:rotate(-14deg)}96%{transform:rotate(18deg)}}
+@keyframes ech-di5{0%,50%,57%,96%,100%{transform:scale(1.06)}78%{transform:scale(.66)}}
+@keyframes ech-di6{0%,50%,58.5%,100%{transform:rotate(100deg)}68.5%{transform:rotate(calc(10deg + var(--k)*42deg))}79%{transform:rotate(calc(20deg + var(--k)*46deg))}92%{transform:rotate(calc(79deg - var(--k)*5deg))}}
+@keyframes ech-di7{0%,50%,58.5%,100%{transform:rotate(-120deg)}64%{transform:rotate(-78deg)}70%{transform:rotate(calc(-8deg + var(--k)*8deg))}79%{transform:rotate(calc(-10deg + var(--k)*28deg))}92%{transform:rotate(calc(-82deg - var(--k)*4deg))}}
+@keyframes ech-di8{0%,50%,58.5%,100%{transform:rotate(32deg) scale(1,.75)}68%,79%{transform:rotate(calc(var(--k)*30deg)) scale(.8,1)}92%{transform:rotate(12deg) scale(1,.8)}}
+@keyframes ech-di9{0%,50%,100%{transform:rotate(38deg)}58%{transform:rotate(calc(40deg + var(--k)*32deg))}70%{transform:rotate(calc(68deg - var(--k)*10deg))}83%{transform:rotate(112deg)}94%{transform:rotate(76deg)}}
+.ech[data-di]{--e:var(--di,1.16s) var(--i);--th:ech-di1 var(--e);--ng:ech-di2 var(--e);--dn:ech-di3 var(--e);--ac:ech-di6 var(--e);--ao:ech-di7 var(--e);--ab:ech-di8 var(--e);--at:ech-di9 var(--e);--ln:ech-di4 var(--e);--bo:ech-di5 var(--e)}
+.ech[data-di] .p{--l:calc(var(--di,1.16s)*-.98)}
