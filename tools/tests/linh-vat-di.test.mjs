@@ -237,6 +237,29 @@ test('datDi: gỡ dáng đi thì sạch cả data-di lẫn --di trên khung dùn
   assert.ok(!('di' in choi.dataset) && !('di' in svg.dataset) && !choi.m.has('--di'));
 });
 
+test('tránh nút: nút đang tắt (pointer-events: none nên elementsFromPoint bỏ qua) vẫn không bị con vật đứng đè', () => {
+  const ui = read('js/features/linh-vat.js').replace(/\r\n/g, '\n');
+  const ham = (ten) => { const i = ui.indexOf(`function ${ten}(`); assert.ok(i >= 0, ten); return ui.slice(i, ui.indexOf('\n  }', i) + 4); };
+  const sel = /const NUT_TAT = .*;/.exec(ui)[0];
+  const nut = (left, top, width, height) => ({ closest: () => null, getBoundingClientRect: () => ({ left, top, right: left + width, bottom: top + height, width, height }) });
+  let ds = [];
+  let hoi = '';
+  const document = { elementsFromPoint: () => [], querySelectorAll: (q) => { hoi = q; return ds; } };
+  const libre = new Function('document', 'rongKhung', 'caoKhung', 'CLICKABLE', `${sel}\n${ham('deNutTat')}\n${ham('libre')}\nreturn libre;`)(document, () => 375, () => 700, 'button');
+  assert.equal(libre(200, 600, 84), true, 'không có nút nào');
+  ds = [nut(150, 550, 120, 36)];
+  assert.equal(libre(200, 600, 84), false, 'đứng đè lên nút đang tắt');
+  assert.match(hoi, /button/);
+  assert.match(hoi, /aria-disabled/);
+  ds = [nut(300, 550, 60, 36), nut(150, 602, 120, 36), nut(200, 560, 0, 0)];
+  assert.equal(libre(200, 600, 84), true, 'nút ở bên cạnh, dưới chân, hoặc đang ẩn (khung 0) thì không tính');
+});
+
+test('Cài đặt: nút nào cũng có nhãn ngay từ lần dựng đầu, không chờ mã điền sau', () => {
+  const ui = boChuThich(read('js/features/linh-vat.js'));
+  assert.doesNotMatch(ui, /<button(?![^>]*aria-label)[^>]*>\s*<\/button>/);
+});
+
 test('bảng dáng đi trong bản sao thuần là dữ liệu đơn giản', () => {
   assert.equal(plain(LV.DANG_DI).length, 9);
 });
