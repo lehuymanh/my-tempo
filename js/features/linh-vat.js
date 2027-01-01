@@ -80,7 +80,7 @@
 
   // ---------- Trạng thái con vật ----------
   const ui = { root: null, lat: null, choi: null, bat: null, svg: null, menu: null, ma: '', on: false, nap: 0, muc: '', co: 0 };
-  const P = { x: 0, y: 0, vx: 0, vy: 0, huong: 1, viec: 'dung', goc: 0, vgoc: 0, gt: 0, ngoi: false, ngu: false, the: null, lech: 0, meps: null, mepAt: 0, tha: false, di: 0, b0: 0, tuan: null };
+  const P = { x: 0, y: 0, vx: 0, vy: 0, huong: 1, viec: 'dung', goc: 0, vgoc: 0, gt: 0, ngoi: false, ngu: false, the: null, lech: 0, meps: null, mepAt: 0, tha: false, di: 0, b0: 0, u: 0, chia: null, tuan: null };
   const CHU_KY_BAM = ['mung', 'bieu-dien', 'dua', 'dao'];
   const ACT_NGAN = { dao: 'Dạo', 'bieu-dien': 'Diễn', mung: 'Mừng', dua: 'Đùa', ngu: 'Ngủ' };
   let bamIdx = 0;
@@ -137,6 +137,7 @@
       if (d) el.dataset.di = d.id; else delete el.dataset.di;
     }
     if (choi && d) choi.style.setProperty('--di', `${d.chuKy}s`);
+    else if (choi) choi.style.removeProperty('--di');
   };
   const dang = (s) => { if (!ui.svg) return; datDi(ui.choi, ui.svg, null); if (gan !== s) { gan = s; dat(ui.svg, s); } };
   /** Dáng đi: nền là dáng hop (mặt nhìn sang bên), CSS của từng con đổi bước chân; luôn chạy lại từ đầu chu kỳ cho khớp với buoc(). */
@@ -418,6 +419,8 @@
     P.viec = 'di';
     gio = performance.now();
     P.b0 = gio;
+    P.u = 0;
+    P.chia = LV.chiaBuoc(LV.dangDi(ui.ma), Math.abs(x - P.x), ui.co);
     datAct(ui.choi, 'dao');
     dangBuoc();
     batLoop();
@@ -555,12 +558,15 @@
       if (k.khuat) { roi(); return; }   // thẻ trôi khỏi màn hình lúc đang đi
       const m = k.m;
       const d = LV.dangDi(ui.ma);
-      const p = (((gio - P.b0) / (d.chuKy * 1000)) % 1 + 1) % 1;
-      P.x += P.huong * LV.tocDi(d, p) * (c / LV.CO.vua) * dt;   // dời ngang theo pha bước chân để chân không trượt
+      const u = Math.max(P.u, (gio - P.b0) / (d.chuKy * 1000));
+      const hetMep = P.huong < 0 ? P.x < m.x1 + 16 : P.x > m.x2 - 16;
+      // Dời ngang theo pha bước chân để chân không trượt; đủ số bước đã chia thì thôi, nên đáp đúng đích
+      if (!hetMep) P.x += P.huong * P.chia.he * (LV.quangDi(d, Math.min(u, P.chia.chuKy)) - LV.quangDi(d, Math.min(P.u, P.chia.chuKy)));
+      P.u = u;
       P.y = m.y;
       if (P.the) P.lech = P.x - k.trai;
-      const het = (P.di - P.x) * P.huong <= 0 || P.x < m.x1 + 16 || P.x > m.x2 - 16;
-      if ((tinh() || het) && LV.chamDat(d, p)) {
+      const het = hetMep || u >= P.chia.chuKy || (P.di - P.x) * P.huong <= 0.5;
+      if ((tinh() || het) && LV.chamDat(d, u % 1)) {
         datAct(ui.choi, '');
         dang('idle');
         dung(P.tuan && P.tuan.luot > 0 ? d.nghi[0] + Math.random() * (d.nghi[1] - d.nghi[0]) : 900 + Math.random() * 2600);
@@ -1034,6 +1040,9 @@
     if (!ui.on) return;
     ui.on = false;
     P.tuan = null;
+    if (P.viec === 'di') P.viec = 'dung';
+    datDi(ui.choi, ui.svg, null);
+    if (gan === 'hop' && P.viec === 'dung') dang('idle');   // ẩn giữa lúc đang đi: hiện lại thì đứng yên, không trượt
     clearTimeout(tmKiem); tmKiem = 0;
     clearTimeout(tm); tm = 0;
     clearTimeout(tmAct); tmAct = 0;
@@ -1073,6 +1082,8 @@
         ui.svg = ui.choi.querySelector('svg');
         gan = '';
         datAct(ui.choi, '');
+        // Khung .linh-vat__choi dùng lại cho con mới: gỡ dáng đi của loài cũ
+        datDi(ui.choi, ui.svg, null);
         P.tuan = null;
         if (P.viec === 'di') P.viec = 'dung';   // đổi con giữa lúc đang đi: con mới đứng lại, không trượt ở dáng đứng
         hienRa(c);
@@ -1106,7 +1117,7 @@
     ui.root.dataset.m = m;
     if (!che().diLai) {
       P.tuan = null;
-      if (P.viec === 'di') { dang('idle'); dung(0); }
+      if (P.viec === 'di') { datAct(ui.choi, ''); dang('idle'); dung(0); }
       clearTimeout(tm); tm = 0;
     }
     if (che().hep && !P.the && P.viec === 'dung') { P.y = sanY(); ve(); }
@@ -1257,7 +1268,21 @@
   function mountSettings(root, ctx) {
     const sec = root.querySelector('#linh-vat');
     if (!sec) return;
+    const cardTimers = Object.create(null);
+    const cardDi = Object.create(null);
+    const cardHet = Object.create(null);
+    /** Dừng mọi thẻ đang diễn cảnh đi và trả về dáng đứng (vẽ lại thẻ, đổi mức chuyển động, rời trang). */
+    function dungDiThe() {
+      for (const ma of Object.keys(cardDi)) {
+        (cardTimers[ma] || []).forEach(clearTimeout);
+        cardTimers[ma] = [];
+        cardDi[ma].cancel();
+        delete cardDi[ma];
+        if (cardHet[ma]) cardHet[ma]();
+      }
+    }
     const veLai = () => {
+      dungDiThe();
       const c = cai();
       const dangAn = LV.dangAn(c);
       sec.querySelector('[data-lv-bat]').checked = c.bat;
@@ -1279,8 +1304,6 @@
       sec.querySelectorAll('[data-lv-act]').forEach((b) => { b.disabled = !hoat && b.dataset.lvAct !== 'an' ? true : (b.dataset.lvAct === 'an' && !c.bat); });
       sec.querySelectorAll('[data-lv-thu-act]').forEach((b) => { b.disabled = !hoat; });
     };
-    const cardTimers = Object.create(null);
-    const cardDi = Object.create(null);
     /** Thẻ xem trước: con vật đi qua lại trong cảnh của nó (chỉ nhóm .con dời, cảnh đứng yên). → ms, 0 khi không dời. */
     function quaLai(ma, s, d) {
       const con = s.querySelector('.con');
@@ -1311,7 +1334,7 @@
       dat(s, dangMap[act] || 'cheer');
       datAct(choi, act);
       amThanh.phatHanhDong(ma, act);
-      const het = () => { if (s.isConnected) { datAct(choi, ''); datDi(choi, s, null); dat(s, 'idle'); setPressed(''); } };
+      const het = cardHet[ma] = () => { delete cardDi[ma]; if (s.isConnected) { datAct(choi, ''); datDi(choi, s, null); dat(s, 'idle'); setPressed(''); } };
       if (act === 'ngu') {
         cardTimers[ma].push(setTimeout(() => { if (s.isConnected) dat(s, 'snooze'); }, 2200));
         cardTimers[ma].push(setTimeout(het, 5200));
@@ -1352,11 +1375,15 @@
       gal.querySelectorAll('.lv-con').forEach((a) => dung_io.observe(a));
       ctx.cleanup(() => { dung_io.disconnect(); });
     } else napTatCa();
+    let mq = null;
+    try { mq = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch { /* bỏ qua */ }
+    if (mq && mq.addEventListener) mq.addEventListener('change', dungDiThe);
     const off = TA.bus.on('store:change', () => { if (sec.isConnected) veLai(); });
     const off2 = TA.bus.on('linh-vat:doi', () => { if (sec.isConnected) setTimeout(veLai, 0); });
     ctx.cleanup(() => {
       Object.values(cardTimers).forEach((list) => list.forEach(clearTimeout));
-      Object.values(cardDi).forEach((a) => a.cancel());
+      dungDiThe();
+      if (mq && mq.removeEventListener) mq.removeEventListener('change', dungDiThe);
       sec.querySelectorAll('[data-lv-card-act][aria-pressed="true"]').forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
       if (io) io.disconnect();
       if (typeof off === 'function') off();

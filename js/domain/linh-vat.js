@@ -241,6 +241,25 @@
     return d.v * (1 - d.gon * Math.cos(4 * Math.PI * p));
   }
 
+  /** Quãng đã đi (px, cỡ 116) sau u chu kỳ: tích phân của tocDi, nên không phụ thuộc số khung hình mỗi giây. */
+  function quangDi(d, u) {
+    const mot = d.v * d.chuKy;
+    if (!d.nhay) return mot * (u - (d.gon * Math.sin(4 * Math.PI * u)) / (4 * Math.PI));
+    const [a, b] = d.nhay;
+    return mot * (Math.floor(u) + Math.max(0, Math.min(1, (u - Math.floor(u) - a) / (b - a))));
+  }
+
+  /**
+   * Chia quãng (px) thành số bước nguyên (cú nhảy, hoặc bước chân) để bước cuối đáp đúng đích, không vọt qua.
+   * → { buoc, chuKy: số chu kỳ cần đi, he: hệ số nhân với quangDi }
+   */
+  function chiaBuoc(d, quang, c) {
+    const moiChuKy = d.nhay ? 1 : 2;
+    const don = (d.v * d.chuKy) / moiChuKy;
+    const buoc = Math.max(1, Math.round(quang / (don * (c / CO.vua))));
+    return { buoc, chuKy: buoc / moiChuKy, he: quang / (buoc * don) };
+  }
+
   /** Lúc đứng vững (cả hai chân chạm đất, hoặc chưa bật nhảy): chỉ dừng hoặc quay đầu ở đây. */
   function chamDat(d, p) {
     if (d.nhay) return p < d.nhay[0] || p >= d.nhay[1];
@@ -365,7 +384,7 @@
     conOf, nhacOf, hanhDongOf, tiengTep,
     macDinh, sach, anToiNgayMai, dangAn, dangHien, coThuc, cheDo,
     mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi,
-    dangDi, tocDi, chamDat, chonTuan, khungTuan,
+    dangDi, tocDi, quangDi, chiaBuoc, chamDat, chonTuan, khungTuan,
     chonViec, chonHanhDong, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
   };
 })(window.TA);

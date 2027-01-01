@@ -135,6 +135,60 @@ test('đi qua lại trong thẻ xem trước: bắt đầu và kết thúc ở g
   }
 });
 
+/** Đi một lượt như buoc() trong giao diện: dời theo quãng của pha, dừng ở khung đầu tiên vừa tới đích vừa chạm đất. */
+function diMotLuot(d, x0, dich, c, khungMs) {
+  const { chuKy, he } = LV.chiaBuoc(d, Math.abs(dich - x0), c);
+  const huong = Math.sign(dich - x0);
+  let [x, u, min, max] = [x0, 0, x0, x0];
+  for (let t = 0; t < 120; ) {
+    t += khungMs() / 1000;
+    const moi = t / d.chuKy;
+    x += huong * he * (LV.quangDi(d, Math.min(moi, chuKy)) - LV.quangDi(d, Math.min(u, chuKy)));
+    u = moi;
+    min = Math.min(min, x); max = Math.max(max, x);
+    if ((u >= chuKy || (dich - x) * huong <= 0.5) && LV.chamDat(d, u % 1)) return { x, min, max };
+  }
+  throw new Error(`${d.id}: không tới đích`);
+}
+
+test('đi tới đích: mọi dáng dừng đúng đích lúc chân chạm đất, không vọt quá khoảng tuần (Cốm, Bông từng vọt tới 86 px)', () => {
+  let hat = 7;
+  const rng = () => { hat = (hat * 16807) % 2147483647; return hat / 2147483647; };
+  for (const d of LV.DANG_DI) {
+    for (const c of [84, 116, 148]) {
+      for (const ti of [0.3, 0.5, 0.8, 1, 1.37, 2, 3.9]) {
+        for (const huong of [1, -1]) {
+          const dich = 500 + huong * ti * c;
+          // 60 khung/giây, và máy giật (khung 5–80 ms): chỗ dừng không được phụ thuộc số khung hình
+          for (const khung of [() => 1000 / 60, () => 5 + rng() * 75]) {
+            const r = diMotLuot(d, 500, dich, c, khung);
+            const ten = `${d.id}, cỡ ${c}, ${ti}c, hướng ${huong}`;
+            const [trai, phai] = [Math.min(500, dich), Math.max(500, dich)];
+            assert.ok(Math.abs(r.x - dich) <= 0.51, `${ten}: dừng lệch ${r.x - dich}`);
+            assert.ok(r.min >= trai - 0.01 && r.max <= phai + 0.01, `${ten}: bước cuối vọt khỏi khoảng`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('chia bước: số bước nguyên, mỗi bước không dài hơn sức của loài quá rưỡi; quangDi là tích phân của tocDi', () => {
+  for (const d of LV.DANG_DI) {
+    const don = (d.v * d.chuKy) / (d.nhay ? 1 : 2);
+    for (const q of [35, 58, 100, 170, 400]) {
+      const { buoc, he } = LV.chiaBuoc(d, q, 116);
+      assert.ok(Number.isInteger(buoc) && buoc >= 1);
+      assert.ok(Math.abs(buoc * don * he - q) < 1e-6, `${d.id}: cộng lại đúng quãng`);
+      assert.ok(he <= 1.5 + 1e-9, `${d.id}: ${he}`);
+    }
+    let tong = 0;
+    const n = 20000;
+    for (let i = 0; i < n * 2.3; i += 1) tong += (LV.tocDi(d, ((i + 0.5) / n) % 1) * d.chuKy) / n;
+    assert.ok(Math.abs(tong - LV.quangDi(d, 2.3)) < 0.1, d.id);
+  }
+});
+
 // ---------- CSS từng con và ghép vào giao diện ----------
 
 test('CSS dáng đi: mỗi con có phần [data-di] riêng, đủ @keyframes, nhịp lấy từ --di (một nguồn: bảng DANG_DI)', () => {
@@ -155,13 +209,32 @@ test('CSS dáng đi: mỗi con có phần [data-di] riêng, đủ @keyframes, nh
 test('giao diện: đi tuần dùng bảng dáng đi, dừng khi bị cắt ngang, chỉ qua lại trong thẻ khi chuyển động Đầy đủ', () => {
   const ui = boChuThich(read('js/features/linh-vat.js'));
   const than = (ten) => { const i = ui.indexOf(`function ${ten}(`); assert.ok(i >= 0, ten); return ui.slice(i, ui.indexOf('\n  }', i)); };
-  assert.match(than('buoc'), /LV\.tocDi\(/);
+  assert.match(than('batDauDi'), /LV\.chiaBuoc\(/);
+  assert.match(than('buoc'), /LV\.quangDi\(/);
   assert.match(than('chayHanhDong'), /che\(\)\.diLai[\s\S]*LV\.chonTuan\(/, 'chỉ đi khi được phép đi lại');
   assert.match(than('nghiViec'), /if \(tinh\(\)\)[\s\S]*tiepTuan\(\)/, 'ngồi yên, đang gõ, Nhẹ/Tắt thì không đi tiếp');
   for (const ham of ['an', 'roi', 'onDown', 'batDauNhay', 'hanhDong', 'doiMuc']) assert.match(than(ham), /P\.tuan = null/, `${ham} bỏ lượt đi tuần`);
   assert.match(than('quaLai'), /muc\(\) !== 'full'/, 'Nhẹ, Tắt, prefers-reduced-motion: thẻ xem trước không dời chỗ');
   assert.match(than('capNhat'), /khoaThi\(\)/);
-  assert.match(than('capNhat'), /P\.tuan = null;\s*if \(P\.viec === 'di'\) P\.viec = 'dung'/, 'đổi con giữa lúc đang đi thì con mới đứng lại');
+  assert.match(than('capNhat'), /datDi\(ui\.choi, ui\.svg, null\);\s*P\.tuan = null;\s*if \(P\.viec === 'di'\) P\.viec = 'dung'/, 'đổi con giữa lúc đang đi: gỡ dáng đi của loài cũ, con mới đứng lại');
+  assert.match(than('an'), /if \(P\.viec === 'di'\) P\.viec = 'dung';\s*datDi\(ui\.choi, ui\.svg, null\)/, 'ẩn giữa lúc đang đi: hiện lại thì đứng, không trượt ở dáng đứng');
+  const the = than('mountSettings');
+  assert.match(the, /const veLai = \(\) => \{\s*dungDiThe\(\);/, 'vẽ lại thẻ thì dừng cảnh đi');
+  assert.match(the, /addEventListener\('change', dungDiThe\)[\s\S]*removeEventListener\('change', dungDiThe\)/, 'hệ điều hành bật giảm chuyển động giữa chừng thì dừng ngay');
+});
+
+test('datDi: gỡ dáng đi thì sạch cả data-di lẫn --di trên khung dùng lại cho con khác', () => {
+  const ui = read('js/features/linh-vat.js').replace(/\r\n/g, '\n');
+  const i = ui.indexOf('const datDi = ');
+  const datDi = new Function(`${ui.slice(i, ui.indexOf('\n  };', i) + 5)}\nreturn datDi;`)();
+  const phanTu = () => { const m = new Map(); return { dataset: {}, m, style: { setProperty: (k, v) => m.set(k, v), removeProperty: (k) => m.delete(k) } }; };
+  const [choi, svg] = [phanTu(), phanTu()];
+  datDi(choi, svg, LV.dangDi('ech'));
+  assert.equal(choi.dataset.di, 'phong');
+  assert.equal(svg.dataset.di, 'phong');
+  assert.equal(choi.m.get('--di'), `${LV.dangDi('ech').chuKy}s`);
+  datDi(choi, svg, null);
+  assert.ok(!('di' in choi.dataset) && !('di' in svg.dataset) && !choi.m.has('--di'));
 });
 
 test('bảng dáng đi trong bản sao thuần là dữ liệu đơn giản', () => {

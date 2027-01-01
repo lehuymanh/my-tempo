@@ -137,6 +137,6 @@ Trước đây cả tám con dùng chung một kiểu bật nhảy 0,52 giây, c
 
 - **Bảng `DANG_DI`** (`js/domain/linh-vat.js`) là nguồn duy nhất của nhịp, vận tốc, tầm đi, thời gian nghỉ; `dangDi(con)` tra theo `loai`, không chép mã con. Vịt lạch bạch, mèo rón rén, chó lon ton, thỏ nhảy cóc, cánh cụt lắc lư, capybara thong thả, ếch phóng, gấu nặng nề. Loài lạ và con do công cụ tạo dùng dáng `hop` chung.
 - **Hình:** mỗi `assets/linh-vat/hinh/<mã>.css` có phần `[data-di]` ghi đè chân, thân, đầu của dáng `hop`; nhịp nhận qua `--di`. Khung báo thức không đổi (không có `data-di`).
-- **Đi tuần:** `chonTuan` chọn khoảng nhỏ quanh chỗ đứng, dừng trước nút và chữ; con vật đi, nghỉ, quay đầu vài lượt rồi mới sang việc khác. Dời ngang theo pha bước chân (`tocDi`), chỉ dừng khi chân chạm đất. Kéo, menu, rơi, nhảy, nấp thì bỏ lượt tuần.
+- **Đi tuần:** `chonTuan` chọn khoảng nhỏ quanh chỗ đứng, dừng trước nút và chữ; con vật đi, nghỉ, quay đầu vài lượt rồi mới sang việc khác. Mỗi lượt chia thành số bước nguyên (`chiaBuoc`), dời ngang theo pha bước chân (`quangDi`, tích phân của `tocDi`) nên bước cuối đáp đúng đích, không vọt quá khoảng dù máy giật khung. Kéo, menu, rơi, nhảy, nấp thì bỏ lượt tuần.
 - **Giới hạn cũ giữ nguyên:** chỉ đi ở mức Đầy đủ và cửa sổ từ 720 px; Nhẹ, Tắt, `prefers-reduced-motion` không dời chỗ (kể cả thẻ xem trước); Thi thật thì nấp hẳn.
 - **Xem trước:** tấm khung báo thức 8 cột nhưng số hàng mỗi con một khác, nên `.al-stage__art` dùng `800% auto`, không chép cứng số hàng.
