@@ -315,9 +315,9 @@
     return { id, title: clusterTitle(c.title) || DEFAULT_CLUSTER, pos: Number.isInteger(c.pos) && c.pos >= 0 ? c.pos : 0 };
   }
   /** Bài của cụm theo thứ tự (pos trùng nhau, do hai cửa sổ cùng sửa, thì giữ thứ tự lưu). */
-  const membersOf = (state, clusterId) => recs(state)
-    .filter((d) => { const c = clusterId && cleanCluster(d.cluster); return !!c && c.id === clusterId; })
-    .sort((a, b) => cleanCluster(a.cluster).pos - cleanCluster(b.cluster).pos);
+  const membersOf = (state, clusterId) => (clusterId ? recs(state) : [])
+    .map((d) => ({ d, c: cleanCluster(d.cluster) })).filter((x) => x.c && x.c.id === clusterId)
+    .sort((a, b) => a.c.pos - b.c.pos).map((x) => x.d);
   /** Ghi lại id, tên, vị trí 0…n−1 cho các bài theo đúng thứ tự `items` (chỉ đụng bản ghi thật sự đổi). */
   function writeCluster(items, id, title) {
     items.forEach((d, pos) => {
@@ -332,10 +332,25 @@
 
   /** Mọi cụm: [{ id, title, items: [bài theo thứ tự] }], theo thứ tự xuất hiện trong danh sách bài. */
   function clusters(state) {
-    const ids = [...new Set(recs(state).map((d) => (cleanCluster(d.cluster) || {}).id).filter(Boolean))];
-    return ids.map((id) => { const items = membersOf(state, id); return { id, title: cleanCluster(items[0].cluster).title, items }; });
+    const by = new Map();
+    for (const d of recs(state)) {
+      const c = cleanCluster(d.cluster);
+      if (!c) continue;
+      if (!by.has(c.id)) by.set(c.id, []);
+      by.get(c.id).push({ d, c });
+    }
+    return [...by].map(([id, l]) => { l.sort((a, b) => a.c.pos - b.c.pos); return { id, title: l[0].c.title, items: l.map((x) => x.d) }; });
   }
-  const getCluster = (state, clusterId) => clusters(state).find((c) => c.id === clusterId) || null;
+  function getCluster(state, clusterId) {
+    const items = membersOf(state, clusterId);
+    return items.length ? { id: clusterId, title: cleanCluster(items[0].cluster).title, items } : null;
+  }
+  /** Tra cụm theo id bài cho cả một lần vẽ: Map id bài → { id, title, at (từ 1), count }. Dựng một lần, đừng gọi cho từng dòng. */
+  function clusterIndex(state) {
+    const out = new Map();
+    for (const c of clusters(state)) c.items.forEach((d, k) => out.set(d.id, { id: c.id, title: c.title, at: k + 1, count: c.items.length }));
+    return out;
+  }
 
   /**
    * Đưa các bài `ids` (theo thứ tự đó) vào cụm: { id } của cụm đang có thì thêm vào cuối, không có thì tạo cụm mới tên `title`.
@@ -401,8 +416,8 @@
     return [...items.slice(at + 1), ...items.slice(0, at)].find((d) => !isFinished(d)) || null;
   }
   /** Tiến độ cả cụm: { lessons, lessonsDone, total, attempted, done, pct, next (bài đầu tiên chưa xong, hoặc null) }. */
-  function clusterProgress(state, clusterId) {
-    const items = membersOf(state, clusterId);
+  function clusterProgress(state, cluster) {
+    const items = isObj(cluster) ? cluster.items : membersOf(state, cluster);   // cụm đã dựng sẵn thì khỏi tìm lại
     const out = { lessons: items.length, lessonsDone: 0, total: 0, attempted: 0, done: 0, pct: 0, next: items.find((d) => !isFinished(d)) || null };
     for (const d of items) {
       const t = tally(d);
@@ -471,13 +486,26 @@
     return '';
   }
 
-  /** Ghi chú gắn câu và lỗi trong Sổ lỗi sai đi theo câu sang bài mới: where(id, i) → { id, i } hoặc null (không đổi). */
+  /**
+   * Ghi chú gắn câu, lỗi trong Sổ lỗi sai và câu ngữ cảnh của từ vựng đi theo câu sang bài mới:
+   * where(id, i) → { id, i, title } hoặc null (không đổi). Nhãn cùng dạng với ô ghi chú của màn chép (js/features/dictation.js).
+   */
   function moveRefs(state, where) {
     for (const n of Array.isArray(state.notes) ? state.notes : []) {
       const r = n && n.ref;
       if (!r || r.kind !== 'dictation') continue;
       const to = /^\d+$/.test(String(r.subId)) ? where(r.targetId, Number(r.subId)) : null;
-      if (to) n.ref = { ...r, targetId: to.id, subId: String(to.i), href: `#/dictation/${to.id}?i=${to.i}` };
+      if (!to) continue;
+      const tail = ` · Câu ${to.i + 1}`, label = `${String(to.title).replace(/\s+/g, ' ').trim().slice(0, 140 - tail.length)}${tail}`;
+      if (n.title && n.title === r.label) n.title = label;   // tên ghi chú tự đặt theo nhãn; tên người học đặt thì giữ
+      n.ref = { ...r, targetId: to.id, subId: String(to.i), label, href: `#/dictation/${to.id}?i=${to.i}` };
+    }
+    for (const v of Array.isArray(state.vocab) ? state.vocab : []) {
+      for (const x of Array.isArray(v && v.contexts) ? v.contexts : []) {
+        const from = x && x.source;
+        const to = isObj(from) && from.kind === 'dictation' && Number.isInteger(from.seg) ? where(from.id, from.seg) : null;
+        if (to) x.source = { ...from, id: to.id, seg: to.i, title: str(to.title, 160) };
+      }
     }
     for (const ex of Array.isArray(state.exercises) ? state.exercises : []) {
       for (const m of Array.isArray(ex.mistakes) ? ex.mistakes : []) {
@@ -529,7 +557,7 @@
     if (inOne && membersOf(state, c.id).length > items.length) rec.cluster = { ...c, pos: Math.min(...items.map((d) => cleanCluster(d.cluster).pos)) };
     Object.assign(rec, { createdAt: now(), updatedAt: now() });
     const gone = new Set(items.map((d) => d.id)), touched = new Set(items.map((d) => (cleanCluster(d.cluster) || {}).id).filter(Boolean));
-    moveRefs(state, (from, i) => (at.has(`${from}|${i}`) ? { id, i: at.get(`${from}|${i}`) } : null));
+    moveRefs(state, (from, i) => (at.has(`${from}|${i}`) ? { id, i: at.get(`${from}|${i}`), title: rec.title } : null));
     state.dictations = list(state).filter((d) => !gone.has(d.id));
     state.dictations.push(rec);
     for (const x of touched) renumber(state, x);
@@ -557,7 +585,7 @@
       };
       rec.segments.slice(c.from, c.from + c.count).forEach((s, k) => {
         const i = Array.isArray(src.idx) && Number.isInteger(src.idx[k]) ? src.idx[k] : k;
-        at.set(s.i, { id: old, i });
+        at.set(s.i, { id: old, i, title: d.title });
         d.segments.push({ ...copy(s), i });
         for (const key of ['overrides', 'progress']) if (isObj(rec[key]) && rec[key][s.i]) d[key][i] = copy(rec[key][s.i]);
       });
@@ -591,7 +619,7 @@
     SOURCE_KINDS, MEDIA_KINDS, LEVELS, YOUTUBE_ID,
     add, update, remove, get, setProgress, setOverride, dueSegments,
     cleanMedia, cleanSegments, isVideoPath, mediaPathOf, youtubeId,
-    cleanCluster, setCluster, clearCluster, clusters, getCluster, moveInCluster, renameCluster, nextInCluster, clusterProgress, suggestClusters,
+    cleanCluster, setCluster, clearCluster, clusters, getCluster, clusterIndex, moveInCluster, renameCluster, nextInCluster, clusterProgress, suggestClusters,
     mediaKey, commonTitle, chaptersOf, mergeProblem, merge, split, findMerged,
   };
 })(window.TA);

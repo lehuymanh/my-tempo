@@ -127,7 +127,7 @@
     return { rec, refined };
   }
 
-  function item(state, d, stale) {
+  function item(state, d, stale, cluster) {
     const p = E.progressOf(d);
     const due = D.dueSegments(state).filter((x) => x.dictation.id === d.id).length;
     const tts = d.media && d.media.kind === 'tts';
@@ -140,7 +140,7 @@
             ${d.contentOwned ? html`<span class="chip chip--info">${TA.icon('book')}Tài liệu lớp</span>` : html`<span class="chip chip--outline">Bạn tạo</span>`}
             <span>${(d.segments || []).length} câu</span>
             <span>· ${p.done}/${p.total} câu đạt</span>
-            ${ui() ? ui().chip(state, d) : ''}
+            ${ui() ? ui().chip(cluster) : ''}
             ${due ? html`<span class="chip chip--warn">${due} câu đến hạn</span>` : ''}
             ${stale ? html`<span class="chip chip--warn">Nghe nhầm băng</span>` : ''}
           </div>
@@ -161,9 +161,10 @@
   /** Cụm có bài trong buổi, gợi ý cụm, rồi từng bài; đang chọn nhiều thì mọi bài thành ô tick. */
   function lessons(state, s, list, bad) {
     const u = ui(), scope = scopeOf(s);
-    const rows = html`<div class="stack-sm">${list.map((d) => item(state, d, bad.has(d.id)))}</div>`;
+    if (u && u.picking(scope)) return html`${u.pickBar(state, list)}${u.pickRows(state, list)}`;
+    const index = D.clusterIndex(state);
+    const rows = html`<div class="stack-sm">${list.map((d) => item(state, d, bad.has(d.id), index.get(d.id)))}</div>`;
     if (!u) return rows;
-    if (u.picking(scope)) return html`${u.pickBar(state, list)}<div class="stack-sm">${list.map((d) => u.pickRow(state, d))}</div>`;
     const here = new Set(list.map((d) => d.cluster && d.cluster.id).filter(Boolean));
     return html`${u.cards(state, D.clusters(state).filter((c) => here.has(c.id)))}
       ${u.suggest(state, list)}

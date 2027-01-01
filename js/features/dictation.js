@@ -1075,7 +1075,7 @@
   function clusterCards(state, groups) {
     if (!groups.length) return '';
     return html`<section class="dict-clusters" aria-label="Các cụm bài"><div class="stack-sm">${groups.map((c) => {
-      const p = D.clusterProgress(state, c.id);
+      const p = D.clusterProgress(state, c);
       return html`<article class="card card--flat card--pad-sm dict-cluster">
         <span class="dict-item__icon" aria-hidden="true">${TA.icon('layers')}</span>
         <div class="dict-cluster__main">
@@ -1087,10 +1087,9 @@
       </article>`;
     })}</div></section>`;
   }
-  /** Nhãn "Tên cụm · bài 2/5" của một bài ('' khi không thuộc cụm). */
-  function clusterChip(state, d) {
-    const c = d.cluster && D.getCluster(state, d.cluster.id);
-    return c ? html`<a class="chip chip--outline dict-cluster-chip" href="${clusterHref(c.id)}">${TA.icon('layers')}<span class="truncate">${c.title}</span> · bài ${c.items.findIndex((x) => x.id === d.id) + 1}/${c.items.length}</a>` : '';
+  /** Nhãn "Tên cụm · bài 2/5" của một bài; c lấy từ D.clusterIndex (không thuộc cụm thì ''). */
+  function clusterChip(c) {
+    return c ? html`<a class="chip chip--outline dict-cluster-chip" href="${clusterHref(c.id)}">${TA.icon('layers')}<span class="truncate">${c.title}</span> · bài ${c.at}/${c.count}</a>` : '';
   }
   /** Màn giới thiệu: bài đang ở đâu trong cụm, sang bài trước, bài sau. */
   function clusterBar(state, rec) {
@@ -1098,7 +1097,7 @@
     if (!c) return '';
     const k = c.items.findIndex((x) => x.id === rec.id), prev = c.items[k - 1], next = c.items[k + 1];
     return html`<nav class="dict-cluster-bar" aria-label="Cụm bài">
-      ${clusterChip(state, rec)}<span class="spacer"></span>
+      ${clusterChip({ id: c.id, title: c.title, at: k + 1, count: c.items.length })}<span class="spacer"></span>
       ${prev ? html`<a class="btn btn--sm btn--ghost" href="#/dictation/${prev.id}" title="${prev.title}">${TA.icon('chevron-left')}Bài trước</a>` : ''}
       ${next ? html`<a class="btn btn--sm btn--ghost" href="#/dictation/${next.id}" title="${next.title}">Bài sau${TA.icon('chevron-right')}</a>` : ''}
     </nav>`;
@@ -1139,8 +1138,13 @@
       </div>
     </form>`;
   }
-  function pickRow(state, d) {
-    const p = E.progressOf(d), c = d.cluster && D.getCluster(state, d.cluster.id);
+  /** Các dòng tick; cụm của mọi bài tra từ một bảng dựng một lần. */
+  function pickRows(state, list) {
+    const index = D.clusterIndex(state);
+    return html`<div class="stack-sm">${list.map((d) => pickRow(d, index.get(d.id)))}</div>`;
+  }
+  function pickRow(d, c) {
+    const p = E.progressOf(d);
     return html`<label class="card card--flat card--pad-sm dict-item dict-pick-row">
       <input type="checkbox" data-pick-id="${d.id}"${attr('checked', pick.ids.has(d.id))}>
       <span class="dict-pick-row__text"><span class="dict-pick-row__title">${d.title}</span>
@@ -1152,7 +1156,7 @@
   function clusterPage(state, id) {
     const c = D.getCluster(state, id);
     if (!c) return V.empty({ icon: 'layers', title: 'Không tìm thấy cụm bài', text: 'Cụm đã được bỏ, hoặc không còn bài nào. Các bài chép vẫn ở trong danh sách.', actions: html`<a class="btn btn--primary" href="#/dictation">Danh sách bài chép</a>` });
-    const p = D.clusterProgress(state, id);
+    const p = D.clusterProgress(state, c);
     const ids = c.items.map((d) => d.id);
     return html`
       <nav class="crumbs"><a href="#/dictation">Chép chính tả</a>${TA.icon('chevron-right')}<span>Cụm bài</span></nav>
@@ -1308,7 +1312,7 @@
         <span class="dict-next__bar" aria-hidden="true"><span></span></span></p>
     </div>`;
   }
-  /** Đếm ngược chỉ chạy một lần mỗi lượt, khi chép hết hàng câu (không phải thoát giữa chừng, không phải lượt ôn); đụng vào trang là dừng. */
+  /** Đếm ngược chỉ chạy một lần mỗi lượt, khi chép hết hàng câu (không phải thoát giữa chừng, không phải lượt ôn); bấm chuột, nhấn phím hay chuyển tiêu điểm là dừng. */
   function mountNext(root, ctx, rec) {
     const box = root.querySelector('[data-next-count]');
     const next = nextLesson(TA.store.get(), rec);
@@ -1347,9 +1351,20 @@
     ctx.on('click', '[data-next-lesson]', go);
     ctx.on('change', '[data-auto-next]', (e, el) => { local.set(AUTO_KEY, el.checked ? '1' : '0'); });
     ctx.on('click', '*', (e) => { if (timer && !e.target.closest('[data-next-lesson]')) stop(true); });
-    const onKey = (e) => { if (e.key === 'Escape' && timer) { e.preventDefault(); stop(true); } };
-    document.addEventListener('keydown', onKey);
-    ctx.cleanup(() => { clearTimeout(timer); timer = 0; document.removeEventListener('keydown', onKey); });
+    if (!timer) return;
+    // Phím nào cũng dừng (Tab, mũi tên…): người dùng bàn phím không bị kéo đi giữa chừng. Gắn sau một nhịp để phím Enter vừa kết thúc
+    // lượt chép không tự dừng; giữ phím (repeat) không tính. Trình đọc màn hình chuyển tiêu điểm không qua phím: nghe focusin,
+    // sau khi router đặt xong tiêu điểm đầu trang.
+    const onKey = (e) => { if (!timer || e.repeat) return; if (e.key === 'Escape') e.preventDefault(); stop(true); };
+    const onFocus = () => { if (timer) stop(true); };
+    const arm = [setTimeout(() => document.addEventListener('keydown', onKey, true), 0), setTimeout(() => root.addEventListener('focusin', onFocus), 300)];
+    ctx.cleanup(() => {
+      clearTimeout(timer);
+      timer = 0;
+      arm.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey, true);
+      root.removeEventListener('focusin', onFocus);
+    });
   }
 
   // ---------- Danh sách mọi bài ----------
@@ -1380,7 +1395,7 @@
 
   /** Đang chọn nhiều: mọi bài thành ô tick. Không thì cụm ở trên, gợi ý cụm, rồi các bài chưa vào cụm nào. */
   function hubLists(state, list, due) {
-    if (picking(HUB)) return html`${pickBar(state, list)}<div class="stack-sm">${list.map((d) => pickRow(state, d))}</div>`;
+    if (picking(HUB)) return html`${pickBar(state, list)}${pickRows(state, list)}`;
     const groups = D.clusters(state);
     const loose = list.filter((d) => !d.cluster);
     return html`
@@ -2508,7 +2523,7 @@
   /** Cho kiểm thử (tools/tests/dictation.test.mjs) và tab buổi học. */
   TA.dictationPage = {
     startLesson, mergeLessons, splitLesson, begin, beginShadow, check, advance, runStats, logMistakes, marksToTimes, unfinished, playable, player, removeRecord, shiftAll, nudge,
-    clusterUi: { cards: clusterCards, suggest: suggestBox, picking, pickButton, pickBar, pickRow, chip: clusterChip, bind: bindClusters, reset: resetPick }, shield,
+    clusterUi: { cards: clusterCards, suggest: suggestBox, picking, pickButton, pickBar, pickRows, chip: clusterChip, bind: bindClusters, reset: resetPick }, shield,
     shadowOpen, revokeRecordings,
     get run() { return run; }, set run(v) { run = v; },
     setTyped(t) { if (run) run.typed = String(t); },

@@ -257,3 +257,67 @@ test('Tab buổi học: cụm, gợi ý và chọn nhiều dùng chung với tra
   m.fire('click', '[data-pick-open]', { pickOpen: `session:${ses.id}` });
   assert.match(m.out(), /data-pick-form/);
 });
+
+test('S1: getCluster, clusterIndex đúng thứ tự; vẽ 500 bài chỉ dựng bảng cụm vài lần, không theo từng dòng', () => {
+  const { T, st } = loadPage();
+  const state = st(), D = T.dictations;
+  const all = Array.from({ length: 500 }, (_, n) => vid(T, state, n, { count: 1 }));
+  for (let k = 0; k < 500; k += 5) D.setCluster(state, all.slice(k, k + 5).map((d) => d.id).reverse(), { title: `Cụm ${k}` });
+  const c = D.getCluster(state, all[7].cluster.id);
+  assert.deepEqual([c.title, c.items.map((d) => d.id).join()], ['Cụm 5', all.slice(5, 10).map((d) => d.id).reverse().join()]);
+  assert.equal(D.getCluster(state, 'khong-co'), null);
+  assert.equal(D.getCluster(state, ''), null);
+  assert.deepEqual(plain(D.clusterIndex(state).get(all[7].id)), { id: c.id, title: 'Cụm 5', at: 3, count: 5 });
+  // Đếm số lần đọc trường cluster thay vì đo giờ (máy chậm không làm trượt): O(n) mỗi lần vẽ
+  let reads = 0;
+  for (const d of state.dictations) { const v = d.cluster; Object.defineProperty(d, 'cluster', { enumerable: true, configurable: true, get() { reads += 1; return v; } }); }
+  const page = T.registry.pages().find((p) => p.id === 'dictations');
+  const m = mount(T, page, state);
+  assert.ok(reads <= 500 * 10, `danh sách đọc ${reads} lần`);
+  reads = 0;
+  m.fire('click', '[data-pick-open]', { pickOpen: 'hub' });
+  assert.match(text(m.out()), /cụm Cụm 5/);
+  assert.ok(reads <= 500 * 10, `chọn nhiều đọc ${reads} lần`);
+});
+
+test('S2, S3: gộp rồi tách thì nhãn ghi chú và câu ngữ cảnh của từ vựng theo bài, số câu mới; tên ghi chú tự đặt giữ nguyên', () => {
+  const { D, state, a, b, ids } = three();
+  const ref = (i) => ({ kind: 'dictation', targetId: b.id, subId: String(i), label: `${b.title} · Câu ${i + 1}`, href: `#/dictation/${b.id}?i=${i}` });
+  state.notes.push({ id: 'n1', title: ref(1).label, body: 'x', ref: ref(1) }, { id: 'n2', title: 'Tên tôi đặt', body: 'y', ref: ref(2) });
+  const other = { sentence: 'C.', source: { kind: 'exam', id: b.id, seg: 1 } };
+  const noSeg = { sentence: 'D.', source: { kind: 'dictation', id: b.id, title: b.title } };
+  state.vocab.push({ id: 'v1', word: 'part', contexts: [{ sentence: 'A.', source: { kind: 'dictation', id: b.id, title: b.title, seg: 1, start: 12, end: 13.5 } }, other, noSeg] }, { id: 'v2', word: 'x' });
+  const was = plain([state.notes, state.vocab]);
+
+  const m = D.merge(state, ids, { title: 'Cả video' });
+  assert.deepEqual(plain(state.notes.map((n) => [n.title, n.ref.label])), [['Cả video · Câu 5', 'Cả video · Câu 5'], ['Tên tôi đặt', 'Cả video · Câu 6']]);
+  const [x, y, z] = plain(state.vocab[0].contexts);
+  assert.deepEqual(x.source, { kind: 'dictation', id: m.id, title: 'Cả video', seg: 4, start: 12, end: 13.5 });
+  assert.deepEqual([y, z], plain([other, noSeg]), 'nguồn khác, nguồn không ghi số câu: giữ nguyên');
+
+  D.split(state, m.id);
+  assert.deepEqual(plain([state.notes, state.vocab]), was, 'tách lại thì như cũ');
+  D.merge(state, ids, { title: 'Dài '.repeat(50) });
+  assert.match(state.notes[0].ref.label, / · Câu 5$/);
+  assert.ok(state.notes[0].ref.label.length <= 140);
+});
+
+test('S4: đang đếm ngược mà nhấn phím bất kỳ hoặc chuyển tiêu điểm thì ở lại; Enter vừa kết thúc lượt và giữ phím không dừng nhầm', () => {
+  for (const [act, want] of [['Tab', false], ['ArrowDown', false], ['focus', false], ['same-enter', true], ['repeat', true], ['first-focus', true]]) {
+    const { T, D, state, a, b, ids, clock, doc } = three({ storage: new Map([['nhip-toeic:dictation-auto-next', '1']]), clock: true });
+    for (const d of state.dictations) d.media = { kind: 'audio', path: 'tai-lieu/s/a.mp3' };
+    D.setCluster(state, ids, { title: 'C' });
+    const P = T.dictationPage;
+    P.begin(a, 'all');
+    for (let k = 0; k < 20 && P.run.phase !== 'done'; k++) { P.setTyped(a.segments[P.run.queue[P.run.pos].i].text); P.check(a); P.advance(); }
+    const m = mount(T, T.registry.pages().find((p) => p.id === 'dictation'), state, { params: { id: a.id }, query: { i: '0' } });
+    if (act === 'same-enter') doc.key('Enter');       // cùng sự kiện đã vẽ màn kết quả
+    if (act === 'first-focus') m.root.emit('focusin');   // router đặt tiêu điểm đầu trang
+    clock.advance(1000);
+    if (act === 'repeat') doc.key('Enter', { repeat: true });
+    if (act === 'focus') m.root.emit('focusin');
+    if (act === 'Tab' || act === 'ArrowDown') doc.key(act);
+    clock.advance(2500);
+    assert.equal(m.nav.includes(`/dictation/${b.id}?i=0`), want, act);
+  }
+});

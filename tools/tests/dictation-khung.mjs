@@ -56,7 +56,7 @@ export function loadPage({ protocol = 'file:', storage = new Map(), realStore = 
     hidden: false, body: fakeEl('body'), documentElement: fakeEl('html'), activeElement: null, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
     createElement: (t) => fakeEl(t),
     addEventListener(e, fn) { if (e === 'keydown') keys.add(fn); }, removeEventListener(e, fn) { keys.delete(fn); },
-    key(k) { for (const fn of [...keys]) fn({ key: k, preventDefault() {}, stopPropagation() {}, target: doc.body }); },
+    key(k, more = {}) { for (const fn of [...keys]) fn({ key: k, ...more, preventDefault() {}, stopPropagation() {}, target: doc.body }); },
   };
   const window = { addEventListener() {}, TA_CONTENT: null };
   const RealDate = Date;
