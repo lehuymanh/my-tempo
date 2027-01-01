@@ -1232,20 +1232,33 @@
   /** Sự kiện của cụm, gợi ý, chọn nhiều; dùng chung cho danh sách, trang cụm, màn giới thiệu, tab buổi học. */
   function bindClusters(root, ctx, scope) {
     const draw = () => ctx.rerender();
+    /** Nút vừa bấm mất sau khi vẽ lại: đưa tiêu điểm tới phần tử đầu tiên tìm thấy, không để rơi về đầu trang. */
+    const focusOn = (...sels) => {
+      const box = root.isConnected ? root : document;
+      const el = sels.reduce((x, sel) => x || (sel && box.querySelector(sel)), null);
+      if (!el) return;
+      if (/^H\d$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
+      el.focus();
+    };
     const change = (fn) => { let r; TA.store.update((s) => { r = fn(s); }, { quiet: true }); return r; };
     const ids = () => [...pick.ids].filter((x) => D.get(TA.store.get(), x));
     ctx.on('click', '[data-lesson-start]', (e, b) => startLesson(ctx, b.dataset.lessonStart));
     ctx.on('click', '[data-suggest-make]', (e, b) => {
       const g = D.suggestClusters(TA.store.get()).find((x) => x.key === b.dataset.suggestMake);
       if (!g) { draw(); return; }
-      change((s) => { D.setCluster(s, g.ids, { title: g.title }); });
+      const made = change((s) => D.setCluster(s, g.ids, { title: g.title }).id);
       toast(`Đã tạo cụm “${g.title}” (${g.ids.length} bài)`, { type: 'ok', action: { label: 'Hoàn tác', run: () => { change((s) => { D.clearCluster(s, g.ids); }); if (root.isConnected) draw(); } } });
       draw();
+      focusOn(`.dict-cluster__title[href="${clusterHref(made)}"]`, '[data-pick-open]');
     });
-    ctx.on('click', '[data-suggest-off]', (e, b) => { local.set(SUGGEST_KEY, JSON.stringify([...hiddenSuggest(), b.dataset.suggestOff].slice(-200))); draw(); });
+    ctx.on('click', '[data-suggest-off]', (e, b) => {
+      local.set(SUGGEST_KEY, JSON.stringify([...hiddenSuggest(), b.dataset.suggestOff].slice(-200)));
+      draw();
+      focusOn('[data-suggest-off]', '.dict-loose__head .section-title', '[data-pick-open]');
+    });
     // Chọn nhiều
-    ctx.on('click', '[data-pick-open]', (e, b) => { resetPick(b.dataset.pickOpen); draw(); });
-    ctx.on('click', '[data-pick-close]', () => { resetPick(); draw(); });
+    ctx.on('click', '[data-pick-open]', (e, b) => { resetPick(b.dataset.pickOpen); draw(); focusOn('[data-pick-id]'); });
+    ctx.on('click', '[data-pick-close]', () => { resetPick(); draw(); focusOn('[data-pick-open]'); });
     ctx.on('change', '[data-pick-id]', (e, el) => { if (el.checked) pick.ids.add(el.dataset.pickId); else pick.ids.delete(el.dataset.pickId); draw(); });
     ctx.on('input', '[data-pick-title]', (e, el) => { pick.title = el.value; });
     ctx.on('change', '[data-pick-into]', (e, el) => { pick.into = el.value; draw(); });
@@ -1276,6 +1289,9 @@
       change((s) => { D.clearCluster(s, id); });
       toast(`Đã bỏ “${d.title}” khỏi cụm, bài vẫn còn trong danh sách`, { action: { label: 'Hoàn tác', run: () => { change((s) => { D.clearCluster(s, order); D.setCluster(s, order, { id: c.id, title: c.title }); }); if (root.isConnected) draw(); } } });
       draw();
+      // Bài kế lên đúng chỗ bài vừa bỏ; bỏ bài cuối thì về bài trước; hết cụm thì nút của trang trống
+      const k = order.indexOf(id), near = order[k + 1] || order[k - 1];
+      focusOn(near && `[data-cluster-drop="${near}"]`, '.dict-cluster-name', '.empty a');
     });
     ctx.on('click', '[data-rename-open]', (e, b) => { renaming = b.dataset.renameOpen; draw(); const t = root.querySelector('#dict-cluster-name'); if (t) { t.focus(); t.select(); } });
     const endRename = () => { renaming = ''; draw(); const b = root.querySelector('[data-rename-open]'); if (b) b.focus(); };
