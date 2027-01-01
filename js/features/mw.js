@@ -28,6 +28,20 @@
   const EXT_KEYS = Object.keys(EXT_SITES);
   const DICT_SITE_KEYS = ['mw', 'learners', 'cambridge', 'cambridgeEn', 'oxford'];
   const DICT_SITE_KEY = 'nhip-toeic:dict-site';
+  const NEWS_SITES = {
+    gnews: { name: 'Google News', short: 'Google News', group: 'Tổng hợp', base: 'https://news.google.com/search?q=', suffix: '&hl=en-US&gl=US&ceid=US%3Aen' },
+    voa: { name: 'VOA Learning English', short: 'VOA Learning', group: 'Học tập · PD', base: 'https://learningenglish.voanews.com/s?k=' },
+    bbc: { name: 'BBC News', short: 'BBC News', group: 'Quốc tế', base: 'https://www.bbc.co.uk/search?q=' },
+    bbcLearn: { name: 'BBC Learning English', short: 'BBC Learning', group: 'Học tập', base: 'https://www.bbc.co.uk/learningenglish/english/search?q=' },
+    guardian: { name: 'The Guardian', short: 'The Guardian', group: 'Kinh doanh', base: 'https://www.theguardian.com/search?q=' },
+    globalVoices: { name: 'Global Voices', short: 'Global Voices', group: 'CC BY 3.0', base: 'https://globalvoices.org/?s=' },
+    dw: { name: 'DW (Deutsche Welle)', short: 'DW', group: 'Quốc tế', base: 'https://www.dw.com/search/?searchNavigationId=9097&languageCode=en&item=' },
+    aljazeera: { name: 'Al Jazeera', short: 'Al Jazeera', group: 'Quốc tế', base: 'https://www.aljazeera.com/search/' },
+    france24: { name: 'France 24', short: 'France 24', group: 'Quốc tế', base: 'https://www.france24.com/en/search?q=' },
+    nikkei: { name: 'Nikkei Asia (trả phí)', short: 'Nikkei Asia', group: 'Kinh doanh', paywall: true, base: 'https://asia.nikkei.com/search?query=' },
+  };
+  const NEWS_SITE_KEYS = Object.keys(NEWS_SITES);
+  const NEWS_SITE_KEY = 'nhip-toeic:news-site';
   const MAX_LEN = 60;          // số ký tự tối đa của từ hoặc cụm từ tra
   const MAX_WORDS = 4;         // bôi đen tối đa bấy nhiêu từ thì mới hiện biểu tượng
   const POS_KEY = 'nhip-toeic:mw-pos';
@@ -78,6 +92,15 @@
     const cfg = EXT_SITES[site];
     const slug = cfg.sep ? word.toLowerCase().replace(/\s+/g, cfg.sep) : word;
     return `${cfg.base}${encodeURIComponent(slug)}${cfg.suffix || ''}`;
+  }
+
+  /** Địa chỉ tìm bài báo theo từ khoá cho NEWS_SITES (gốc cố định + encodeURIComponent); sai nguồn hoặc từ thì ''. */
+  function newsUrlFor(site, raw) {
+    if (!NEWS_SITE_KEYS.includes(site)) return '';
+    const word = clean(raw);
+    if (!word) return '';
+    const cfg = NEWS_SITES[site];
+    return `${cfg.base}${encodeURIComponent(word)}${cfg.suffix || ''}`;
   }
 
   /**
@@ -170,6 +193,23 @@
   let memPos = null;       // bản trong trang khi localStorage bị chặn
   let memRecent = [];
   let memPrefSite = '';
+  let memPrefNews = '';
+
+  function preferredNewsSite() {
+    try {
+      const saved = localStorage.getItem(NEWS_SITE_KEY);
+      if (saved && NEWS_SITE_KEYS.includes(saved)) return saved;
+    } catch { /* file:// hoặc chặn */ }
+    if (memPrefNews && NEWS_SITE_KEYS.includes(memPrefNews)) return memPrefNews;
+    return 'gnews';
+  }
+
+  function setPreferredNewsSite(site) {
+    if (!NEWS_SITE_KEYS.includes(site)) return false;
+    memPrefNews = site;
+    try { localStorage.setItem(NEWS_SITE_KEY, site); } catch { /* bỏ qua */ }
+    return true;
+  }
 
   function preferredSite() {
     try {
@@ -198,6 +238,36 @@
       });
     }
     if (ui.title && EXT_SITES[cur]) ui.title.textContent = `Tra nhanh · ${EXT_SITES[cur].short || EXT_SITES[cur].name}`;
+  }
+
+  /** Mở đúng 1 nguồn báo trong cùng cửa sổ nhỏ 'nhip-dict' (không mở đồng loạt nhiều popup). */
+  function openNews(site, raw, opts = {}) {
+    const key = NEWS_SITE_KEYS.includes(site) ? site : preferredNewsSite();
+    const word = clean(raw);
+    if (!word) {
+      if (!opts.quiet) TA.ui.toast(MSG_BAD, { type: 'info' });
+      return false;
+    }
+    if (locked()) { notifyLocked(); return false; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      TA.ui.toast(`Đang không có kết nối mạng — mở ${NEWS_SITES[key].short} cần Internet.`, { type: 'info', timeout: 6000 });
+      return false;
+    }
+    const url = newsUrlFor(key, word);
+    if (!url) return false;
+    let w = null;
+    try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
+    if (w && !w.closed) {
+      popupWin = w;
+      popupMeta = { site: key, word, name: NEWS_SITES[key].name, kind: 'news' };
+      try { w.focus(); } catch { /* bỏ qua */ }
+      return true;
+    }
+    openTab(url);
+    TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${NEWS_SITES[key].name}).`, {
+      type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
+    });
+    return true;
   }
 
   /** Mở đúng 1 cửa sổ popup duy nhất của từ điển người học đã chọn (không bao giờ mở nhiều popup). */
@@ -878,10 +948,10 @@
   }
 
   TA.mw = {
-    SITES, EXT_SITES, DICT_SITE_KEYS, WIN_NAME, DICT_WIN_NAME, POPUP, SIDE_POPUP,
-    clean, urlFor, urlForSite, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures, popupFeaturesFor,
-    settings, preferredSite, setPreferredSite, locked, loadPos, savePos, recent: readRecent,
-    open, openSite, openPreferred, hasPopup, popupInfo, closePopup, openBox, closeBox, isOpen, sync, pickWord, button, row,
+    SITES, EXT_SITES, NEWS_SITES, DICT_SITE_KEYS, NEWS_SITE_KEYS, WIN_NAME, DICT_WIN_NAME, POPUP, SIDE_POPUP,
+    clean, urlFor, urlForSite, newsUrlFor, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures, popupFeaturesFor,
+    settings, preferredSite, setPreferredSite, preferredNewsSite, setPreferredNewsSite, locked, loadPos, savePos, recent: readRecent,
+    open, openSite, openNews, openPreferred, hasPopup, popupInfo, closePopup, openBox, closeBox, isOpen, sync, pickWord, button, row,
     ui: () => ui,
   };
 })(window.TA);

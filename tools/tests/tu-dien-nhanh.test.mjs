@@ -238,3 +238,37 @@ test('lookup.highlightWord và gatherExcerpts: thoát HTML an toàn và gom ngu�
   assert.ok(list.some((x) => x.en === 'Keep the budget realistic.'));
   assert.ok(list.some((x) => x.en === 'The annual budget was approved yesterday.'));
 });
+
+test('mw.NEWS_SITES & openNews: đủ 10 nguồn báo, gắn nhãn paywall cho Nikkei, chỉ mở 1 popup nhip-dict và lưu nguồn ưa thích', () => {
+  const opened = [];
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        opened.push({ url, name, features });
+        return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  assert.deepEqual([...TA.mw.NEWS_SITE_KEYS], ['gnews', 'voa', 'bbc', 'bbcLearn', 'guardian', 'globalVoices', 'dw', 'aljazeera', 'france24', 'nikkei']);
+  assert.equal(TA.mw.NEWS_SITES.nikkei.paywall, true);
+  assert.match(TA.mw.NEWS_SITES.nikkei.name, /trả phí/);
+  assert.equal(TA.mw.preferredNewsSite(), 'gnews');
+  assert.equal(TA.mw.setPreferredNewsSite('voa'), true);
+  assert.equal(TA.mw.preferredNewsSite(), 'voa');
+  assert.equal(TA.mw.setPreferredNewsSite('evil'), false);
+  assert.equal(TA.mw.preferredNewsSite(), 'voa');
+
+  assert.equal(TA.mw.newsUrlFor('gnews', 'supply chain'), 'https://news.google.com/search?q=supply%20chain&hl=en-US&gl=US&ceid=US%3Aen');
+  assert.equal(TA.mw.newsUrlFor('voa', 'https://evil.com'), '');
+
+  assert.equal(TA.mw.openNews('gnews', 'reimburse'), true);
+  assert.equal(TA.mw.openNews('bbc', 'reimburse'), true);
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0].name, 'nhip-dict');
+  assert.equal(opened[1].name, 'nhip-dict');
+  assert.equal(TA.mw.closePopup(), true);
+});

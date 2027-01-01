@@ -185,13 +185,53 @@
     </div>`;
   }
 
+  function renderNewsBar(s, head) {
+    if (!TA.mw || !TA.mw.NEWS_SITES || locked()) return '';
+    const keys = TA.mw.NEWS_SITE_KEYS || Object.keys(TA.mw.NEWS_SITES);
+    const cur = TA.mw.preferredNewsSite ? TA.mw.preferredNewsSite() : 'gnews';
+    const curInfo = TA.mw.NEWS_SITES[cur] || {};
+    return html`<div class="lk-news-bar" role="group" aria-label="Tìm câu báo thật">
+      <div class="lk-news-bar__row">
+        <label class="sr-only" for="lk-news-select">Chọn nguồn báo</label>
+        <select class="input input--sm lk-news-select" id="lk-news-select" data-lk-news-select title="Chọn 1 nguồn báo tiếng Anh để tìm từ “${head}”">
+          ${keys.map((k) => {
+            const cfg = TA.mw.NEWS_SITES[k];
+            return html`<option value="${k}"${k === cur ? ' selected' : ''}>${cfg.name}${cfg.group ? ` · ${cfg.group}` : ''}</option>`;
+          })}
+        </select>
+        <button type="button" class="btn btn--sm" data-lk-open-news data-news-word="${head}" title="Chỉ mở đúng 1 cửa sổ nhỏ cạnh app (nhip-dict) để tìm “${head}” trên ${curInfo.name || 'báo'}">${TA.icon('link', { size: 14 })}<span>Mở</span></button>
+        <button type="button" class="btn btn--ghost btn--sm" data-lk-news-paste-toggle aria-expanded="${!!s.newsPasteOpen}" title="Dán đoạn báo hay bạn vừa chép để đọc &amp; lưu làm ví dụ (nhãn: nguoi-hoc)">${TA.icon('clipboard', { size: 14 })}<span>Dán đoạn báo</span></button>
+      </div>
+      ${s.newsPasteOpen ? html`<div class="lk-news-paste">
+        <label class="lk__field"><span>Đoạn báo (≤ 1.200 ký tự)</span>
+          <textarea class="input input--sm" rows="3" maxlength="1200" lang="en" data-lk-news-field="text" placeholder="Dán câu hoặc đoạn báo chứa “${head}”…">${(s.newsDraft && s.newsDraft.text) || ''}</textarea>
+        </label>
+        <div class="lk-draft__row">
+          <label class="lk__field"><span>Tên báo</span>
+            <input class="input input--sm" maxlength="80" data-lk-news-field="outlet" value="${(s.newsDraft && s.newsDraft.outlet) || (curInfo.short || '')}" placeholder="vd. VOA Learning English">
+          </label>
+          <label class="lk__field"><span>Link gốc (https)</span>
+            <input class="input input--sm" type="url" inputmode="url" data-lk-news-field="url" value="${(s.newsDraft && s.newsDraft.url) || ''}" placeholder="https://…">
+          </label>
+        </div>
+        <div class="lk__actions">
+          <button type="button" class="btn btn--primary btn--sm" data-lk-news-save>Lưu đoạn báo</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-lk-news-cancel>Huỷ</button>
+        </div>
+      </div>` : ''}
+    </div>`;
+  }
+
   function renderReader(s, state, data) {
-    const list = gatherExcerpts(state, data);
-    if (!list.length) return html`<div class="lk-reader"><p class="lk__note">Chưa có ví dụ thật offline cho “${data.head}”. Bạn có thể dán đoạn báo ở mục Câu trích bên dưới.</p></div>`;
+    const localEx = (s.localExcerpts || []).filter((x) => x && x.en);
+    const list = [...localEx, ...gatherExcerpts(state, data)].slice(0, 12);
+    const newsBar = renderNewsBar(s, data.head);
+    if (!list.length) return html`<div class="lk-reader">${newsBar}<p class="lk__note">Chưa có ví dụ thật offline cho “${data.head}”. Chọn nguồn báo ở trên để tìm, rồi bấm “Dán đoạn báo” để lưu lại.</p></div>`;
     const active = s.readerIdx != null && list[s.readerIdx] ? list[s.readerIdx] : null;
     if (active) {
       const safe = TA.util.safeUrl(active.url || '');
       return html`<article class="lk-reader lk-reader--card" aria-label="Đoạn trích ví dụ">
+        ${newsBar}
         <div class="lk-reader__head">
           <span class="lk-reader__outlet">${active.outlet}${active.date ? ` · ${active.date}` : ''}</span>
           <button type="button" class="link-btn" data-lk-reader-back>Danh sách</button>
@@ -206,11 +246,12 @@
       </article>`;
     }
     return html`<div class="lk-reader" aria-label="Ví dụ thật offline">
-      <p class="de-label">Ví dụ thật offline (${list.length})</p>
+      ${newsBar}
+      <p class="de-label">Ví dụ thật (${list.length})</p>
       <ul class="lk-reader__list">${list.map((it, i) => html`<li>
         <button type="button" class="lk-reader__item" data-lk-reader-pick="${i}">
           <span class="lk-reader__snippet" lang="en">${it.en.length > 120 ? `${it.en.slice(0, 117)}…` : it.en}</span>
-          <span class="lk__dim">${it.outlet}${it.date ? ` · ${it.date}` : ''}</span>
+          <span class="lk__dim">${it.outlet}${it.date ? ` · ${it.date}` : ''}${it.license ? ` · ${it.license}` : ''}</span>
         </button>
       </li>`)}</ul>
     </div>`;
@@ -571,12 +612,60 @@
     }
     if (hit('[data-lk-paste-cancel]')) { st.pasteBox = false; st.pasteRaw = ''; draw(); return; }
     if (hit('[data-lk-reader-toggle]')) { st.readerOpen = !st.readerOpen; st.readerIdx = null; draw(); return; }
+    if (hit('[data-lk-open-news]')) {
+      const b = hit('[data-lk-open-news]');
+      const sel = box && box.querySelector('[data-lk-news-select]');
+      const site = (sel && sel.value) || (TA.mw && TA.mw.preferredNewsSite ? TA.mw.preferredNewsSite() : 'gnews');
+      if (TA.mw && TA.mw.setPreferredNewsSite) TA.mw.setPreferredNewsSite(site);
+      if (TA.mw && TA.mw.openNews) TA.mw.openNews(site, b.dataset.newsWord || (st.panel.model() && st.panel.model().head) || st.picked.word);
+      draw();
+      return;
+    }
+    if (hit('[data-lk-news-paste-toggle]')) {
+      st.newsPasteOpen = !st.newsPasteOpen;
+      if (st.newsPasteOpen && !st.newsDraft) {
+        const cur = TA.mw && TA.mw.preferredNewsSite ? TA.mw.preferredNewsSite() : 'gnews';
+        const info = TA.mw && TA.mw.NEWS_SITES && TA.mw.NEWS_SITES[cur];
+        st.newsDraft = { text: '', outlet: (info && info.short) || '', url: '' };
+      }
+      draw();
+      return;
+    }
+    if (hit('[data-lk-news-cancel]')) { st.newsPasteOpen = false; st.newsDraft = null; draw(); return; }
+    if (hit('[data-lk-news-save]')) {
+      const d = st.newsDraft || {};
+      const en = clean(d.text).slice(0, 1200);
+      if (!en) { toast('Hãy dán đoạn báo tiếng Anh trước đã.', { type: 'info' }); return; }
+      const urlRaw = clean(d.url);
+      if (urlRaw && (!/^https:\/\/[^\s]+$/i.test(urlRaw) || !TA.util.normalizeLink(urlRaw).ok)) {
+        toast('Link báo phải bắt đầu bằng https://', { type: 'info' }); return;
+      }
+      const outlet = clean(d.outlet).slice(0, 80) || 'Báo (bạn dán)';
+      const item = { en, vi: '', outlet, date: TA.util.todayISO(), license: 'nguoi-hoc', kind: 'press', url: urlRaw };
+      (st.localExcerpts ||= []).unshift(item);
+      const card = current(st);
+      if (card) {
+        TA.store.update((state) => {
+          const live = state.vocab.find((v) => v.id === card.id);
+          if (!live) return;
+          TA.vocab.addContext(live, { sentence: en.slice(0, 260), confirmed: true, source: { kind: 'press', origin: 'pasted', outlet, ...(urlRaw ? { url: urlRaw } : {}), published: item.date, license: 'nguoi-hoc' } });
+          if (!live.example) TA.vocab.update(state, live.id, { example: en.slice(0, 260) });
+        });
+      }
+      (st.draft ||= {}).example = st.draft.example || en.slice(0, 260);
+      st.newsPasteOpen = false;
+      st.newsDraft = null;
+      st.readerIdx = 0;
+      draw();
+      toast(card ? 'Đã lưu đoạn báo vào thẻ và ô ví dụ.' : 'Đã thêm đoạn báo để đọc & dùng làm ví dụ (nhãn: nguoi-hoc).');
+      return;
+    }
     if (hit('[data-lk-reader-pick]')) { st.readerIdx = Number(hit('[data-lk-reader-pick]').dataset.lkReaderPick); draw(); return; }
     if (hit('[data-lk-reader-back]')) { st.readerIdx = null; draw(); return; }
     if (hit('[data-lk-reader-use]')) {
-      const list = gatherExcerpts(TA.store.get(), st.panel.model());
+      const list = [...(st.localExcerpts || []), ...gatherExcerpts(TA.store.get(), st.panel.model())];
       const item = list[Number(hit('[data-lk-reader-use]').dataset.lkReaderUse)];
-      if (item) { (st.draft ||= {}).example = item.en; st.readerOpen = false; st.readerIdx = null; draw(); toast('Đã đưa câu vào ô ví dụ'); }
+      if (item) { (st.draft ||= {}).example = item.en.slice(0, 260); st.readerOpen = false; st.readerIdx = null; draw(); toast('Đã đưa câu vào ô ví dụ'); }
       return;
     }
     if (hit('[data-lk-also]')) { open({ ...st.picked, word: hit('[data-lk-also]').dataset.lkAlso, returnFocus: st.returnFocus, returnKey: st.returnKey }); return; }
@@ -713,6 +802,7 @@
       if (t.hasAttribute && t.hasAttribute('data-lk-vi')) st.userVi = t.value;
       else if (t.hasAttribute && t.hasAttribute('data-lk-search-input')) st.searchText = t.value;
       else if (t.hasAttribute && t.hasAttribute('data-lk-paste-input')) st.pasteRaw = t.value;
+      else if (t.dataset && t.dataset.lkNewsField) { (st.newsDraft ||= {})[t.dataset.lkNewsField] = t.value; }
       else if (t.dataset && t.dataset.lkDraft) {
         (st.draft ||= {})[t.dataset.lkDraft] = t.value;
         if (t.dataset.lkDraft === 'meaning') st.userVi = t.value;
@@ -724,6 +814,10 @@
         if (TA.mw && TA.mw.setPreferredSite) TA.mw.setPreferredSite(e.target.value);
         return;
       }
+      if (e.target.hasAttribute && e.target.hasAttribute('data-lk-news-select')) {
+        if (TA.mw && TA.mw.setPreferredNewsSite) TA.mw.setPreferredNewsSite(e.target.value);
+        return;
+      }
       if (!e.target.dataset || !e.target.dataset.lkDraft) return;
       (st.draft ||= {})[e.target.dataset.lkDraft] = e.target.value;
     });
@@ -733,7 +827,7 @@
     const mine = st = {
       hash: location.hash, picked: { ...picked, word }, sentence, blank: !!picked.blank || (!sentence && !!clean(picked.sentence)),
       sessionId: picked.sessionId || null, source: sourceOf(picked.sessionId), rect: picked.rect || null, returnFocus, returnKey,
-      quick: !!picked.quick, searchText: word, draft: null, pasteBox: false, pasteRaw: '', pasteSrc: '', readerOpen: false, readerIdx: null,
+      quick: !!picked.quick, searchText: word, draft: null, pasteBox: false, pasteRaw: '', pasteSrc: '', readerOpen: false, readerIdx: null, newsPasteOpen: false, newsDraft: null, localExcerpts: [],
       userVi: '', saved: null, loading: true, remote: null, net: null, online: false, colloc: [],
       panel: E.panel({ mode: 'lookup', redraw: () => { if (st === mine) draw(); } }),
     };
