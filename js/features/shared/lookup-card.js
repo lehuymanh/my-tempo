@@ -570,7 +570,11 @@
     if (!st) return;
     // Phím trong ô tra không chạy tiếp xuống màn đang mở (R, Enter, 1–3 của màn ôn)
     if (!e.ctrlKey && !e.metaKey && !e.altKey) e.stopPropagation();
-    if (st.panel.tabKey(e)) { e.preventDefault(); return; }
+    if (st.empty) {
+      if (e.key === 'Escape') { e.preventDefault(); close({ restore: true }); }
+      return;
+    }
+    if (st.panel && st.panel.tabKey(e)) { e.preventDefault(); return; }
     // Enter trong ô dán câu lưu câu, không lưu thẻ
     const t = e.target || {};
     if (e.key === 'Enter' && t.dataset && t.dataset.deField && t.tagName === 'INPUT') {
@@ -899,8 +903,11 @@
   async function openQuick(word, opts = {}) {
     const picked = clean(word) || (TA.mw && TA.mw.pickWord ? TA.mw.pickWord() : '') || '';
     if (picked) return open({ ...opts, word: picked, quick: true });
-    // Không tự rơi về từ cứng 'agenda': mở ngăn kéo trống để người học tự gõ
+    // Không tự rơi về từ cứng 'agenda': mở ngăn kéo trống kèm st tối thiểu (Esc, stopPropagation, route:change, exam-lock, MutationObserver)
     if (locked() || typeof document === 'undefined' || !document.body) return;
+    const returnFocus = opts.returnFocus || document.activeElement;
+    const main = document.getElementById('app-main');
+    const returnKey = opts.returnKey || (main && TA.router && TA.router.focusKey ? TA.router.focusKey(returnFocus, main) : null);
     close();
     box = document.createElement('div');
     box.className = 'lk lk--drawer';
@@ -915,7 +922,7 @@
       e.preventDefault();
       const inp = box && box.querySelector('[data-lk-search-input]');
       const next = clean(inp ? inp.value : '');
-      if (next) open({ word: next, quick: true });
+      if (next) open({ word: next, quick: true, returnFocus, returnKey });
     });
     box.innerHTML = String(html`<div class="lk__head"><h2 class="lk__word" id="lk-title">Tra nhanh <span class="chip chip--outline lk-badge">Tra nhanh</span></h2>${closeBtn()}</div>
       <form class="lk-search" data-lk-search-form novalidate>
@@ -925,6 +932,11 @@
       <p class="lk__note">Gõ một từ hoặc cụm từ tiếng Anh rồi nhấn Enter để tra offline, mở MW/Cambridge/Oxford hoặc tìm câu báo thật.</p>`);
     document.body.appendChild(box);
     if (document.body.classList) document.body.classList.add('lk-open');
+    st = { hash: location.hash, empty: true, quick: true, picked: { word: '' }, searchText: '', returnFocus, returnKey, panel: null, loading: false };
+    if (typeof MutationObserver === 'function') {
+      watcher = new MutationObserver(() => { if (document.querySelector('.panel, dialog[open], .palette')) close(); });
+      watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
     const inp = box.querySelector('[data-lk-search-input]');
     if (inp && inp.focus) inp.focus({ preventScroll: true });
   }

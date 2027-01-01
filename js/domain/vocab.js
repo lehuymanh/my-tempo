@@ -1042,18 +1042,22 @@
   ];
   // Chỉ lọc các dòng NHÃN đứng riêng (whole-line) — không lọc "used to...", "usually...", "American companies..."
   const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|cambridge|oxford|merriam-webster|©|copyright|learner'?s dictionary|english[–-]vietnamese|lưu từ|phát âm|nghe phát âm|xem thêm|từ đồng nghĩa|ví dụ thêm)$/i;
-  const PASTE_NOISE_PREFIX = /^(?:definition of|meaning of|định nghĩa của|jump to|©\s*\d{4})\b/i;
+  const PASTE_NOISE_PREFIX = /^(?:©|copyright\b|definition of\b|meaning of\b|định nghĩa của\b|jump to\b|(?:synonyms?|antonyms?|related(?:\s+words?)?|compare|word\s+famil(?:y|ies)|word\s+forms?|opposites?|see\s+also|more\s+examples?)\s*:)/i;
   const VI_DIAC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
-  // Chỉ nhận IPA có ký tự chữ/phiên âm thực sự, loại bỏ ngày tháng (12/5/2024), phân số, URL
+  // Chỉ nhận IPA có ký tự chữ/phiên âm thực sự, loại bỏ ngày tháng (12/5/2024), phân số, URL và "and/or/but"
   const IPA_VALID = /[a-zæɑɒɔəɜɛɪʊʌʃʒθðŋˈˌːɝɾ]/i;
+  const IPA_SPECIAL = /[ˈˌːəɜɪʊæɑɒɔɛʌʃʒθðŋɝɾ]/;
+  const IPA_CONJ = /^(?:and|or|nor|but|yes|no|he|she|his|her|him|the|a|an|to|of|in|on|at|by|for|with|and\s+or)$/i;
 
   function extractIpa(cleaned) {
-    const slashAll = cleaned.matchAll(/\/([^/\n\\]{1,46})\//g);
+    // Biên không phải chữ/số quanh cặp /…/ để "and/or/but" không khớp "/or/"
+    const slashAll = cleaned.matchAll(/(?<![\p{L}\p{N}])\/([^/\n\\]{1,46})\/(?![\p{L}\p{N}])/gu);
     for (const m of slashAll) {
       const v = m[1].trim();
       if (!v || /https?:|www\.|\.com/i.test(v)) continue;
       if (/^[\d\s.,:-]+$/.test(v)) continue; // bỏ "12/5/2024" hoặc "3/4"
-      if (/\d/.test(v) && !/[ˈˌːəɜɪʊæɑɔʃʒθðŋ]/.test(v)) continue;
+      if (/\d/.test(v) && !IPA_SPECIAL.test(v)) continue;
+      if (IPA_CONJ.test(v) && !IPA_SPECIAL.test(v)) continue;
       if (IPA_VALID.test(v)) return `/${v}/`;
     }
     const mw = cleaned.match(/\\([^\\\n]{1,46})\\/);
@@ -1111,7 +1115,7 @@
         .trim();
       if (!stripped) continue;
       if (out.word && sameWord(stripped, out.word)) continue;
-      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|phrasal verb|danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|cụm động từ|n|v|adj|adv|prep|conj|vt|vi)\.?$/i.test(stripped)) continue;
+      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|determiner|interjection|phrasal verb|danh từ|động từ|tính từ|trạng từ|phó từ|giới từ|liên từ|đại từ|thán từ|từ hạn định|phụ từ|mạo từ|cụm động từ|n|v|adj|adv|prep|conj|pron|det|int|interj|vt|vi)\.?$/i.test(stripped)) continue;
       if (/^\[(?:C|U|T|I|S|plural)(?:\s*,\s*[CUTIS])?\]$/i.test(stripped)) continue;
 
       // Dòng có dấu tiếng Việt → ưu tiên làm nghĩa tiếng Việt

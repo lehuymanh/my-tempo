@@ -325,3 +325,103 @@ test('Hồi quy review #29: đủ 7 MUST-FIX + IPA ngày tháng + chọn câu ch
   const para = `${'A'.repeat(280)}. The final budget was approved unanimously. More text follows here.`;
   assert.equal(TA.lookup.bestSentenceFor(para, 'budget'), 'The final budget was approved unanimously.');
 });
+
+test('Hồi quy review #31: ngăn kéo rỗng Escape/route:change/exam-lock, lọc copyright/Synonyms, POS đầy đủ, IPA and/or/but, #3 click, #6 search sạch, #7 không bịa published', async () => {
+  const busHandlers = {};
+  const fakeDoc = {
+    body: {
+      children: [],
+      classList: { add() {}, remove() {} },
+      appendChild(el) { this.children.push(el); return el; },
+      removeChild(el) { this.children = this.children.filter((x) => x !== el); },
+      querySelectorAll() { return []; },
+    },
+    activeElement: null,
+    listeners: {},
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+    querySelector() { return null; },
+    getElementById() { return null; },
+    createElement(tag) {
+      const node = {
+        tagName: tag.toUpperCase(),
+        style: { setProperty() {}, removeProperty() {} },
+        classList: { add() {}, remove() {}, contains: () => false },
+        attrs: {}, dataset: {}, children: [], textContent: '', innerHTML: '', className: '', hidden: false,
+        handlers: {},
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        removeAttribute(k) { delete this.attrs[k]; },
+        hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+        appendChild(c) { this.children.push(c); return c; },
+        remove() { this.removed = true; },
+        addEventListener(ev, fn) { (this.handlers[ev] ||= []).push(fn); },
+        click() { this.clicks = (this.clicks || 0) + 1; },
+        focus() {}, select() {}, contains: () => false,
+        matches(sel) { return sel === '[data-lk-search-form]' && this.attrs['data-lk-search-form'] !== undefined; },
+        closest() { return null; },
+        querySelector(sel) {
+          if (sel === '[data-lk-search-input]') return this._inp ||= { value: 'invoice', focus() {}, dataset: {}, hasAttribute: (a) => a === 'data-lk-search-input' };
+          return null;
+        },
+        querySelectorAll() { return []; },
+      };
+      return node;
+    },
+  };
+  const loc = { hash: '#/vocab' };
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: { document: fakeDoc, location: loc },
+    globals: { document: fakeDoc, location: loc },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+  const origOn = TA.bus.on;
+  TA.bus.on = (ev, fn) => { (busHandlers[ev] ||= []).push(fn); return origOn(ev, fn); };
+
+  // Re-eval lookup-card? Instead check behavior directly on already-bound TA.bus
+  // Hồi quy B & 2 điểm nhỏ trong parseDictPaste
+  const noisy = TA.vocab.parseDictPaste(
+    '© Cambridge University Press 2024\nSynonyms: plan, allowance\nđại từ\nphó từ\nthán từ\ntừ hạn định\nan amount of money available for spending\nand/or/but words',
+    'budget'
+  );
+  assert.equal(noisy.ipa, '', 'không nhận /or/ từ and/or/but');
+  assert.equal(noisy.meaning, '', 'không đưa nhãn POS tiếng Việt vào nghĩa');
+  assert.equal(noisy.enDef, 'an amount of money available for spending', 'giữ lại định nghĩa thật sau khi bỏ copyright & Synonyms:');
+
+  // #3: click trực tiếp [data-mw-site="learners"] trong Cài đặt cập nhật cả preferredSite() và settings.mw.site
+  TA.mw.setPreferredSite('mw');
+  const fakeBtn = { dataset: { mwSite: 'learners' }, setAttribute() {}, parentElement: { querySelectorAll: () => [] } };
+  for (const fn of fakeDoc.listeners.click || []) fn({ target: { closest: (s) => (s === '[data-mw-site]' ? fakeBtn : null) }, preventDefault() {} });
+  assert.equal(TA.mw.preferredSite(), 'learners');
+  assert.equal(st.settings.mw.site, 'learners');
+
+  // Hồi quy A: openQuick('') có st tối thiểu, Escape gọi stopPropagation() và đóng ngăn kéo
+  await TA.lookup.openQuick('');
+  assert.equal(TA.lookup.isOpen(), true);
+  const drawer = fakeDoc.body.children.at(-1);
+  let stopped = false, prevented = false;
+  for (const fn of drawer.handlers.keydown || []) fn({ key: 'a', target: {}, stopPropagation() { stopped = true; }, preventDefault() { prevented = true; } });
+  assert.equal(stopped, true, 'ngăn kéo rỗng phải chặn phím lọt xuống trang');
+  for (const fn of drawer.handlers.keydown || []) fn({ key: 'Escape', target: {}, stopPropagation() {}, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(TA.lookup.isOpen(), false);
+
+  // Hồi quy A: route:change sang trang khác cũng tự đóng ngăn kéo rỗng
+  await TA.lookup.openQuick('');
+  assert.equal(TA.lookup.isOpen(), true);
+  loc.hash = '#/progress';
+  TA.bus.emit('route:change');
+  assert.equal(TA.lookup.isOpen(), false);
+
+  // #7: mã nguồn lookup-card.js không gán published: trong data-lk-news-save (không bịa ngày xuất bản)
+  const lkSrc = read('js/features/shared/lookup-card.js');
+  const saveBlock = lkSrc.slice(lkSrc.indexOf("hit('[data-lk-news-save]')"), lkSrc.indexOf("hit('[data-lk-reader-pick]')"));
+  assert.doesNotMatch(saveBlock, /published\s*:/, 'không bịa ngày xuất bản khi lưu đoạn báo dán');
+
+  // #6: tìm từ mới trong data-lk-search-form không spread st.picked (không mang sentence/blank/rect cũ)
+  const searchBlock = lkSrc.slice(lkSrc.indexOf("[data-lk-search-form]"), lkSrc.indexOf("data-lk-search-input") + 280);
+  assert.doesNotMatch(searchBlock, /\.\.\.st\.picked/, 'không mang sentence/blank/rect của từ cũ sang từ mới');
+});
