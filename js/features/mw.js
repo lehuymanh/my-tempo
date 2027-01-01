@@ -653,7 +653,8 @@
       autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-describedby': 'mw-pop-msg',
     });
     const go = el('button', { type: 'submit', class: 'btn btn--primary', text: 'Tra' });
-    ui.form = el('form', { class: 'mw-pop__form', novalidate: '' }, [ui.input, go]);
+    const inAppBtn = el('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'data-mw-inapp': '', text: 'Tra trong app', title: 'Mở ngăn kéo tra từ điển nhanh ngay trong ứng dụng' });
+    ui.form = el('form', { class: 'mw-pop__form', novalidate: '' }, [ui.input, go, inAppBtn]);
     ui.msg = el('p', { class: 'mw-pop__msg', id: 'mw-pop-msg', role: 'alert', hidden: '' });
     ui.list = el('div', { class: 'mw-recent__list' });
     const clear = el('button', { type: 'button', class: 'link-btn', 'data-mw-clear': '', text: 'Xoá' });
@@ -668,7 +669,6 @@
         'aria-pressed': String(k === preferredSite()), text: EXT_SITES[k].short || EXT_SITES[k].name,
         title: `Chọn ${EXT_SITES[k].name} (chỉ mở 1 cửa sổ khi tra)`,
       })),
-      el('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'data-mw-inapp': '', text: 'Tra trong app' }),
     ]);
     const body = el('div', { class: 'mw-pop__body' }, [siteBar, ui.form, ui.msg, ui.recent, note]);
     ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh từ điển', hidden: '' }, [head, body]);
@@ -677,18 +677,18 @@
     ui.input.addEventListener('input', hideMsg);
     close.addEventListener('click', () => closeBox());
     clear.addEventListener('click', () => { writeRecent([]); drawRecent(); focusInput(); });
+    inAppBtn.addEventListener('click', () => {
+      if (TA.lookup && TA.lookup.openQuick) {
+        const w = clean(ui.input.value);
+        closeBox({ restore: false });
+        TA.lookup.openQuick(w);
+      }
+    });
     siteBar.addEventListener('click', (e) => {
       const sb = e.target && e.target.closest && e.target.closest('[data-mw-pick-site]');
       if (sb) {
         setPreferredSite(sb.dataset.mwPickSite);
         focusInput();
-        return;
-      }
-      const inApp = e.target && e.target.closest && e.target.closest('[data-mw-inapp]');
-      if (inApp && TA.lookup && TA.lookup.openQuick) {
-        const w = clean(ui.input.value);
-        closeBox({ restore: false });
-        TA.lookup.openQuick(w);
       }
     });
     ui.list.addEventListener('click', (e) => {
@@ -901,7 +901,7 @@
   /** Đưa giao diện về đúng cài đặt và trạng thái: nút nổi chỉ khi bật và không phải thi thật; thi thật thì đóng ô tra, biểu tượng. */
   function sync() {
     const lock = locked();
-    if (lock) { closeBox({ restore: false }); hideSel(); }
+    if (lock) { closeBox({ restore: false }); closePopup(); hideSel(); }
     if (settings().fab && !lock) ensureFab(); else removeFab();
     if (!settings().selection) hideSel();
   }
