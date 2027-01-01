@@ -3,9 +3,12 @@
  * thanh cụm, các phần của bài đã gộp, màn kết quả tự sang bài tiếp.
  */
 import { test } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
+import { ROOT } from '../lib/content.mjs';
 import { plain } from '../lib/domain-loader.mjs';
-import { loadPage, text, mount } from './dictation-khung.mjs';
+import { loadPage, text, mount, fakeEl } from './dictation-khung.mjs';
 
 const vid = (T, st, n, { at = 0, count = 3, ...extra } = {}) => T.dictations.add(st, {
   title: `Bài nói · phần ${n}/3`, source: { kind: 'youtube' }, media: { kind: 'video', videoId: 'abcDEF12345' },
@@ -320,4 +323,45 @@ test('S4: đang đếm ngược mà nhấn phím bất kỳ hoặc chuyển tiê
     clock.advance(2500);
     assert.equal(m.nav.includes(`/dictation/${b.id}?i=0`), want, act);
   }
+});
+
+test('Tiêu điểm bàn phím: bỏ bài, mở/đóng chọn nhiều, tạo cụm, ẩn gợi ý xong vẫn ở chỗ có nghĩa', () => {
+  const { T, D, state, a, b, c, ids } = three();
+  const page = T.registry.pages().find((p) => p.id === 'dictations');
+  let at = '';
+  // querySelector giả: có trong HTML vừa vẽ thì trả phần tử ghi lại mình được focus
+  const watch = (m) => {
+    m.root.querySelector = (sel) => {
+      const attr = /\[([\w-]+(?:="[^"]*")?)\]$/.exec(sel), cls = /\.([\w-]+)(?: a)?$/.exec(sel);
+      const hit = attr ? m.out().includes(attr[1]) : cls ? new RegExp(`class="[^"]*\\b${cls[1]}\\b`).test(m.out()) : false;
+      return hit ? fakeEl('button', { focus() { at = sel; } }) : null;
+    };
+    return m;
+  };
+  const hub = watch(mount(T, page, state));
+  hub.fire('click', '[data-pick-open]', { pickOpen: 'hub' });
+  assert.equal(at, '[data-pick-id]');
+  hub.fire('click', '[data-pick-close]', {});
+  assert.equal(at, '[data-pick-open]');
+  const key = D.suggestClusters(state)[0].key;
+  hub.fire('click', '[data-suggest-off]', { suggestOff: key });
+  assert.equal(at, '.dict-loose__head .section-title', 'hết gợi ý: về tiêu đề danh sách');
+  hub.fire('click', '[data-suggest-make]', { suggestMake: key });
+  const cum = D.clusters(state)[0].id;
+  assert.equal(at, `.dict-cluster__title[href="#/dictation?cum=${cum}"]`);
+
+  const m = watch(mount(T, page, state, { query: { cum } }));
+  m.fire('click', '[data-cluster-drop]', { clusterDrop: b.id });
+  assert.equal(at, `[data-cluster-drop="${c.id}"]`, 'bài kế');
+  m.fire('click', '[data-cluster-drop]', { clusterDrop: c.id });
+  assert.equal(at, `[data-cluster-drop="${a.id}"]`, 'bỏ bài cuối: bài trước');
+  m.fire('click', '[data-cluster-drop]', { clusterDrop: a.id });
+  assert.equal(at, '.empty a', 'hết cụm');
+  assert.equal(ids.length, state.dictations.length);
+});
+
+test('CSS: viền tiêu điểm của phần rõ và không bị cắt; màn hẹp thì nút của hàng trong cụm xuống dòng riêng', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/dictation.css'), 'utf8');
+  assert.match(css, /\.dict-chapter:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
+  assert.match(css, /@media \(max-width: 480px\) \{[^@]*\.dict-cluster-row \{ flex-wrap: wrap;[^@]*\.dict-cluster-row__act \{ flex: 1 1 100%;/);
 });

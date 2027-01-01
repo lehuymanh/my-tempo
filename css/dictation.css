@@ -362,6 +362,10 @@
 .dict-cluster-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dict-cluster-row__text a { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; min-height: 24px; }
 .dict-cluster-row__act { flex: none; display: flex; gap: var(--sp-1); }
+@media (max-width: 480px) {   /* ba nút xuống dòng riêng, tên bài dùng trọn bề ngang */
+  .dict-cluster-row { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .dict-cluster-row__act { flex: 1 1 100%; justify-content: flex-end; }
+}
 .dict-up svg { transform: rotate(180deg); }
 
 /* Chọn nhiều bài */
@@ -396,7 +400,7 @@
 }
 .dict-chapter:active { transform: scale(0.97); }
 .dict-chapter:disabled { opacity: 0.5; cursor: default; }
-.dict-chapter:focus-visible { box-shadow: var(--ring); outline: none; }
+.dict-chapter:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }   /* vào trong: danh sách cuộn không cắt mất viền */
 .dict-chapter__name { min-width: 0; overflow-wrap: anywhere; }
 .dict-chapter .num { flex: none; }
 .dict-nudge__body.dict-chapter-jump { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
