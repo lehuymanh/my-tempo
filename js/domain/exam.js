@@ -16,6 +16,8 @@
   const RATES = [0.75, 1, 1.15];  // tốc độ băng khi Luyện nghe (cùng số với TA.audioLoop.SPEEDS của quiz)
   const EXTRA_STEP = 5;
   const EXTRA_MAX = 12; // thêm tối đa 60 phút
+  const MINUTES_MIN = 1;    // Luyện: phút tự đặt cho mỗi Part, từng phút một
+  const MINUTES_MAX = 180;  // cùng trần với exam.timing.reading
   const PRACTICE_SCOPES = [
     { id: 'all', label: 'Cả đề', group: 'de', parts: null },
     { id: 'L', label: 'Listening', group: 'cum', parts: ['1', '2', '3', '4'] },
@@ -228,6 +230,55 @@
 
   const PART_SIZE = { 1: 6, 2: 25, 3: 39, 4: 30, 5: 30, 6: 16, 7: 54 };
 
+  /** Số phút người học gõ: số nguyên trong [min, max] (số lẻ làm tròn, ngoài khoảng về biên); trống hoặc không phải số thì null. */
+  function minuteValue(v, { min = MINUTES_MIN, max = MINUTES_MAX } = {}) {
+    if (typeof v !== 'number' && typeof v !== 'string') return null;
+    if (typeof v === 'string' && !v.trim()) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? U.clamp(Math.round(n), min, max) : null;
+  }
+
+  /** Phút tự đặt: { '5': 7, … }. Khoá là Part 1–7; 'L', 'R' là cả phần, khi đề có câu không rõ Part. Bỏ khoá lạ, giá trị hỏng. */
+  function cleanMinutes(map) {
+    const out = {};
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return out;
+    for (const k of Object.keys(map)) {
+      const n = /^([1-7]|L|R)$/.test(k) ? minuteValue(map[k]) : null;
+      if (n != null) out[k] = n;
+    }
+    return out;
+  }
+
+  /** Chia `total` phút nguyên theo tỉ lệ `weights`; cộng lại đúng bằng total, mỗi phần trong [min, max]. */
+  function splitMinutes(weights, total, min = MINUTES_MIN, max = MINUTES_MAX) {
+    if (!weights.length) return [];
+    const goal = U.clamp(Math.round(total), weights.length * min, weights.length * max);
+    const sum = U.sum(weights, (w) => w);
+    const exact = weights.map((w) => (sum > 0 ? (goal * w) / sum : goal / weights.length));
+    const out = exact.map((x) => U.clamp(Math.floor(x), min, max));
+    const order = exact.map((x, i) => i).sort((i, j) => (exact[j] - Math.floor(exact[j])) - (exact[i] - Math.floor(exact[i])) || i - j);
+    let rest = goal - U.sum(out, (x) => x);
+    for (let k = 0; rest > 0; k += 1) {
+      const i = order[k % order.length];
+      if (out[i] < max) { out[i] += 1; rest -= 1; }
+    }
+    while (rest < 0) {
+      const idx = out.indexOf(Math.max(...out));
+      if (!(out[idx] > min)) break; // goal ≥ số phần × min nên không tới đây; chặn để không bao giờ xuống dưới min
+      out[idx] -= 1;
+      rest += 1;
+    }
+    return out;
+  }
+
+  /** Đặt tổng phút của một cụm: chia cho các dòng (`rows` của practiceTime) theo phút đang có → { khoá: phút }. */
+  function spreadMinutes(rows, total) {
+    const n = minuteValue(total, { min: rows.length * MINUTES_MIN, max: rows.length * MINUTES_MAX });
+    if (n == null) return {};
+    const parts = splitMinutes(rows.map((r) => r.minutes), n);
+    return Object.fromEntries(rows.map((r, i) => [r.key, parts[i]]));
+  }
+
   /**
    * Giờ luyện: chuẩn thi thật của phạm vi, cộng thêm `extra` lần 5 phút (tối đa EXTRA_MAX).
    * parts null và đề có cả hai phần: đồng hồ chỉ cho phần đọc (readingMinutes), phần nghe vẫn theo băng.
@@ -235,13 +286,37 @@
    * Trộn Part nghe với Part đọc: đồng hồ chỉ cho phần đọc, `standard` là phút của các Part đọc; phút của các Part nghe ở `listen`.
    * Chỉ Part nghe: đồng hồ cho phần đó. Chỉ Part đọc: đồng hồ đọc; cả phần Reading (hoặc đủ mọi Part đọc của đề có
    * ghi giờ) thì đúng bằng phút phần đọc khi thi cả đề (readingMinutes). listen: phút nghe ước theo số câu (45 phút cho 100 câu), để cộng khi luyện cả đề.
+   * custom: phút tự đặt theo Part (cleanMinutes). `rows`: từng Part { key, section, standard, minutes }, phút chuẩn đã làm tròn sao
+   * cho cộng đúng bằng chuẩn của cụm (đề rất ngắn có thể có Part 0 phút). `minutes` là tổng các dòng của phần có đồng hồ.
+   * `listenMinutes`: có cả nghe lẫn đọc mà người học đổi phút nghe thì phần nghe cũng có đồng hồ riêng; không đổi thì null (theo băng).
    */
-  function practiceTime(parts, extra = 0, ex = null) {
+  function practiceTime(parts, extra = 0, ex = null, custom = null) {
     const steps = Math.max(0, Math.min(EXTRA_MAX, Math.floor(Number(extra) || 0)));
     const clean = cleanParts(parts);
-    const pack = (standard, clock, tape, listen = 0) => ({ minutes: standard + steps * EXTRA_STEP, standard, extra: steps, clock, tape, listen });
+    const own = cleanMinutes(custom);
+    const its = ex ? items(ex, null) : null;
+    const counts = {};
+    if (its) for (const it of its) if (it.part) counts[it.part] = (counts[it.part] || 0) + 1;
+    const weight = (p) => PART_MIN[p] * ((its ? counts[p] || 0 : PART_SIZE[p]) / PART_SIZE[p]);
+    const rowsOf = (section, target) => {
+      const mine = (p) => (Number(p) <= 4) === (section === 'listening');
+      const loose = !clean && its && its.some((x) => x.section === section && !(x.part && mine(x.part)));
+      const keys = loose ? [section === 'listening' ? 'L' : 'R'] : (clean || Object.keys(PART_MIN)).filter((p) => mine(p) && weight(p) > 0);
+      const std = splitMinutes(loose ? [1] : keys.map(weight), target, target >= keys.length ? 1 : 0);
+      return keys.map((key, i) => ({ key, section, standard: std[i], minutes: own[key] ?? std[i] }));
+    };
+    const pack = (standard, clock, tape, listen = 0) => {
+      const main = rowsOf(clock, standard);
+      const side = listen ? rowsOf('listening', listen) : [];
+      const total = (rows) => U.sum(rows, (r) => r.minutes);
+      const changed = (rows) => rows.some((r) => r.minutes !== r.standard);
+      const listenMinutes = changed(side) ? total(side) : null;
+      return {
+        minutes: (main.length ? total(main) : standard) + steps * EXTRA_STEP, standard, extra: steps, clock, tape,
+        listen: listenMinutes ?? listen, listenMinutes, rows: [...side, ...main], custom: changed(main) || changed(side),
+      };
+    };
     if (!clean) {
-      const its = ex ? items(ex, null) : null;
       const readN = its ? its.filter((x) => x.section === 'reading').length : 1;
       const listenN = its ? its.filter((x) => x.section === 'listening').length : 1;
       const standard = ex ? readingMinutes(ex) : READING_MINUTES;
@@ -249,13 +324,11 @@
       const both = !!(listenN && readN);
       return pack(readN ? standard : READING_MINUTES, 'reading', both, both ? (ex ? Math.max(1, Math.round(45 * listenN / 100)) : 45) : 0);
     }
-    const counts = {};
-    if (ex) for (const it of items(ex, null)) if (it.part) counts[it.part] = (counts[it.part] || 0) + 1;
     // Phút chuẩn của các Part nghe và của các Part đọc tính riêng: đồng hồ của phần đọc chỉ nhận phút của Part đọc
     let listenSum = 0, readSum = 0;
     for (const p of clean.map(Number)) {
       const have = counts[p] != null ? counts[p] : PART_SIZE[p];
-      const m = PART_MIN[p] * (PART_SIZE[p] ? have / PART_SIZE[p] : 1);
+      const m = PART_MIN[p] * (have / PART_SIZE[p]);
       if (p <= 4) listenSum += m; else readSum += m;
     }
     const mixed = listenSum > 0 && readSum > 0;
@@ -266,6 +339,12 @@
     const listen = clean.some((p) => Number(p) <= 4);
     const read = clean.some((p) => Number(p) >= 5);
     return pack(standard, listen && !read ? 'listening' : 'reading', false, mixed ? Math.max(1, Math.round(listenSum)) : 0);
+  }
+
+  /** Số phút đồng hồ Reading của một lần thi: Luyện theo phút đã chọn; Thi thật luôn theo đề (readingMinutes). */
+  function runReadingMinutes(run, ex) {
+    const own = run.mode === 'luyen' && run.minutes != null && (run.listenMinutes != null || !(run.deadlines && run.deadlines.listening));
+    return own ? run.minutes : readingMinutes(ex);
   }
 
   /** Số phút phần Reading: exam.timing.reading; không ghi thì 75 phút cho đề (hoặc ≥ 100 câu đọc), bài ngắn theo tỉ lệ. */
@@ -630,15 +709,16 @@
   // ---------- Bắt đầu, chuyển màn ----------
   /**
    * Lần thi mới. opts: { mode: 'that' | 'luyen', now, untimed (chỉ Luyện), predicted (% đúng), predictedScore (10–990),
-   * parts (chỉ Luyện: Part hoặc cụm; null = cả đề), extra (chỉ Luyện: số lần cộng 5 phút) }.
+   * parts (chỉ Luyện: Part hoặc cụm; null = cả đề), extra (chỉ Luyện: số lần cộng 5 phút),
+   * minutes (chỉ Luyện: phút tự đặt theo Part, xem practiceTime) }.
    * Có câu nghe thì vào màn Directions của Part đầu; chỉ có câu đọc thì vào thẳng Reading (đồng hồ chạy). Không có câu: null.
-   * Thi thật bỏ qua parts và extra.
+   * Thi thật bỏ qua parts, extra và minutes.
    */
   function begin(ex, opts = {}) {
-    const { mode = 'that', now = Date.now(), untimed = false, predicted = null, predictedScore = null, parts = null, extra = 0 } = opts;
+    const { mode = 'that', now = Date.now(), untimed = false, predicted = null, predictedScore = null, parts = null, extra = 0, minutes = null } = opts;
     const m = mode === 'luyen' ? 'luyen' : 'that';
     const scoped = m === 'luyen' ? cleanParts(parts) : null;
-    const time = m === 'luyen' ? practiceTime(scoped, extra, ex) : null;
+    const time = m === 'luyen' ? practiceTime(scoped, extra, ex, minutes) : null;
     const its = items(ex, scoped);
     if (!its.length) return null;
     const run = {
@@ -648,6 +728,10 @@
       parts: scoped, extra: time ? time.extra : 0, minutes: time ? time.minutes : null,
       deadlines: { reading: null, listening: null }, readingAt: null, listeningAt: null, audioAt: null,
     };
+    if (time && time.custom) {
+      run.partMinutes = Object.fromEntries(time.rows.map((r) => [r.key, r.minutes]));
+      if (time.listenMinutes != null) run.listenMinutes = time.listenMinutes;
+    }
     const p = Number(predicted);
     if (predicted != null && predicted !== '' && Number.isFinite(p)) run.predicted = U.clamp(Math.round(p), 0, 100);
     const ps = Number(predictedScore);
@@ -655,9 +739,10 @@
     const first = its.findIndex((x) => x.section === 'listening');
     if (first < 0) return startReading(run, ex, now);
     const out = { ...run, idx: first, part: its[first].part, audioAt: { i: 0, t: 0 } };
-    if (time && time.clock === 'listening' && !out.untimed) {
+    const listenFor = !time || out.untimed ? null : time.clock === 'listening' ? time.minutes : time.listenMinutes;
+    if (listenFor != null) {
       out.listeningAt = iso(now);
-      out.deadlines = { ...out.deadlines, listening: iso(ms(now) + time.minutes * 60000) };
+      out.deadlines = { ...out.deadlines, listening: iso(ms(now) + listenFor * 60000) };
     }
     return out;
   }
@@ -672,8 +757,7 @@
     const its = items(ex, run.parts || null);
     const first = its.findIndex((x) => x.section === 'reading');
     if (first < 0) return { ...run, phase: 'confirm', confirmFrom: 'listening', listeningDone: true };
-    const mins = run.mode === 'luyen' && run.minutes != null && !(run.deadlines && run.deadlines.listening) ? run.minutes : readingMinutes(ex);
-    const deadline = run.untimed ? null : iso(ms(now) + mins * 60000);
+    const deadline = run.untimed ? null : iso(ms(now) + runReadingMinutes(run, ex) * 60000);
     return {
       ...run, section: 'reading', phase: 'directions', part: its[first].part, idx: first,
       readingAt: iso(now), deadlines: { ...(run.deadlines || {}), reading: deadline }, audioAt: null,
@@ -1123,7 +1207,9 @@
       at: iso(now), answers, correct: sc.correct, total: sc.total, seconds: secs, retry: false, predicted: run.predicted ?? null,
       exam: {
         mode: run.mode === 'luyen' ? 'luyen' : 'that', untimed: !!run.untimed, auto: !!auto,
-        ...(run.mode === 'luyen' && (run.parts || run.extra) ? { parts: run.parts, extra: run.extra || 0, minutes: run.minutes } : {}),
+        ...(run.mode === 'luyen' && (run.parts || run.extra || run.partMinutes) ? { parts: run.parts, extra: run.extra || 0, minutes: run.minutes } : {}),
+        ...(run.mode === 'luyen' && run.partMinutes ? { partMinutes: run.partMinutes } : {}),
+        ...(run.mode === 'luyen' && run.listenMinutes != null ? { listenMinutes: run.listenMinutes } : {}),
         marked: its.filter((x) => marks.has(x.id)).map((x) => x.id),
         readingSeconds: run.readingAt ? Math.max(0, Math.round((ms(now) - ms(run.readingAt)) / 1000)) : null,
         listening: null, reading: null, table: null, proportional: false, // recordEstimate điền khi có ước tính
@@ -1216,8 +1302,8 @@
    * án thì chỉ còn lần chọn cuối. Giới hạn giờ phần đọc lấy theo đề hiện tại (readingMinutes); Luyện không giới hạn: không có.
    * → null với lần làm không ở phòng thi (làm từng câu, ghi trên giấy: không có mốc giờ); không thì {
    *   perQuestion: { [qid]: giây } (câu đã chọn đáp án mà biết mốc trước đó),
-   *   parts: [{ part, section, answered, seconds, avg, longest: { qid, no, idx, seconds } }] theo thứ tự Part,
-   *   listening: { seconds } | null (từ lúc vào phòng thi tới lúc vào Reading, đề chỉ có Listening: tới lúc nộp),
+   *   parts: [{ part, section, answered, seconds, avg, longest: { qid, no, idx, seconds }, goal (giây, chỉ khi tự đặt phút) }] theo thứ tự Part,
+   *   listening: { seconds, limit (chỉ khi Luyện có đồng hồ phần nghe) } | null (từ lúc vào phòng thi tới lúc vào Reading, đề chỉ có Listening: tới lúc nộp),
    *   reading: { seconds (null: chưa vào), limit (null: không giới hạn), left, over, auto } | null (đề không có câu đọc),
    *   lastMinute: { window, from (ISO), count, correct, wrong, late, nos } | null (không giới hạn giờ, chưa vào Reading),
    *   blank: { count, listening, reading, nos } (câu bỏ trống: chosen -1 hoặc không có lựa chọn),
@@ -1247,6 +1333,7 @@
         prev = r.t;
       }
     }
+    const goals = cleanMinutes(meta.partMinutes); // phút tự đặt cho từng Part (Luyện)
     const byPart = new Map();
     for (const it of its) {
       if (!per.has(it.id)) continue;
@@ -1258,12 +1345,15 @@
       row.seconds += s;
       if (!row.longest || s > row.longest.seconds) row.longest = { qid: it.id, no: it.no, idx: it.idx, seconds: s };
     }
-    const parts = [...byPart.values()].map((r) => ({ ...r, avg: Math.round(r.seconds / r.answered) }))
+    const parts = [...byPart.values()].map((r) => ({ ...r, avg: Math.round(r.seconds / r.answered), ...(goals[r.part] && !meta.untimed ? { goal: goals[r.part] * 60 } : {}) }))
       .sort((a, b) => (Number(a.part) || 99) - (Number(b.part) || 99));
     const hasL = its.some((x) => x.section === 'listening');
     const hasR = its.some((x) => x.section === 'reading');
     const listening = hasL && Number.isFinite(startAt)
       ? { seconds: Math.max(0, Math.round(((Number.isFinite(readingAt) ? readingAt : end) - startAt) / 1000)) } : null;
+    // Luyện có đồng hồ phần nghe: chỉ luyện phần nghe, hoặc tự đặt phút nghe khi luyện cả hai phần
+    const listenMin = meta.untimed ? null : meta.listenMinutes ?? (hasR ? null : meta.minutes);
+    if (listening && listenMin != null) listening.limit = listenMin * 60;
     const limitMin = meta.minutes != null ? meta.minutes : readingMinutes(ex);
     const limit = hasR && !meta.untimed ? limitMin * 60 : null;
     const used = Number.isFinite(readSecs) ? Math.max(0, Math.round(readSecs)) : null;
@@ -1276,10 +1366,11 @@
     let lastMinute = null;
     if (limit != null && Number.isFinite(readingAt)) {
       const deadline = readingAt + limit * 1000;
-      const from = deadline - LAST_MINUTE * 1000;
+      const window = Math.min(LAST_MINUTE, limit); // phần đọc 1 phút: cả phần là phút cuối
+      const from = deadline - window * 1000;
       const hits = its.filter((x) => x.section === 'reading' && chosenAt(x) >= from);
       lastMinute = {
-        window: LAST_MINUTE, from: iso(from), count: hits.length,
+        window, from: iso(from), count: hits.length,
         correct: hits.filter((x) => answers[x.id].correct === true).length,
         wrong: hits.filter((x) => answers[x.id].correct === false).length,
         late: hits.filter((x) => chosenAt(x) > deadline + 1000).length, // Luyện: chọn sau khi hết giờ (sai số 1 giây của đồng hồ)
@@ -1984,8 +2075,8 @@
   }
 
   TA.exam = {
-    EXPLAIN_MAX, explainOf, mistakeExplain, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
-    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, history,
+    EXPLAIN_MAX, explainOf, mistakeExplain, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, MINUTES_MIN, MINUTES_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
+    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, minuteValue, cleanMinutes, spreadMinutes, runReadingMinutes, history,
     items, screenIdxs, screenAnswered, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,

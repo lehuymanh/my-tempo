@@ -9,6 +9,8 @@
   const LETTERS = ['A', 'B', 'C', 'D'];
   const NO_AUDIO = { kind: 'none', src: '', cues: [], entries: [] };
   const VOLUME_KEY = 'nhip-toeic:exam-volume';
+  const MINUTES_KEY = 'nhip-toeic:exam-minutes'; // phút luyện tự đặt của từng đề: [[id đề, { Part: phút }], …], mới nhất ở cuối
+  const MINUTES_KEEP = 50;
 
   const PART_EN = { 1: 'Photographs', 2: 'Question-Response', 3: 'Conversations', 4: 'Talks', 5: 'Incomplete Sentences', 6: 'Text Completion', 7: 'Reading Comprehension' };
   // Hướng dẫn từng Part: diễn đạt lại theo cấu trúc đề (không chép nguyên văn sách đề ETS)
@@ -44,7 +46,7 @@
   // hold: vùng băng (TA.exam.audioRegion) mà băng chưa được đổi màn, sau một thao tác tay ở Luyện (TA.exam.navAudio)
   let ui = fresh(null);
   function fresh(exId) {
-    return { exId, attached: false, lastKey: '', runKey: '', warned: {}, keep: null, hideTime: false, sheetOpen: false,
+    return { exId, attached: false, lastKey: '', runKey: '', warned: {}, warnedIn: '', keep: null, hideTime: false, sheetOpen: false,
       paused: false, needsTap: false, audioError: '', savedAt: -1, gapSaved: -1, page: 1, playing: null, playingLabel: '', hold: null, rate: 1 };
   }
 
@@ -72,6 +74,18 @@
   function setVolume(v) {
     try { localStorage.setItem(VOLUME_KEY, String(v)); } catch { /* chỉ là tiện ích */ }
     player.setVolume(v);
+  }
+
+  // Phút luyện tự đặt: nhớ trên máy này cho từng đề (như âm lượng), không thuộc dữ liệu học
+  function minutesStore() {
+    try { const v = JSON.parse(localStorage.getItem(MINUTES_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => Array.isArray(x)) : []; } catch { return []; }
+  }
+  const savedMinutes = (exId) => X.cleanMinutes((minutesStore().find((x) => x[0] === exId) || [])[1]);
+  function saveMinutes(exId, map) {
+    const rest = minutesStore().filter((x) => x[0] !== exId);
+    const own = X.cleanMinutes(map);
+    if (Object.keys(own).length) rest.push([exId, own]);
+    try { localStorage.setItem(MINUTES_KEY, JSON.stringify(rest.slice(-MINUTES_KEEP))); } catch { /* chỉ là tiện ích */ }
   }
 
   // ---------- Trình phát phần nghe: new Audio() ngoài vùng vẽ lại, sống qua các lần vẽ lại của trang ----------
@@ -358,7 +372,8 @@
     const listening = run.section === 'listening';
     const first = its.find((x) => x.section === run.section);
     const firstPart = !!first && first.part === p;
-    const minutes = run.mode === 'luyen' && run.minutes != null && !(run.deadlines && run.deadlines.listening) ? run.minutes : X.readingMinutes(ex);
+    const minutes = X.runReadingMinutes(run, ex);
+    const goal = !run.untimed && (run.partMinutes || {})[p]; // phút tự đặt cho Part này (Luyện)
     const audio = listening && plan && plan.kind !== 'none' && !ui.audioError;
     // Hướng dẫn có trong băng: tệp liền mạch (băng ETS có sẵn), hoặc đoạn directions-N của lịch phát theo câu
     const dirAudio = audio && (plan.kind === 'track' || plan.entries.some((e) => (e.kind === 'directions' || e.kind === 'tape') && e.part === p));
@@ -370,7 +385,8 @@
       <p class="exam-directions__text" lang="en">${DIRECTIONS[p] || ''}</p>
       <p class="exam-directions__vi">${DIRECTIONS_VI[p] || ''}</p>
       ${!listening && firstPart && run.deadlines && run.deadlines.reading ? html`<p class="exam-note">Đồng hồ ${minutes} phút đã bắt đầu chạy (góc trên bên phải).</p>` : ''}
-      ${listening && run.deadlines && run.deadlines.listening ? html`<p class="exam-note">Đồng hồ ${run.minutes} phút đã bắt đầu chạy. Hết giờ đồng hồ về 0, bạn vẫn nộp khi xong.</p>` : ''}
+      ${listening && run.deadlines && run.deadlines.listening ? html`<p class="exam-note">Đồng hồ ${run.listenMinutes ?? run.minutes} phút đã bắt đầu chạy. Hết giờ đồng hồ về 0, bạn vẫn ${run.listenMinutes != null ? 'nghe tiếp được' : 'nộp khi xong'}.</p>` : ''}
+      ${goal ? html`<p class="exam-note">Bạn đặt ${goal} phút cho Part ${p}.</p>` : ''}
       ${listening ? listenControls(ex, run, plan) : ''}
       ${listening && audio && !nextOk && run.phase === 'directions' ? html`<p class="exam-note">${dirAudio ? 'Hướng dẫn đang phát trong băng; câu hỏi tự hiện khi băng tới.' : 'Câu hỏi tự hiện khi băng tới câu đầu của Part này.'}</p>` : ''}
       ${nextOk ? html`<div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-cmd="next">${dirAudio ? 'Bỏ qua hướng dẫn' : 'Next'} <kbd>Enter</kbd></button></div>` : ''}
@@ -532,7 +548,8 @@
       ${run.phase === 'directions' ? html`<div class="exam-banner">
         <p><b>Part ${run.part}${PART_EN[run.part] ? `: ${PART_EN[run.part]}` : ''}</b> · <span lang="en">${DIRECTIONS[run.part] || ''}</span></p>
         ${DIRECTIONS_VI[run.part] ? html`<p class="exam-banner__vi">${DIRECTIONS_VI[run.part]}</p>` : ''}
-        ${!listening && run.deadlines && run.deadlines.reading ? html`<p class="exam-banner__vi">Đồng hồ ${run.mode === 'luyen' && run.minutes != null ? run.minutes : X.readingMinutes(ex)} phút đã chạy.</p>` : ''}
+        ${!listening && run.deadlines && run.deadlines.reading ? html`<p class="exam-banner__vi">Đồng hồ ${X.runReadingMinutes(run, ex)} phút đã chạy.</p>` : ''}
+        ${!run.untimed && (run.partMinutes || {})[run.part] ? html`<p class="exam-banner__vi">Bạn đặt ${run.partMinutes[run.part]} phút cho Part ${run.part}.</p>` : ''}
       </div>` : ''}
       <div class="exam-sheet${paper ? '' : ' exam-sheet--nopaper'}">
         ${paper ? paperView(paper) : html`<section class="exam-sheet__paper exam-sheet__paper--none"><p>Đề nằm trong sách hoặc tệp của bạn. Tô đáp án ở phiếu bên cạnh.</p></section>`}
@@ -837,32 +854,121 @@
     </fieldset>`;
   }
 
-  function timeHint(t, extra) {
-    const more = extra ? `, thêm ${extra * X.EXTRA_STEP} phút` : '';
-    if (t.tape) return `Chuẩn thi thật: phần đọc ${t.standard} phút${more}. Phần nghe theo băng.`;
-    if (t.listen) return `Chuẩn thi thật: nghe khoảng ${t.listen} phút, đọc ${t.standard} phút${more}. Đồng hồ chỉ chạy cho phần đọc.`;
-    if (t.clock === 'listening') return `Chuẩn thi thật: ${t.standard} phút${more}. Băng vẫn phát; hết giờ đồng hồ về 0.`;
-    return `Chuẩn thi thật: ${t.standard} phút${more}.`;
+  function timeHint(t) {
+    if (t.listenMinutes != null) return `Chuẩn thi thật: đọc ${t.standard} phút. Phần nghe và phần đọc có đồng hồ riêng; băng vẫn phát khi hết giờ.`;
+    if (t.tape) return `Chuẩn thi thật: phần đọc ${t.standard} phút. Phần nghe theo băng; đổi phút nghe thì phần nghe cũng bấm giờ.`;
+    if (t.listen) return `Chuẩn thi thật: nghe khoảng ${t.listen} phút, đọc ${t.standard} phút. Đồng hồ chỉ chạy cho phần đọc; đổi phút nghe thì phần nghe cũng bấm giờ.`;
+    if (t.clock === 'listening') return `Chuẩn thi thật: ${t.standard} phút. Băng vẫn phát; hết giờ đồng hồ về 0.`;
+    return `Chuẩn thi thật: ${t.standard} phút.`;
   }
 
-  function practiceTime(ex) {
-    const t = X.practiceTime(null, 0, ex);
-    return html`<div class="exam-timepick">
-      <div>
-        <p class="exam-timepick__label" id="exam-time-label">Thời gian</p>
-        <p class="exam-timepick__now" data-time-now aria-live="polite">${t.minutes} phút</p>
-        <p class="exam-timepick__hint" data-time-hint>${timeHint(t, 0)}</p>
-      </div>
-      <div class="exam-stepper" role="group" aria-labelledby="exam-time-label">
-        <button type="button" class="exam-step" data-extra="-1" disabled>−5 phút</button>
-        <span class="exam-stepper__count" data-extra-count>Chuẩn</span>
-        <button type="button" class="exam-step" data-extra="1">+5 phút</button>
-      </div>
-      <input type="hidden" name="extra" value="0">
+  const SECTIONS = [['listening', 'Listening'], ['reading', 'Reading']];
+  const minutesLabel = (key) => (key === 'L' ? 'Listening' : key === 'R' ? 'Reading' : `Part ${key}`);
+  /** Dòng đặt phút cho phần thi `section`: một Part thì là chính Part đó, nhiều Part thì là tổng của cụm. */
+  const totalLabel = (section, rows) => (rows.length === 1 ? minutesLabel(rows[0].key) : `Tổng ${section === 'listening' ? 'Listening' : 'Reading'}`);
+  /** Chữ số phút của phạm vi: có đồng hồ riêng cho phần nghe thì ghi cả hai. */
+  const minutesNow = (t) => (t.listenMinutes != null ? `Nghe ${t.listenMinutes} + đọc ${t.minutes} phút` : `${t.minutes} phút`);
+
+  /** Một dòng: −1, ô gõ số phút, +1. `key`: Part, hoặc tên phần thi (dòng tổng). Ô không có name: biểu mẫu chỉ nhận ô ẩn `minutes`. */
+  function minuteRow(key, label) {
+    return html`<div class="exam-minute" data-minute-row="${key}" role="group" aria-label="Thời gian ${label}">
+      <span class="exam-minute__name"><b data-minute-name>${label}</b><span class="exam-minute__std" data-minute-std></span></span>
+      <span class="exam-stepper">
+        <button type="button" class="exam-step" data-minute-step="-1" aria-label="Bớt 1 phút">−1</button>
+        <input class="input exam-minute__input" type="number" inputmode="numeric" min="${X.MINUTES_MIN}" max="${X.MINUTES_MAX}" step="1" data-minute-input aria-label="Số phút, ${label}">
+        <button type="button" class="exam-step" data-minute-step="1" aria-label="Thêm 1 phút">+1</button>
+      </span>
     </div>`;
   }
 
-  function paintPractice(form, ex) {
+  function practiceTime(ex, counts) {
+    const own = savedMinutes(ex.id);
+    const t = X.practiceTime(null, 0, ex, own);
+    const keys = [...new Set([...t.rows.map((r) => r.key).filter((k) => /[LR]/.test(k)), ...Object.keys(counts.parts).filter((p) => /^[1-7]$/.test(p)).sort()])];
+    return html`<div class="exam-timepick">
+      <div class="exam-timepick__head">
+        <div>
+          <p class="exam-timepick__label">Thời gian</p>
+          <p class="exam-timepick__now" data-time-now aria-live="polite">${minutesNow(t)}</p>
+        </div>
+        <button type="button" class="btn btn--sm" data-minute-reset ${t.custom ? '' : 'disabled'}>Về giờ chuẩn</button>
+      </div>
+      <p class="exam-timepick__hint" data-time-hint>${timeHint(t)}</p>
+      <div class="exam-minutes" data-minute-box>
+        ${SECTIONS.map(([id, label]) => minuteRow(id, label))}
+        <details class="exam-minutes__parts" data-minute-parts ${t.custom ? 'open' : ''}>
+          <summary>Đặt phút cho từng Part</summary>
+          <div class="exam-minutes__grid">${keys.map((k) => minuteRow(k, minutesLabel(k)))}</div>
+        </details>
+      </div>
+      <input type="hidden" name="minutes" value="${JSON.stringify(own)}">
+    </div>`;
+  }
+
+  /** Phút tự đặt đang nằm trong biểu mẫu (ô ẩn `minutes`). */
+  function formMinutes(form) {
+    try { return X.cleanMinutes(JSON.parse(form.minutes.value || '{}')); } catch { return {}; }
+  }
+
+  /** Phạm vi và giờ luyện theo các lựa chọn hiện tại của biểu mẫu. */
+  function formTime(form, ex) {
+    const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
+    return X.practiceTime(X.scopeParts(form.scope && form.scope.value, picked), 0, ex || null, formMinutes(form));
+  }
+
+  /** Đổi phút của một dòng: Part thì ghi thẳng, dòng tổng thì chia lại cho các Part của cụm. Giá trị hỏng: false, không đổi gì. */
+  function setRowMinutes(form, ex, key, value) {
+    const rows = formTime(form, ex).rows;
+    const group = rows.filter((r) => r.section === key);
+    const next = group.length ? X.spreadMinutes(group, value) : X.cleanMinutes({ [key]: value });
+    if (!Object.keys(next).length) return false;
+    form.minutes.value = JSON.stringify({ ...formMinutes(form), ...next });
+    return true;
+  }
+
+  /** Ghi số phút vào các dòng; ô đang gõ (`typing`) giữ nguyên chữ người học đang gõ. */
+  function paintMinutes(form, time, untimed, typing = null) {
+    const paint = (el, rows, label) => {
+      el.hidden = !rows.length;
+      if (!rows.length) return;
+      const minutes = U.sum(rows, (r) => r.minutes), standard = U.sum(rows, (r) => r.standard);
+      const max = rows.length * X.MINUTES_MAX;
+      // Đề rất ngắn: chuẩn của một Part có thể làm tròn về 0 phút
+      const min = Math.min(standard, rows.length * X.MINUTES_MIN);
+      const input = el.querySelector('[data-minute-input]');
+      if (input !== typing) input.value = String(minutes);
+      input.min = String(min);
+      input.max = String(max);
+      input.disabled = untimed;
+      if (label) {
+        el.querySelector('[data-minute-name]').textContent = label;
+        el.setAttribute('aria-label', `Thời gian ${label}`);
+        input.setAttribute('aria-label', `Số phút, ${label}`);
+      }
+      el.querySelector('[data-minute-std]').textContent = `chuẩn ${standard}`;
+      el.querySelector('[data-minute-step="-1"]').disabled = untimed || minutes <= rows.length * X.MINUTES_MIN;
+      el.querySelector('[data-minute-step="1"]').disabled = untimed || minutes >= max;
+    };
+    let several = false;
+    for (const [id] of SECTIONS) {
+      const rows = time.rows.filter((r) => r.section === id);
+      several = several || rows.length > 1;
+      const el = form.querySelector(`[data-minute-row="${id}"]`);
+      if (el) paint(el, rows, rows.length ? totalLabel(id, rows) : '');
+    }
+    form.querySelectorAll('[data-minute-parts] [data-minute-row]').forEach((el) => {
+      const row = time.rows.find((r) => r.key === el.dataset.minuteRow);
+      // Phần chỉ có một Part: dòng phía trên đã là Part đó
+      const alone = row && time.rows.filter((r) => r.section === row.section).length === 1;
+      paint(el, row && !alone ? [row] : [], '');
+    });
+    const box = form.querySelector('[data-minute-parts]');
+    if (box) box.hidden = !several;
+    const reset = form.querySelector('[data-minute-reset]');
+    if (reset) reset.disabled = untimed || !time.custom;
+  }
+
+  function paintPractice(form, ex, typing = null) {
     const box = form.querySelector('[data-practice]');
     if (!box) return;
     const luyen = form.querySelector('[name="mode"]:checked').value === 'luyen';
@@ -875,22 +981,13 @@
     const go = form.querySelector('[data-start-label]');
     if (go) go.textContent = explain ? 'Làm từng câu' : 'Vào phòng thi';
     if (!luyen || explain) return;
-    const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
-    const spec = { parts: X.scopeParts(form.scope && form.scope.value, picked) };
-    const extra = Math.max(0, Math.min(X.EXTRA_MAX, Number(form.extra.value) || 0));
-    form.extra.value = String(extra);
-    const time = X.practiceTime(spec.parts, extra, ex || null);
+    const time = formTime(form, ex);
     const untimed = form.untimed.checked;
     const now = form.querySelector('[data-time-now]');
     const hint = form.querySelector('[data-time-hint]');
-    const count = form.querySelector('[data-extra-count]');
-    if (now) now.textContent = untimed ? 'Không giới hạn' : `${time.minutes} phút`;
-    if (count) count.textContent = untimed || !extra ? 'Chuẩn' : `+${extra * X.EXTRA_STEP} phút`;
-    if (hint) hint.textContent = untimed ? 'Đồng hồ không đếm. Bạn nộp khi làm xong.' : timeHint(time, extra);
-    const minus = form.querySelector('[data-extra="-1"]');
-    const plus = form.querySelector('[data-extra="1"]');
-    if (minus) minus.disabled = untimed || extra <= 0;
-    if (plus) plus.disabled = untimed || extra >= X.EXTRA_MAX;
+    if (now) now.textContent = untimed ? 'Không giới hạn' : minutesNow(time);
+    if (hint) hint.textContent = untimed ? 'Đồng hồ không đếm. Bạn nộp khi làm xong.' : timeHint(time);
+    paintMinutes(form, time, untimed, typing);
   }
 
   /** Màn giới thiệu. `query.mode` (that | luyen) và `query.scope` (Luyện: mã phạm vi) chọn sẵn từ nút trên thẻ đề ở trang Đề & sách. */
@@ -940,7 +1037,7 @@
               ${canExplain ? html`<label class="check" style="margin-bottom:12px"><input type="checkbox" name="explain"> Có giải thích ngay: làm từng câu của cả đề, xem đáp án và giải thích sau mỗi câu, không bấm giờ. Kết quả được lưu khi làm tới câu cuối. Lượt làm dở tự lưu trên máy, mở lại đề để làm tiếp.</label>` : ''}
               <div data-practice-opts>
                 ${practiceScope(ex, c, query.scope)}
-                ${practiceTime(ex)}
+                ${practiceTime(ex, c)}
               </div>
             </div>
             <label class="check"><input type="checkbox" name="untimed" ${mode === 'luyen' ? '' : 'disabled'}> Luyện không giới hạn thời gian</label>
@@ -1010,14 +1107,14 @@
       <div class="card__head"><h2 class="card__title" id="exam-time-h">Thời gian</h2><span class="card__hint">theo lúc chọn đáp án</span></div>
       <ul class="exam-time__facts">
         ${readLine}
-        ${t.listening ? html`<li>Phần nghe: <span class="num">${X.clock(t.listening.seconds)}</span> (tính cả lúc rời phòng thi).</li>` : ''}
-        ${lm ? html`<li>Câu trả lời phút cuối (chọn hoặc đổi trong ${X.LAST_MINUTE / 60} phút cuối phần đọc): <b class="num">${lm.count}</b>${lm.count ? ` · ${lm.correct} đúng, ${lm.wrong} sai${lm.late ? `, ${lm.late} câu sau khi hết giờ` : ''} · câu ${nosText(lm.nos)}` : ''}.</li>` : ''}
+        ${t.listening ? html`<li>Phần nghe: <span class="num">${X.clock(t.listening.seconds)}</span>${t.listening.limit != null ? html` / ${X.clock(t.listening.limit)}` : ''} (tính cả lúc rời phòng thi).</li>` : ''}
+        ${lm ? html`<li>Câu trả lời phút cuối (chọn hoặc đổi trong ${lm.window / 60} phút cuối phần đọc): <b class="num">${lm.count}</b>${lm.count ? ` · ${lm.correct} đúng, ${lm.wrong} sai${lm.late ? `, ${lm.late} câu sau khi hết giờ` : ''} · câu ${nosText(lm.nos)}` : ''}.</li>` : ''}
         <li>Câu bỏ trống: <b class="num">${bl.count}</b>${bl.count ? html` (Listening ${bl.listening}, Reading ${bl.reading}) · câu ${nosText(bl.nos)} · <a href="#/exam/${ex.id}?view=review&at=${at}&filter=blank">xem lại</a>` : ''}.</li>
         ${heavy ? html`<li>Part ${heavy.part} chiếm <b class="num">${pctOf(heavy.seconds, readTotal)}</b> thời gian phần đọc (trung bình ${dur(heavy.avg)} mỗi câu).</li>` : ''}
       </ul>
       ${parts.length ? html`<div class="table-wrap"><table class="table exam-time__table">
         <thead><tr><th>Part</th><th class="r">Câu</th><th class="r">TB/câu</th><th class="r">Lâu nhất</th><th class="r">% giờ</th></tr></thead>
-        <tbody>${parts.map((p) => html`<tr><td class="nowrap">Part ${p.part}</td><td class="r num">${p.answered}</td><td class="r num">${X.clock(p.avg)}</td>
+        <tbody>${parts.map((p) => html`<tr><td class="nowrap">Part ${p.part}${p.goal ? html`<span class="exam-time__goal">${X.clock(p.seconds)} / ${X.clock(p.goal)}</span>` : ''}</td><td class="r num">${p.answered}</td><td class="r num">${X.clock(p.avg)}</td>
           <td class="r num">câu ${p.longest.no} · ${X.clock(p.longest.seconds)}</td><td class="r num">${pctOf(p.seconds, readTotal)}</td></tr>`)}</tbody>
       </table></div>` : ''}
       <p class="small muted exam-time__note">Mỗi câu chỉ lưu lúc chọn đáp án lần cuối: thời gian một câu tính từ lần chọn liền trước tới lần chọn câu đó, nên là số gần đúng.${t.listening ? ' Phần nghe chạy theo băng nên không chia theo câu.' : ''}</p>
@@ -1120,7 +1217,7 @@
       ${crumbs(ex, state, html`<a href="#/exam/${ex.id}">Phòng thi</a>${TA.icon('chevron-right')}<span>Kết quả</span>`)}
       <section class="hero exam-result__hero" style="grid-template-columns:1fr;margin-top:14px">
         <div style="position:relative;z-index:1">
-          <div class="hero__date">${latest ? 'Kết quả thi thử' : `Kết quả lần thi ${U.fmtDateTime(attempt.at)}`} · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.parts ? ` · ${X.scopeLabel(attempt.exam.parts)}` : ''}${attempt.exam.minutes != null && !attempt.exam.untimed ? ` · ${attempt.exam.minutes} phút` : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
+          <div class="hero__date">${latest ? 'Kết quả thi thử' : `Kết quả lần thi ${U.fmtDateTime(attempt.at)}`} · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.parts ? ` · ${X.scopeLabel(attempt.exam.parts)}` : ''}${attempt.exam.minutes != null && !attempt.exam.untimed ? ` · ${attempt.exam.listenMinutes != null ? `nghe ${attempt.exam.listenMinutes} + đọc ` : ''}${attempt.exam.minutes} phút` : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
           <h1 class="hero__title">${est ? html`${est.total} <span class="exam-est">điểm ước tính</span>` : attempt.total ? html`${attempt.correct}/${attempt.total} câu đúng` : 'Đã lưu bài thi'}</h1>
           <div class="hero__meta">
             ${est ? html`<span>${TA.icon('headphones')}Listening ${est.listening} · ${TA.icon('reading')}Reading ${est.reading} (ước tính)</span>` : ''}
@@ -1589,20 +1686,53 @@
       // ----- Giới thiệu -----
       const form = root.querySelector('[data-exam-start]');
       if (form) {
-        const sync = () => paintPractice(form, get());
+        const sync = (typing = null) => paintPractice(form, get(), typing);
+        const rowKey = (el) => el.closest('[data-minute-row]').dataset.minuteRow;
+        // Rời ô (hoặc Enter): số ngoài khoảng về biên, ô trống hoặc chữ lạ thì trở lại số phút đang có (sync vẽ lại ô)
+        const commitMinutes = (input) => {
+          if (setRowMinutes(form, get(), rowKey(input), input.value)) saveMinutes(exId, formMinutes(form));
+        };
+        form.addEventListener('input', (e) => {
+          const t = e.target;
+          if (!t || !t.matches('[data-minute-input]')) return;
+          // Đang gõ số phút của một Part: số nguyên trong khoảng thì cập nhật tổng ngay. Dòng tổng của cụm chờ gõ xong (change):
+          // chia theo "3" rồi "35" sẽ làm mất tỉ lệ giữa các Part
+          if (formTime(form, get()).rows.filter((r) => r.section === rowKey(t)).length > 1) return;
+          const n = Number(t.value);
+          if (t.value !== '' && Number.isInteger(n) && n >= Math.max(1, Number(t.min)) && n <= Number(t.max) && setRowMinutes(form, get(), rowKey(t), n)) sync(t);
+        });
+        form.addEventListener('keydown', (e) => {
+          const t = e.target;
+          if (e.key !== 'Enter' || e.isComposing || !t || !t.matches('[data-minute-input]')) return;
+          const typed = t.value;
+          commitMinutes(t);
+          sync();
+          // Số gõ vào bị chỉnh (ngoài khoảng, trống, số lẻ): ở lại để người học thấy số đúng, Enter lần nữa mới vào phòng thi
+          if (typed === '' || Number(typed) !== Number(t.value)) { e.preventDefault(); t.select(); }
+        });
         form.addEventListener('change', (e) => {
           // Đề, Cụm (chọn một) và ô Part loại trừ nhau; bỏ hết ô Part thì về "Cả đề"
           const t = e.target;
-          if (t && t.name === 'part') {
+          if (t && t.matches('[data-minute-input]')) commitMinutes(t);
+          else if (t && t.name === 'part') {
             const any = form.querySelector('[name="part"]:checked');
             form.querySelectorAll('[name="scope"]').forEach((r) => { r.checked = !any && r.value === 'all'; });
           } else if (t && t.name === 'scope') form.querySelectorAll('[name="part"]').forEach((c) => { c.checked = false; });
           sync();
         });
         form.addEventListener('click', (e) => {
-          const step = e.target.closest('[data-extra]');
-          if (!step || step.disabled) return;
-          form.extra.value = String((Number(form.extra.value) || 0) + Number(step.dataset.extra));
+          if (e.target.closest('[data-minute-reset]')) {
+            const own = formMinutes(form);
+            for (const r of formTime(form, get()).rows) delete own[r.key];
+            form.minutes.value = JSON.stringify(own);
+          } else {
+            const step = e.target.closest('[data-minute-step]');
+            if (!step || step.disabled) return;
+            const key = rowKey(step);
+            const now = U.sum(formTime(form, get()).rows.filter((r) => r.key === key || r.section === key), (r) => r.minutes);
+            setRowMinutes(form, get(), key, now + Number(step.dataset.minuteStep));
+          }
+          saveMinutes(exId, formMinutes(form));
           sync();
         });
         sync();
@@ -1617,7 +1747,7 @@
           const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
           const run = X.begin(get(), {
             mode: v.mode, now: Date.now(), untimed: luyen && !!v.untimed,
-            parts: luyen ? X.scopeParts(v.scope, picked) : null, extra: luyen ? v.extra : 0,
+            parts: luyen ? X.scopeParts(v.scope, picked) : null, minutes: luyen ? formMinutes(form) : null,
             ...(score ? { predictedScore: v.predicted } : { predicted: v.predicted }),
           });
           if (!run) return;
@@ -1972,6 +2102,8 @@
       // Đồng hồ Reading, và đồng hồ Luyện phần nghe (Part 1–4, cụm nghe): cập nhật tại chỗ mỗi giây; cảnh báo 5 phút,
       // 1 phút (vùng thông báo); hết giờ tự nộp chỉ ở Reading Thi thật (X.tick không bao giờ tự nộp phần nghe)
       if (run.section === 'reading' || (run.deadlines && run.deadlines.listening)) {
+        // Phần nghe và phần đọc có đồng hồ riêng: sang Reading thì cảnh báo lại từ đầu
+        if (ui.warnedIn !== run.section) { ui.warnedIn = run.section; ui.warned = {}; }
         let timer = null;
         let autoTimer = 0;
         const tickUI = () => {

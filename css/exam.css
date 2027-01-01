@@ -511,16 +511,26 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-scope input { margin-top: 3px; accent-color: var(--accent); }
 .exam-scope__meta { display: block; color: var(--ink-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .exam-timepick {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  display: grid; gap: var(--sp-2); margin-top: var(--sp-3);
   padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md);
 }
+.exam-timepick__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
 .exam-timepick__label { margin: 0; font-weight: 600; }
 .exam-timepick__now { margin: 2px 0 0; font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-.exam-timepick__hint { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.exam-timepick__hint { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }
 .exam-stepper { display: flex; align-items: center; gap: var(--sp-2); }
-.exam-stepper__count { min-width: 7ch; color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: center; }
+/* Luyện: đặt phút cho cụm và từng Part (−1, gõ số, +1) */
+.exam-minutes { display: grid; gap: var(--sp-2); }
+.exam-minute { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.exam-minute__name { min-width: 0; }
+.exam-minute__std { display: block; color: var(--ink-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.exam-minute__input { width: 7ch; padding-inline: 6px; font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; }
+.exam-minute__input::-webkit-inner-spin-button, .exam-minute__input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+.exam-minutes__parts summary { padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; }
+.exam-minutes__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--sp-2) var(--sp-5); padding-top: var(--sp-2); }
+.exam-time__goal { display: block; color: var(--ink-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .exam-step {
-  min-height: 36px; padding: 0 12px;
+  min-width: 44px; min-height: 40px; padding: 0 10px;
   border: 1px solid var(--line-strong); border-radius: var(--r-sm);
   background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer;
   transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
