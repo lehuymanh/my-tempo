@@ -140,6 +140,7 @@
             ${d.contentOwned ? html`<span class="chip chip--info">${TA.icon('book')}Tài liệu lớp</span>` : html`<span class="chip chip--outline">Bạn tạo</span>`}
             <span>${(d.segments || []).length} câu</span>
             <span>· ${p.done}/${p.total} câu đạt</span>
+            ${ui() ? ui().chip(state, d) : ''}
             ${due ? html`<span class="chip chip--warn">${due} câu đến hạn</span>` : ''}
             ${stale ? html`<span class="chip chip--warn">Nghe nhầm băng</span>` : ''}
           </div>
@@ -152,6 +153,22 @@
         <a class="btn btn--sm ${p.done < p.total ? 'btn--primary' : ''}" href="#/dictation/${d.id}">${TA.icon('play')}${p.attempted ? (p.done < p.total ? 'Chép tiếp' : 'Chép lại') : 'Chép'}</a>
       </div>
     </article>`;
+  }
+
+  /** Phần giao diện cụm dùng chung với trang Chép chính tả (js/features/dictation.js nạp sau tệp này). */
+  const ui = () => (TA.dictationPage && TA.dictationPage.clusterUi) || null;
+  const scopeOf = (s) => `session:${s.id}`;
+  /** Cụm có bài trong buổi, gợi ý cụm, rồi từng bài; đang chọn nhiều thì mọi bài thành ô tick. */
+  function lessons(state, s, list, bad) {
+    const u = ui(), scope = scopeOf(s);
+    const rows = html`<div class="stack-sm">${list.map((d) => item(state, d, bad.has(d.id)))}</div>`;
+    if (!u) return rows;
+    if (u.picking(scope)) return html`${u.pickBar(state, list)}<div class="stack-sm">${list.map((d) => u.pickRow(state, d))}</div>`;
+    const here = new Set(list.map((d) => d.cluster && d.cluster.id).filter(Boolean));
+    return html`${u.cards(state, D.clusters(state).filter((c) => here.has(c.id)))}
+      ${u.suggest(state, list)}
+      ${list.length > 1 ? html`<div class="row-wrap">${u.pickButton(scope)}</div>` : ''}
+      ${rows}`;
   }
 
   const attr = (name, on) => (on ? TA.h.raw(` ${name}`) : '');
@@ -200,7 +217,7 @@
       return html`<div class="stack" style="gap:16px">
         <p class="small muted" style="max-width:62ch">Nghe từng câu rồi gõ lại, so từng từ: luyện tách dòng âm thành từ, nghe dạng yếu và nối âm. Câu chưa đạt quay lại sau vài câu và vào hàng ôn hôm sau.</p>
         <div class="row-wrap"><a class="btn btn--sm" href="#/dictation/new?session=${s.id}">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
-        ${list.length ? html`<div class="stack-sm">${list.map((d) => item(state, d, bad.has(d.id)))}</div>`
+        ${list.length ? lessons(state, s, list, bad)
           : V.empty({ icon: 'headphones', title: 'Buổi này chưa có bài chép chính tả', text: cands.length ? 'Tạo bài chép từ bài nghe của buổi ở bên dưới.' : 'Bài nghe có tệp âm thanh kèm lời thoại sẽ hiện ở đây để tạo bài chép. Trợ lý cũng soạn được bài chép từ tài liệu lớp.' })}
         ${cands.length ? html`<section class="card card--flat card--pad-sm">
           <h3 class="section-title" style="margin-bottom:10px">Tạo bài chép từ bài nghe</h3>
@@ -218,6 +235,7 @@
       </div>`;
     },
     mount(root, ctx, s) {
+      if (ui()) ui().bind(root, ctx, scopeOf(s));
       root.addEventListener('toggle', (e) => {
         const d = e.target && e.target.closest ? e.target.closest('details[data-group]') : null;
         if (!d) return;

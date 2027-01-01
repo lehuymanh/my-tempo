@@ -12,6 +12,7 @@
   const START_TIMEOUT = 5000;         // ms: đã ra lệnh phát mà chưa thấy phát (cũng không đang tải) thì nhắc bấm vào khung
   const SLOW_TIMEOUT = 8000;          // ms: kẹt ở "đang tải" lâu mức này thì báo kèm Thử lại (rớt mạng: trình phát kẹt mãi, không báo lỗi)
   const TICK = 200;                   // ms: báo thời gian ước tính khi đang phát (màn Đánh dấu câu)
+  const CC_RECHECK = 1500;            // ms: sau lần phát đầu, tắt phụ đề thêm một lần (mô-đun phụ đề của YouTube có lúc nạp muộn)
   const MAX_MESSAGE = 2 * 1024 * 1024;   // ký tự: tin dài hơn bị bỏ (initialDelivery thường vài chục KB)
   const MAX_EXTRAPOLATE = 1.5;        // giây: thời gian ước tính không vượt quá mức này tính từ lần nhận currentTime gần nhất
   const CONSENT_TEXT = 'Trang này sẽ tải trình phát của YouTube; Google thấy địa chỉ IP của bạn.';
@@ -76,8 +77,11 @@
   }
 
   // ---------- Địa chỉ, tốc độ ----------
-  /** Địa chỉ nhúng (chế độ không cookie): enablejsapi=1 để điều khiển bằng postMessage, origin là trang này (Nhip.cmd). */
-  const embedUrl = (videoId, origin) => `${ORIGIN}/embed/${encodeURIComponent(videoId)}?enablejsapi=1&origin=${encodeURIComponent(origin || '')}&controls=1&rel=0&playsinline=1&modestbranding=1&cc_load_policy=0&iv_load_policy=3`;
+  /**
+   * Địa chỉ nhúng (chế độ không cookie): enablejsapi=1 để điều khiển bằng postMessage, origin là trang này (Nhip.cmd).
+   * cc_lang_pref=xx: mã ngôn ngữ không có thật, để không track phụ đề nào được chọn sẵn.
+   */
+  const embedUrl = (videoId, origin) => `${ORIGIN}/embed/${encodeURIComponent(videoId)}?enablejsapi=1&origin=${encodeURIComponent(origin || '')}&controls=1&rel=0&playsinline=1&modestbranding=1&cc_load_policy=0&cc_lang_pref=xx&iv_load_policy=3`;
   /** Liên kết thường để mở video trên YouTube (khi không nhúng được). */
   const watchUrl = (videoId) => `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   /** Danh sách tốc độ trình phát trả về: số dương ≤ 16, không trùng, tăng dần (tối đa 20 mức). */
@@ -133,12 +137,13 @@
     const timeFns = new Set();
     if (typeof opts.onEvent === 'function') listeners.add(opts.onEvent);
     let wrap = null, frame = null, iframe = null, statusEl = null;
-    let listenTimer = 0, readyTimer = 0, stopTimer = 0, startTimer = 0, slowTimer = 0, ticker = 0;
+    let listenTimer = 0, readyTimer = 0, stopTimer = 0, startTimer = 0, slowTimer = 0, ccTimer = 0, ticker = 0;
     let seg = null, started = false, pending = null, destroyed = false, fresh = true;
     let last = null;           // lệnh phát gần nhất: Thử lại lúc đang kẹt thì phát tiếp lệnh này
     let retried = false;       // đã tự tải lại một lần vì YouTube từ chối (phát được thì tính lại từ đầu)
     let rested = false;        // trình phát đã thật sự dừng kể từ lần Nhịp phát gần nhất
     let loaded = false;        // trang nhúng hiện tại đã bắn "load"
+    let ccChecked = false;     // trang nhúng này đã hẹn lần tắt phụ đề sau khi phát
     let asking = false;        // vừa có "load" lúc trình phát đã sẵn sàng: đang hỏi xem vẫn trang cũ hay trang mới
 
     const ctl = {
@@ -165,11 +170,19 @@
       try { w.postMessage(JSON.stringify({ ...msg, id: ctl.id, channel: 'widget' }), ORIGIN); return true; } catch { return false; }
     }
     const command = (func, args = []) => post({ event: 'command', func, args });
+    /** Tắt phụ đề của trình phát (HTML5: 'captions', bản cũ: 'cc'): gỡ mô-đun, bỏ track đang chọn, không nạp lại. */
     function disableCaptions() {
       for (const mod of ['captions', 'cc']) {
         command('unloadModule', [mod]);
         command('setOption', [mod, 'track', {}]);
       }
+      command('setOption', ['captions', 'reload', false]);
+    }
+    /** Lần phát đầu của trang nhúng: kiểm lại một lần sau CC_RECHECK. */
+    function recheckCaptions() {
+      if (ccChecked) return;
+      ccChecked = true;
+      ccTimer = env.setTimeout(() => { ccTimer = 0; if (!destroyed) disableCaptions(); }, CC_RECHECK);
     }
 
     // ----- Dòng trạng thái dưới khung (không phủ lên khung) -----
@@ -212,6 +225,8 @@
     /** iframe vừa (hoặc sắp) tải lại: trạng thái cũ của trình phát không còn, câu đang phát bỏ, bắt tay lại. */
     function restart() {
       loaded = false;
+      ccTimer = clear(ccTimer);
+      ccChecked = false;
       forget();
       startHandshake();
     }
@@ -349,7 +364,8 @@
     function setState(v) {
       const was = ctl.state;
       ctl.state = v;
-      if (v === 1 || v === 5) disableCaptions();
+      if (v === 1 || v === 3 || v === 5) disableCaptions();
+      if (v === 1) recheckCaptions();
       if (v === 1 && ctl.status === 'error' && ctl.error && (ctl.error.code === 101 || ctl.error.code === 150)) {
         // Báo "cấm nhúng" nhưng trình phát đang phát thật (YouTube từ chối giả): tin "đang phát" là bằng chứng trang dùng được, gỡ lỗi để Nhịp còn giữ khoảng của câu
         ctl.error = null;
@@ -587,6 +603,7 @@
       if (destroyed) return;
       ctl.halt();
       destroyed = true;
+      ccTimer = clear(ccTimer);
       stopHandshake();
       stopTimer = clear(stopTimer);
       startTimer = clear(startTimer);
@@ -618,7 +635,7 @@
   }
 
   TA.dictationYoutube = {
-    ORIGIN, READY_TIMEOUT, LISTEN_EVERY, START_TIMEOUT, SLOW_TIMEOUT, CONSENT_TEXT, ERRORS,
+    ORIGIN, READY_TIMEOUT, LISTEN_EVERY, START_TIMEOUT, SLOW_TIMEOUT, CC_RECHECK, CONSENT_TEXT, ERRORS,
     env, create, canEmbed, gate, setConsent, embedUrl, watchUrl, nearestRate, errorText, moveInto,
   };
 })(window.TA);

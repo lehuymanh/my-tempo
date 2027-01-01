@@ -246,7 +246,7 @@ test('Trình phát YouTube: không tạo iframe khi mở bằng index.html hoặ
   const src = new URL(fr.attrs.src);
   assert.equal(src.origin, ORIGIN);
   assert.equal(src.pathname, `/embed/${VID}`);
-  assert.deepEqual(Object.fromEntries(src.searchParams), { enablejsapi: '1', origin: 'http://127.0.0.1:5180', controls: '1', rel: '0', playsinline: '1', modestbranding: '1', cc_load_policy: '0', iv_load_policy: '3' });
+  assert.deepEqual(Object.fromEntries(src.searchParams), { enablejsapi: '1', origin: 'http://127.0.0.1:5180', controls: '1', rel: '0', playsinline: '1', modestbranding: '1', cc_load_policy: '0', cc_lang_pref: 'xx', iv_load_policy: '3' });
   assert.equal(fr.attrs.allow, 'autoplay; encrypted-media; picture-in-picture');
   assert.equal(fr.attrs.referrerpolicy, 'strict-origin-when-cross-origin');
   assert.equal(fr.attrs.sandbox, undefined, 'không sandbox: trình phát cần script của chính nó');
@@ -1244,4 +1244,28 @@ test('dictation import --youtube: chỉ lưu mã video ("source": "youtube", "me
   r = cli(['dictation', 'check', id]);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /nguồn "youtube" mà không có mã video/);
+});
+
+test('Phụ đề YouTube: tắt thêm một lần 1,5 giây sau lần phát đầu, kể cả khi đang đệm; gỡ trình phát thì không gửi nữa', () => {
+  const A = loadApp({ consent: true });
+  const off = () => A.sent().filter((m) => m.func === 'setOption' && m.args[1] === 'reload').length;
+  const y = A.Y.create('abcDEF12345');
+  y.attach(A.doc.box());
+  A.say({ event: 'onReady' });
+  assert.ok(off() > 0, 'sẵn sàng là tắt, kèm reload=false');
+  A.say({ event: 'onStateChange', info: 3 });
+  const buffering = off();
+  A.say({ event: 'onStateChange', info: 1 });
+  const playing = off();
+  assert.ok(playing > buffering);
+  A.clock.advance(1499);
+  assert.equal(off(), playing);
+  A.clock.advance(1);
+  assert.equal(off(), playing + 1);
+  A.say({ event: 'onStateChange', info: 2 });
+  A.say({ event: 'onStateChange', info: 1 });
+  const second = off();
+  A.clock.advance(3000);
+  assert.equal(off(), second, 'chỉ kiểm lại một lần mỗi trang nhúng');
+  y.destroy();
 });

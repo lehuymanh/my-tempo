@@ -339,6 +339,88 @@
   .dict-new__fallback summary:hover { color: var(--ink); }
 }
 
+/* ---------- Lá chắn phụ đề: chưa kiểm tra thì phụ đề nhúng trong tệp không hiện, chữ gợi ý không bôi đen được (tra từ, dịch nhanh) ---------- */
+.dict-media:not(.is-captioned)::cue { opacity: 0; }
+.dict-card:not(.is-checked) :is(.dict-mask, .dict-hint) { -webkit-user-select: none; user-select: none; }
+.dict-focus ul { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* ---------- Cụm bài ---------- */
+.dict-clusters, .dict-suggest { margin-bottom: var(--sp-5); }
+.dict-suggest .row-wrap { margin-top: var(--sp-2); }
+.dict-loose__head { margin-bottom: var(--sp-3); align-items: center; }
+.dict-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.dict-cluster__main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.dict-cluster__title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; min-height: 24px; }
+.dict-cluster-chip { max-width: 100%; min-width: 0; }
+.dict-cluster-chip .truncate { max-width: 24ch; line-height: 24px; }
+.dict-cluster-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block: var(--sp-4) var(--sp-3); }
+.dict-cluster-name { overflow-wrap: anywhere; }
+.dict-rename .input { flex: 1 1 240px; min-width: 0; }
+.dict-cluster-list { list-style: none; margin: var(--sp-5) 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-cluster-row { display: flex; align-items: center; gap: var(--sp-3); }
+.dict-cluster-row__n { flex: none; min-width: 2ch; text-align: right; color: var(--ink-3); font-weight: 600; }
+.dict-cluster-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dict-cluster-row__text a { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; min-height: 24px; }
+.dict-cluster-row__act { flex: none; display: flex; gap: var(--sp-1); }
+.dict-up svg { transform: rotate(180deg); }
+
+/* Chọn nhiều bài */
+.dict-pick { display: flex; flex-direction: column; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.dict-pick__row { align-items: flex-end; }
+.dict-pick__row .field { flex: 1 1 200px; }
+.dict-pick-row { display: flex; align-items: center; gap: var(--sp-3); cursor: pointer; }
+.dict-pick-row input { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
+.dict-pick-row:has(input:checked) { background: var(--accent-soft); }
+.dict-pick-row__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dict-pick-row__title { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Phần của bài đã gộp */
+.dict-chapters { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); max-height: 280px; overflow: auto; }
+.dict-chapter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.dict-chapter:active { transform: scale(0.97); }
+.dict-chapter:disabled { opacity: 0.5; cursor: default; }
+.dict-chapter:focus-visible { box-shadow: var(--ring); outline: none; }
+.dict-chapter__name { min-width: 0; overflow-wrap: anywhere; }
+.dict-chapter .num { flex: none; }
+.dict-nudge__body.dict-chapter-jump { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+.dict-chapters__foot { margin-bottom: var(--sp-3); }
+.dict-chapter-chip { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 24px; }
+@media (hover: hover) and (pointer: fine) {
+  .dict-chapter:not(:disabled):hover { background: var(--surface-3); }
+}
+
+/* Bài tiếp trong cụm (màn kết quả) */
+.dict-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-4); }
+p.dict-next svg { width: 14px; height: 14px; }
+.dict-next .btn { max-width: 100%; white-space: normal; text-align: left; }
+.dict-next .btn > span { min-width: 0; overflow-wrap: anywhere; }
+.dict-next__count { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; }
+.dict-next__bar { flex: 1 1 100%; height: 3px; border-radius: var(--r-xs); background: var(--surface-3); overflow: hidden; }
+.dict-next__bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: dict-next-fill 3s linear both; }
+@keyframes dict-next-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Xếp các nhóm khi tạo bài từ video */
+.dict-new__pack { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.dict-new__pack legend { padding: 0; margin-bottom: var(--sp-2); }
+.dict-new__pack .check > span { display: flex; flex-direction: column; gap: 2px; }
+
 @media print {
   .dict-player,
   .dict-controls,

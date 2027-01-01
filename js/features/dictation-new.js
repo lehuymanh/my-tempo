@@ -48,6 +48,8 @@
     const t = stem(name).replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim();
     return t ? t[0].toUpperCase() + t.slice(1) : 'Bài chép chính tả';
   }
+  /** Thuộc tính lá chắn tiện ích cho ô chữ tiếng Anh (js/features/dictation.js nạp sau tệp này nên đọc lúc vẽ). */
+  const quiet = () => (TA.dictationPage && TA.dictationPage.shield ? TA.dictationPage.shield.input : TA.h.raw('translate="no" spellcheck="false" autocomplete="off"'));
   const slugOf = (s) => U.fold(String(s || '')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'chep-chinh-ta';
 
   // ---------- Trạng thái (giữ qua các lần vẽ lại và khi rời trang rồi quay lại) ----------
@@ -55,6 +57,7 @@
   const fresh = () => ({
     step: 1, source: 'file', media: null, mediaError: '', ytInput: '', ytError: '', sub: null, subError: '', pasteText: '', opts: { ...DEFAULTS },
     analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), fixes: [], editing: null, asr: undefined, title: '', autoTitle: '', sessionId: '', busy: null,
+    cluster: true, oneLesson: false,   // từ 2 nhóm: tạo cụm (mặc định) hoặc cả video trong 1 bài
     ytTracks: [], ytSelectedTrack: null, ytSubBusy: false, ytSubError: '', ytNeedSetup: false, ytSetupBusy: false, ytSetupMsg: '',
     extractBusy: false, extractError: '', extractSource: '', extractQuality: 'standard', subFallbackOpen: false,
     assist: null, error: '',
@@ -581,6 +584,8 @@
     el.controls = true;
     el.className = 'dict-media';
     el.setAttribute('playsinline', '');
+    el.disablePictureInPicture = true; el.disableRemotePlayback = true;
+    el.setAttribute('controlslist', 'nodownload noplaybackrate');
     el.src = URL.createObjectURL(w.media.file);
     pv.el = el;
     return el;
@@ -690,6 +695,15 @@
     });
   }
 
+  /** Từ 2 nhóm: 'one' (một bài, mỗi nhóm một phần), 'cluster' (mỗi nhóm một bài, chung một cụm) hoặc 'each' (các bài rời). */
+  const MAX_ONE = 2000;   // số câu tối đa của một bài (js/domain/dictations.js)
+  function packing(items) {
+    const w = st();
+    if (items.length < 2) return 'each';
+    if (w.oneLesson && items.reduce((n, it) => n + it.segments.length, 0) <= MAX_ONE) return 'one';
+    return w.cluster ? 'cluster' : 'each';
+  }
+
   /** Lưu tệp phương tiện: kho tệp của máy chủ (có tiến độ, huỷ được) hoặc IndexedDB. Trả về { fileId, via }. */
   async function storeMedia(file, { onProgress, onResume, signal } = {}) {
     const id = U.uid('file');
@@ -751,18 +765,27 @@
         });
       }
       const media = yt ? { kind: 'video', videoId: w.media.videoId } : { kind: w.media.kind, fileId: stored.fileId };
-      const made = [];
+      let made = [];
+      const how = packing(items), name = baseTitle();
       TA.store.update((s) => {
+        // Một bài: dựng các phần ở trạng thái nháp rồi gộp, sổ chỉ nhận bài cuối cùng
+        const to = how === 'one' ? { dictations: [], sessions: s.sessions } : s;
         for (const it of items) {
-          made.push(D.add(s, {
+          made.push(D.add(to, {
             title: it.title, sessionId: w.sessionId || undefined, source: { kind: yt ? 'youtube' : 'file' }, media,
             segments: it.segments, overrides: it.overrides, level: it.set.difficulty.label,
           }));
         }
+        if (how === 'one') {
+          const rec = D.merge(to, made.map((d) => d.id), { title: name });
+          if (!rec) throw new Error('không gộp được các nhóm thành một bài');
+          s.dictations.push(rec);
+          made = [D.get(s, rec.id)];
+        } else if (how === 'cluster') D.setCluster(s, made.map((d) => d.id), { title: name });
       });
       const first = made[0];
       reset();
-      toast(`Đã tạo ${made.length} bài chép chính tả`, { type: 'ok', timeout: 5000 });
+      toast(how === 'cluster' ? `Đã tạo ${made.length} bài chép chính tả trong cụm “${name}”` : `Đã tạo ${made.length} bài chép chính tả`, { type: 'ok', timeout: 5000 });
       if (first) goTo(`/dictation/${first.id}`, startedLive);
       return made;
     } catch (err) {
@@ -1092,7 +1115,7 @@
           ${yt ? html`<p class="small muted dict-new__yt-howto">${TA.icon('info')}<span>Lời thoại của video YouTube: trên trang video, mở phần mô tả, bấm <b>Hiện bản chép lời</b> (Show transcript), bôi đen cả bảng (mốc và chữ), <kbd>Ctrl</kbd> <kbd>C</kbd> rồi dán vào ô dưới. Tiêu đề chương lẫn trong bảng thì xoá đi trước khi dán. Có tệp SRT, VTT thì kéo thả vào ô trên.</span></p>` : ''}
           <div class="field">
             <label class="field__label" for="dn-paste">Hoặc dán phụ đề, lời thoại</label>
-            <textarea class="input" id="dn-paste" rows="5" data-paste lang="en" spellcheck="false" placeholder="Dán nội dung tệp SRT, VTT…, bảng &quot;Show transcript&quot; của YouTube (0:12 chữ), hoặc lời thoại thường (chia theo độ dài chữ trên thời lượng tệp)">${w.pasteText}</textarea>
+            <textarea class="input notranslate" id="dn-paste" rows="5" data-paste lang="en" ${quiet()} placeholder="Dán nội dung tệp SRT, VTT…, bảng &quot;Show transcript&quot; của YouTube (0:12 chữ), hoặc lời thoại thường (chia theo độ dài chữ trên thời lượng tệp)">${w.pasteText}</textarea>
             <div class="row-wrap" style="margin-top:6px"><button type="button" class="btn btn--sm" data-use-paste>Dùng chữ đã dán</button></div>
           </div>
         </div>
@@ -1116,7 +1139,7 @@
       <span class="dict-time num">${clock(s.start)}</span>
       <div class="dict-new__sent-text">
         ${editing ? html`<label class="sr-only" for="dn-edit-${set.k}-${j}">Sửa chữ câu ${j + 1}</label>
-          <textarea id="dn-edit-${set.k}-${j}" class="input" rows="2" lang="en" spellcheck="false" data-edit-input="${key}">${shownText(s)}</textarea>
+          <textarea id="dn-edit-${set.k}-${j}" class="input notranslate" rows="2" lang="en" ${quiet()} data-edit-input="${key}">${shownText(s)}</textarea>
           <div class="row-wrap" style="margin-top:6px">
             <button type="button" class="btn btn--sm btn--primary" data-edit-save="${key}">Lưu chữ sửa</button>
             <button type="button" class="btn btn--sm btn--ghost" data-edit-cancel>Huỷ</button>
@@ -1188,10 +1211,22 @@
     return html`<option value=""${attr('selected', !w.sessionId)}>Không gắn buổi học</option>${list.map((s) => html`<option value="${s.id}"${attr('selected', w.sessionId === s.id)}>${U.fmtDate(s.date, 'short')} · ${TA.sessions.label(state, s)}</option>`)}`;
   }
 
+  /** Chọn cách xếp khi có từ 2 nhóm. */
+  function packFields(items, how) {
+    const w = st();
+    if (items.length < 2) return '';
+    const total = items.reduce((n, it) => n + it.segments.length, 0);
+    return html`<fieldset class="dict-new__pack"><legend class="field__label">Xếp ${items.length} nhóm đã chọn</legend>
+      <label class="check"><input type="checkbox" data-pack="cluster"${attr('checked', how === 'cluster')}${attr('disabled', how === 'one' || !!w.busy)}><span>Tạo cụm cho các nhóm đã chọn<span class="xs muted">Mỗi nhóm một bài, chép xong bài này có nút sang bài sau.</span></span></label>
+      <label class="check"><input type="checkbox" data-pack="one"${attr('checked', how === 'one')}${attr('disabled', total > MAX_ONE || !!w.busy)}><span>Cả video trong 1 bài<span class="xs muted">${total > MAX_ONE ? `Một bài chứa tối đa ${MAX_ONE} câu, bạn đang chọn ${total} câu.` : 'Các nhóm đã chọn thành các phần của một bài, tách lại được sau này.'}</span></span></label>
+    </fieldset>`;
+  }
+
   function createStep(ctx) {
     const w = st();
     const items = plan();
-    const n = items.length;
+    const how = packing(items);
+    const n = how === 'one' ? 1 : items.length;
     const sentences = items.reduce((x, it) => x + it.segments.length, 0);
     const server = deps.server();
     const busy = w.busy;
@@ -1200,19 +1235,20 @@
       <div class="field">
         <label class="field__label" for="dn-title">Tên bài</label>
         <input class="input" id="dn-title" type="text" maxlength="100" data-title value="${baseTitle()}" autocomplete="off">
-        <p class="xs muted">${n > 1 ? `Mỗi nhóm một bài: “${baseTitle()} · phần 1/${w.analysis.sets.length}”…` : 'Một bài chép.'}</p>
+        <p class="xs muted">${how === 'one' ? `Một bài gồm ${items.length} phần.` : n > 1 ? `Mỗi nhóm một bài: “${baseTitle()} · phần 1/${w.analysis.sets.length}”…` : 'Một bài chép.'}</p>
       </div>
       <div class="field">
         <label class="field__label" for="dn-session">Gắn vào buổi học (tuỳ chọn)</label>
         <select class="input" id="dn-session" data-session>${sessionOptions(ctx.state)}</select>
       </div>
+      ${packFields(items, how)}
       <p class="small">Sẽ tạo <strong>${n} bài chép</strong> (${sentences} câu) từ <span class="truncate">${w.media.name}</span>${items.reduce((x, it) => x + Object.keys(it.overrides).length, 0) ? `, ${items.reduce((x, it) => x + Object.keys(it.overrides).length, 0)} câu có chữ bạn sửa (bản gốc vẫn giữ)` : ''}.</p>
       ${w.error ? V.callout(w.error, { icon: 'alert', tone: 'warn' }) : ''}
       ${busy ? html`<div data-progress>${V.meter(busy.loaded, busy.total || 1, { thin: true, label: busy.what === 'assist' ? 'Tiến độ gửi cho trợ lý' : 'Tiến độ lưu tệp' })}
         <p class="xs muted" style="margin-top:6px"><span data-progress-text>${busy.what === 'assist' ? 'Đang gửi cho trợ lý…' : 'Đang lưu tệp…'}</span>
         ${busy.ctrl ? html` <button type="button" class="btn btn--ghost btn--sm" data-action="cancel">Huỷ</button>` : ''}</p></div>` : ''}
       <div class="row-wrap" style="margin-top:6px">
-        <button type="button" class="btn btn--primary btn--lg" data-action="create"${attr('disabled', !!busy || !n)} data-autofocus>${TA.icon('check')}Tạo ${n} bài chép</button>
+        <button type="button" class="btn btn--primary btn--lg" data-action="create"${attr('disabled', !!busy || !items.length)} data-autofocus>${TA.icon('check')}Tạo ${n} bài chép</button>
         <button type="button" class="btn btn--ghost" data-step="3"${attr('disabled', !!busy)}>${TA.icon('chevron-left')}Quay lại</button>
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost btn--sm" data-action="reset"${attr('disabled', !!busy)}>Bắt đầu lại</button>
@@ -1224,7 +1260,7 @@
           <pre class="prompt-box" data-prompt>${w.assist.prompt}</pre>
           <div class="row-wrap"><button type="button" class="btn btn--primary btn--sm" data-copy>${TA.icon('copy')}Sao chép lời nhắn</button></div>
           <p class="xs muted">Claude Code: gõ <code>/them-bai-hoc</code> là đủ (hộp thư có gói chép chính tả).</p></div>`
-          : html`<button type="button" class="btn" data-action="assist"${attr('disabled', !!busy || !n)}>${TA.icon('upload')}${isYt() ? 'Gửi mã video, lời thoại cho trợ lý' : 'Gửi video, phụ đề cho trợ lý'}</button>`}
+          : html`<button type="button" class="btn" data-action="assist"${attr('disabled', !!busy || !items.length)}>${TA.icon('upload')}${isYt() ? 'Gửi mã video, lời thoại cho trợ lý' : 'Gửi video, phụ đề cho trợ lý'}</button>`}
       </div>` : ''}
     </section>`;
   }
@@ -1354,6 +1390,7 @@
       });
       ctx.on('input', '[data-title]', (e, el) => { st().title = el.value; });
       ctx.on('change', '[data-session]', (e, el) => { st().sessionId = el.value; });
+      ctx.on('change', '[data-pack]', (e, el) => { st()[el.dataset.pack === 'one' ? 'oneLesson' : 'cluster'] = el.checked; refresh(); });
       ctx.on('click', '[data-action="create"]', () => create());
       ctx.on('click', '[data-action="assist"]', () => sendToAssistant());
       ctx.on('click', '[data-action="cancel"]', () => { const b = st().busy; if (b && b.ctrl) b.ctrl.abort(); });
