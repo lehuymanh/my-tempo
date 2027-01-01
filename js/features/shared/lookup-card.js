@@ -109,18 +109,30 @@
     return out.slice(0, 8);
   }
 
-  /** Giá trị đang chọn/sửa để Lưu, Thêm vào thẻ đã có, hoặc Chép nhanh. */
+  /** Giá trị đang chọn/sửa để Lưu, Thêm vào thẻ đã có, hoặc Chép nhanh. KHÔNG đổ sense.en vào ô nghĩa Việt. */
   function quickValues(s, data, sense) {
     const d = s.draft || {};
     const ipaAuto = (sense && sense.ipa) || (data ? E.ipaFor(data, d.pos || (sense && sense.pos) || '').ipa : '') || '';
     return {
       word: (data && data.head) || s.picked.word,
       pos: d.pos !== undefined ? d.pos : ((sense && sense.pos) || ''),
-      meaning: d.meaning !== undefined ? d.meaning : (clean(s.userVi) || (sense && sense.vi) || (sense && sense.en) || ''),
+      meaning: d.meaning !== undefined ? d.meaning : (clean(s.userVi) || (sense && sense.vi) || ''),
+      enDef: d.enDef !== undefined ? d.enDef : ((sense && sense.en) || ''),
+      meaningLang: d.meaningLang || '',
       example: d.example !== undefined ? d.example : (s.sentence || (sense && sense.example && sense.example.en) || ''),
       ipa: d.ipa !== undefined ? d.ipa : ipaAuto,
       sessionId: d.sessionId !== undefined ? d.sessionId : (s.sessionId || ''),
     };
+  }
+
+  /** Có bản nháp chưa lưu trong ngăn kéo nhanh (không tự đóng khi bấm ra ngoài). */
+  function hasUnsavedDraft(s) {
+    if (!s || !s.quick || s.saved) return false;
+    const d = s.draft || {};
+    if (d.dirty) return true;
+    if (clean(s.pasteRaw)) return true;
+    if (s.newsDraft && clean(s.newsDraft.text)) return true;
+    return false;
   }
 
   function renderQuickTools(s, head) {
@@ -133,7 +145,7 @@
       ${hasExt ? html`<div class="lk-ext-row">
         <label class="sr-only" for="lk-site-select">Chọn loại từ điển</label>
         <select class="input input--sm lk-site-select" id="lk-site-select" data-lk-site-select title="Chọn 1 loại từ điển mặc định">
-          ${siteKeys.map((k) => html`<option value="${k}"${k === curSite ? ' selected' : ''}>${(sites[k] && sites[k].name) || k}</option>`)}
+          ${siteKeys.map((k) => html`<option value="${k}"${k === curSite ? ' selected' : ''}>${(sites[k] && (sites[k].short || sites[k].name)) || k}</option>`)}
         </select>
         <button type="button" class="btn btn--sm" data-lk-open-site data-ext-word="${head}" title="Chỉ mở đúng 1 cửa sổ nhỏ cạnh app cho từ điển đang chọn">${TA.icon('lookup', { size: 14 })}<span>Mở</span></button>
         <button type="button" class="btn btn--sm lk-copy-close" data-lk-copy-close title="${extOpen ? 'Chép nhanh thông tin từ rồi đóng cửa sổ từ điển nhỏ' : 'Chép nhanh thông tin từ vào bảng nhớ tạm'}">${TA.icon('copy', { size: 14 })}<span>${extOpen ? 'Chép nhanh & đóng' : 'Chép nhanh'}</span></button>
@@ -158,31 +170,37 @@
   function renderQuickDraft(s, data, sense, state) {
     const qv = quickValues(s, data, sense);
     const sessions = (state && Array.isArray(state.sessions) ? state.sessions : []).slice(0, 20);
-    return html`<div class="lk-draft">
-      <div class="lk-draft__row">
-        <label class="lk__field lk-draft__pos"><span>Loại từ</span>
-          <select class="input input--sm" data-lk-draft="pos">
-            <option value="">—</option>
-            ${POS_LIST().map((p) => html`<option value="${p.id}"${p.id === qv.pos ? ' selected' : ''}>${p.label} ${p.full}</option>`)}
+    const hasMeaning = !!(sense && (sense.vi || sense.en));
+    const open = !!(s.draftOpen || !hasMeaning || (s.draft && s.draft.dirty));
+    return html`<details class="lk-draft-details" data-lk-draft-details${open ? ' open' : ''}>
+      <summary class="lk-draft-summary">Sửa trước khi lưu${!qv.meaning && qv.enDef ? html` <span class="lk__dim">(đang dùng nghĩa tiếng Anh)</span>` : ''}</summary>
+      <div class="lk-draft">
+        <div class="lk-draft__row">
+          <label class="lk__field lk-draft__pos"><span>Loại từ</span>
+            <select class="input input--sm" data-lk-draft="pos">
+              <option value="">—</option>
+              ${POS_LIST().map((p) => html`<option value="${p.id}"${p.id === qv.pos ? ' selected' : ''}>${p.label} ${p.full}</option>`)}
+            </select>
+          </label>
+          <label class="lk__field lk-draft__ipa"><span>IPA</span>
+            <input class="input input--sm" data-lk-draft="ipa" lang="en" autocomplete="off" value="${qv.ipa}" placeholder="/…/">
+          </label>
+        </div>
+        <label class="lk__field"><span>Nghĩa (Việt)</span>
+          <input class="input input--sm" data-lk-draft="meaning" autocomplete="off" value="${qv.meaning}" placeholder="${qv.enDef ? 'Để trống → lưu nghĩa tiếng Anh' : 'Nghĩa tiếng Việt ngắn gọn'}">
+        </label>
+        ${!qv.meaning && qv.enDef ? html`<p class="lk__note" lang="en">Định nghĩa tiếng Anh (<code>meaningLang: en</code>): ${qv.enDef}</p>` : ''}
+        <label class="lk__field"><span>Ví dụ</span>
+          <textarea class="input input--sm" rows="2" data-lk-draft="example" lang="en" placeholder="Câu ví dụ chứa từ">${qv.example}</textarea>
+        </label>
+        ${sessions.length ? html`<label class="lk__field"><span>Buổi học</span>
+          <select class="input input--sm" data-lk-draft="sessionId">
+            <option value="">Không gắn buổi</option>
+            ${sessions.map((ss) => html`<option value="${ss.id}"${ss.id === qv.sessionId ? ' selected' : ''}>${ss.date ? `${ss.date} · ` : ''}${ss.title || ss.id}</option>`)}
           </select>
-        </label>
-        <label class="lk__field lk-draft__ipa"><span>IPA</span>
-          <input class="input input--sm" data-lk-draft="ipa" lang="en" autocomplete="off" value="${qv.ipa}" placeholder="/…/">
-        </label>
+        </label>` : ''}
       </div>
-      <label class="lk__field"><span>Nghĩa (Việt)</span>
-        <input class="input input--sm" data-lk-draft="meaning" autocomplete="off" value="${qv.meaning}" placeholder="Nghĩa tiếng Việt ngắn gọn">
-      </label>
-      <label class="lk__field"><span>Ví dụ</span>
-        <textarea class="input input--sm" rows="2" data-lk-draft="example" lang="en" placeholder="Câu ví dụ chứa từ">${qv.example}</textarea>
-      </label>
-      ${sessions.length ? html`<label class="lk__field"><span>Buổi học</span>
-        <select class="input input--sm" data-lk-draft="sessionId">
-          <option value="">Không gắn buổi</option>
-          ${sessions.map((ss) => html`<option value="${ss.id}"${ss.id === qv.sessionId ? ' selected' : ''}>${ss.date ? `${ss.date} · ` : ''}${ss.title || ss.id}</option>`)}
-        </select>
-      </label>` : ''}
-    </div>`;
+    </details>`;
   }
 
   function renderNewsBar(s, head) {
@@ -300,15 +318,17 @@
       ${panel.quotes()}
       ${panel.more()}
       <div class="lk__actions">
-        <button type="button" class="btn btn--primary" data-lk-save data-autofocus aria-pressed="${!!s.saved}">${saveLabel} <kbd>⏎</kbd></button>
-        ${had.length && !s.saved ? html`<button type="button" class="btn" data-lk-append title="Gộp thêm nghĩa và ví dụ mới vào thẻ đã có (giữ nguyên lịch ôn)">+ Thêm vào thẻ đã có</button>` : ''}
+        ${had.length && !s.saved
+          ? html`<button type="button" class="btn btn--primary" data-lk-append title="Gộp thêm nghĩa và ví dụ mới vào thẻ đã có (giữ nguyên lịch ôn)">+ Thêm vào thẻ đã có</button>
+                 <button type="button" class="btn" data-lk-save data-autofocus aria-pressed="${!!s.saved}">${saveLabel} <kbd>⏎</kbd></button>`
+          : html`<button type="button" class="btn btn--primary" data-lk-save data-autofocus aria-pressed="${!!s.saved}">${saveLabel} <kbd>⏎</kbd></button>`}
         <button type="button" class="btn" data-lk-known aria-pressed="${!!known}">${known ? 'Đã biết ✓' : 'Đã biết'} <kbd>K</kbd></button>
       </div>
       <div class="lk__actions"><button type="button" class="link-btn" data-lk-edit>Sửa chi tiết</button></div>
       <p class="lk__keys">${!s.saved && (panel.visible().length > 1 || panel.ui.pick < 0) ? '1–3 chọn nghĩa · ' : ''}R nghe · Esc đóng</p>`;
   }
 
-  const MARKS = ['data-lk-save', 'data-lk-append', 'data-lk-known', 'data-lk-vi', 'data-lk-search-input', 'data-lk-draft', 'data-lk-paste-input', 'data-lk-online', 'data-lk-sense', 'data-lk-close', 'data-de-tab', 'data-de-more', 'data-de-fill', 'data-de-source', 'data-de-paste', 'data-de-field', 'data-de-quotes'];
+  const MARKS = ['data-lk-save', 'data-lk-append', 'data-lk-known', 'data-lk-vi', 'data-lk-search-input', 'data-lk-draft', 'data-lk-paste-input', 'data-lk-paste-clip', 'data-lk-reader-toggle', 'data-lk-reader-pick', 'data-lk-reader-back', 'data-lk-news-paste-toggle', 'data-lk-news-select', 'data-lk-news-field', 'data-lk-site-select', 'data-lk-open-site', 'data-lk-open-news', 'data-lk-copy-close', 'data-lk-online', 'data-lk-sense', 'data-lk-close', 'data-de-tab', 'data-de-more', 'data-de-fill', 'data-de-source', 'data-de-paste', 'data-de-field', 'data-de-quotes'];
   /** Bộ chọn để trả tiêu điểm về đúng điều khiển sau khi vẽ lại. */
   function markOf(el) {
     const a = el && el.hasAttribute && MARKS.find((m) => el.hasAttribute(m));
@@ -319,13 +339,14 @@
     return v ? `[${a}="${v}"]` : `[${a}]`;
   }
 
-  function draw({ focus = false } = {}) {
+  function draw({ focus = false, focusSel = '' } = {}) {
     if (!box || !st) return;
     const active = typeof document !== 'undefined' ? document.activeElement : null;
     const had = active && active !== box && box.contains(active); // tiêu điểm ở chính ô thì để yên
     const value = had ? markOf(active) : '';
     box.innerHTML = String(view(st));
-    const to = box.querySelector(focus ? '[data-lk-save]' : value || (had ? '[data-lk-save]' : '[data-lk-none]'));
+    const target = focusSel || (focus ? '[data-lk-save]' : value || (had ? '[data-lk-save]' : '[data-lk-none]'));
+    const to = box.querySelector(target);
     const fallback = !to && had ? box.querySelector('[data-lk-save]') || box.querySelector('[data-lk-close]') : null;
     if (to || fallback) (to || fallback).focus({ preventScroll: true });
     else if (focus && box.focus) box.focus({ preventScroll: true }); // đang tra: giữ phím trong ô
@@ -384,13 +405,23 @@
       openDetail(dup.id);
       return;
     }
-    const userVi = s.quick && s.draft && s.draft.meaning !== undefined ? s.draft.meaning : typedVi(s);
-    if (!sense && allOf(data).length && !clean(userVi)) {
+    const qv = s.quick ? quickValues(s, data, sense) : null;
+    // Giữ nguyên meaningLang: 'en' khi chỉ có nghĩa tiếng Anh (không đổ sense.en vào userVi)
+    const userVi = qv ? clean(qv.meaning) : typedVi(s);
+    if (!sense && allOf(data).length && !clean(userVi) && !(qv && qv.enDef)) {
       toast('Chọn một nghĩa (bấm hoặc phím 1–3), hoặc gõ nghĩa tiếng Việt', { type: 'info' });
       return;
     }
-    const qv = s.quick ? quickValues(s, data, sense) : null;
-    const senseToSave = qv ? { ...(sense || {}), pos: qv.pos || (sense && sense.pos) || '', vi: qv.meaning || (sense && sense.vi) || '', ipa: qv.ipa || (sense && sense.ipa) || '', example: qv.example ? { en: qv.example } : (sense && sense.example) || null } : sense;
+    const senseToSave = qv
+      ? {
+          ...(sense || {}),
+          pos: qv.pos || (sense && sense.pos) || '',
+          vi: clean(qv.meaning),
+          en: qv.enDef || (sense && sense.en) || '',
+          ipa: qv.ipa || (sense && sense.ipa) || '',
+          example: qv.example ? { en: qv.example } : (sense && sense.example) || null,
+        }
+      : sense;
     let rec = null;
     TA.store.update((state) => {
       rec = save(state, { data, sense: senseToSave, userVi, sentence: (qv && qv.example) || s.sentence, sessionId: (qv && qv.sessionId) || s.sessionId, source: s.source, pasted: s.panel.pasted(), collocations: s.colloc, mode: s.panel.fillMode() });
@@ -473,13 +504,15 @@
     const d = st.draft || (st.draft = {});
     if (parsed.pos) d.pos = parsed.pos;
     if (parsed.ipa) d.ipa = parsed.ipa;
-    if (parsed.meaning) { d.meaning = parsed.meaning; st.userVi = parsed.meaning; }
-    else if (parsed.enDef && !d.meaning) { d.meaning = parsed.enDef; st.userVi = parsed.enDef; }
+    if (parsed.meaning) { d.meaning = parsed.meaning; d.meaningLang = ''; st.userVi = parsed.meaning; }
+    else if (parsed.enDef && !clean(d.meaning)) { d.meaning = ''; d.enDef = parsed.enDef; d.meaningLang = 'en'; }
     if (parsed.example) d.example = parsed.example;
+    d.dirty = true;
+    st.draftOpen = true;
     st.pasteSrc = `nguoi-hoc${parsed.detectedFrom !== 'unknown' ? ` · ${parsed.detectedFrom}` : ''}`;
     st.pasteBox = false;
     st.pasteRaw = '';
-    draw();
+    draw({ focusSel: '[data-lk-draft="meaning"]' });
     toast(`Đã điền (${parsed.fields.join(', ')}) — nguồn: người học dán`);
   }
 
@@ -554,14 +587,15 @@
     if (e.key === 'Enter') {
       if (e.isComposing || e.keyCode === 229) return null;
       if (e.repeat) return 'ignore';
-      // Ô tìm nhanh, ô dán, ô sửa đoạn báo giữ hành vi Enter của form/riêng nó — không lưu nhầm từ cũ
+      // Ô tìm nhanh, ô dán, ô sửa đoạn báo, dropdown giữ hành vi Enter của form/riêng nó — không lưu nhầm từ cũ
+      if (t.tagName === 'SELECT') return null;
       if (t.hasAttribute && (t.hasAttribute('data-lk-search-input') || t.hasAttribute('data-lk-paste-input'))) return null;
       if (t.dataset && (t.dataset.lkNewsField || t.dataset.lkDraft)) return null;
       // Nút phụ (Đóng, Đã biết, nghĩa…), liên kết, khối gập giữ hành vi Enter của chính nó
       if (t.tagName === 'A' || t.tagName === 'SUMMARY' || t.tagName === 'TEXTAREA' || (t.tagName === 'BUTTON' && !(t.hasAttribute && t.hasAttribute('data-lk-save')))) return null;
       return 'save';
     }
-    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || e.isComposing || e.keyCode === 229) return null;
+    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || e.isComposing || e.keyCode === 229) return null;
     const act = e.key === 'k' || e.key === 'K' ? 'known' : e.key === 'r' || e.key === 'R' ? 'speak' : /^[1-3]$/.test(e.key) ? `sense:${Number(e.key) - 1}` : null;
     return act && e.repeat ? 'ignore' : act;
   }
@@ -619,13 +653,13 @@
         navigator.clipboard.readText().then((txt) => {
           if (st !== mine) return; // ô tra đã đóng hoặc đổi sang từ khác
           if (clean(txt)) applyPasteText(txt);
-          else { mine.pasteBox = true; draw(); }
+          else { mine.pasteBox = true; draw({ focusSel: '[data-lk-paste-input]' }); }
         }).catch(() => {
           if (st !== mine) return;
           mine.pasteBox = true;
-          draw();
+          draw({ focusSel: '[data-lk-paste-input]' });
         });
-      } else { mine.pasteBox = true; draw(); }
+      } else { mine.pasteBox = true; draw({ focusSel: '[data-lk-paste-input]' }); }
       return;
     }
     if (hit('[data-lk-paste-apply]')) {
@@ -633,8 +667,8 @@
       applyPasteText(ta ? ta.value : (st.pasteRaw || ''));
       return;
     }
-    if (hit('[data-lk-paste-cancel]')) { st.pasteBox = false; st.pasteRaw = ''; draw(); return; }
-    if (hit('[data-lk-reader-toggle]')) { st.readerOpen = !st.readerOpen; st.readerIdx = null; draw(); return; }
+    if (hit('[data-lk-paste-cancel]')) { st.pasteBox = false; st.pasteRaw = ''; draw({ focusSel: '[data-lk-paste-clip]' }); return; }
+    if (hit('[data-lk-reader-toggle]')) { st.readerOpen = !st.readerOpen; st.readerIdx = null; draw({ focusSel: '[data-lk-reader-toggle]' }); return; }
     if (hit('[data-lk-open-news]')) {
       const b = hit('[data-lk-open-news]');
       const sel = box && box.querySelector('[data-lk-news-select]');
@@ -651,10 +685,10 @@
         const info = TA.mw && TA.mw.NEWS_SITES && TA.mw.NEWS_SITES[cur];
         st.newsDraft = { text: '', outlet: (info && info.short) || '', url: '' };
       }
-      draw();
+      draw({ focusSel: st.newsPasteOpen ? '[data-lk-news-field="text"]' : '[data-lk-news-paste-toggle]' });
       return;
     }
-    if (hit('[data-lk-news-cancel]')) { st.newsPasteOpen = false; st.newsDraft = null; draw(); return; }
+    if (hit('[data-lk-news-cancel]')) { st.newsPasteOpen = false; st.newsDraft = null; draw({ focusSel: '[data-lk-news-paste-toggle]' }); return; }
     if (hit('[data-lk-news-save]')) {
       const d = st.newsDraft || {};
       const en = clean(d.text).slice(0, 1200);
@@ -807,10 +841,11 @@
     const returnFocus = picked.returnFocus || document.activeElement;
     const main = document.getElementById('app-main');
     const returnKey = picked.returnKey || (main && TA.router && TA.router.focusKey ? TA.router.focusKey(returnFocus, main) : null);
+    const wasDrawerOpen = !!(picked.quick && st && st.quick && box && box.classList && box.classList.contains('lk--drawer'));
     close();
     const sentence = /_{2,}|-{4,}/.test(picked.sentence || '') ? '' : clean(picked.sentence);
     box = document.createElement('div');
-    box.className = picked.quick ? 'lk lk--drawer' : 'lk';
+    box.className = picked.quick ? (wasDrawerOpen ? 'lk lk--drawer is-swapping' : 'lk lk--drawer') : 'lk';
     box.tabIndex = -1; // bấm vào chữ thì tiêu điểm ở lại ô, phím không lọt xuống màn ôn
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-labelledby', 'lk-title');
@@ -832,8 +867,10 @@
       else if (t.hasAttribute && t.hasAttribute('data-lk-paste-input')) st.pasteRaw = t.value;
       else if (t.dataset && t.dataset.lkNewsField) { (st.newsDraft ||= {})[t.dataset.lkNewsField] = t.value; }
       else if (t.dataset && t.dataset.lkDraft) {
-        (st.draft ||= {})[t.dataset.lkDraft] = t.value;
-        if (t.dataset.lkDraft === 'meaning') st.userVi = t.value;
+        const d = (st.draft ||= {});
+        d[t.dataset.lkDraft] = t.value;
+        d.dirty = true;
+        if (t.dataset.lkDraft === 'meaning') { st.userVi = t.value; d.meaningLang = ''; }
       } else st.panel.input(t);
     });
     box.addEventListener('change', (e) => {
@@ -847,9 +884,15 @@
         return;
       }
       if (!e.target.dataset || !e.target.dataset.lkDraft) return;
-      (st.draft ||= {})[e.target.dataset.lkDraft] = e.target.value;
+      const d = (st.draft ||= {});
+      d[e.target.dataset.lkDraft] = e.target.value;
+      d.dirty = true;
     });
-    box.addEventListener('toggle', (e) => { if (st && e.target.classList && e.target.classList.contains('de-more')) { st.panel.toggled(e.target.open); place(); } }, true);
+    box.addEventListener('toggle', (e) => {
+      if (!st || !e.target || !e.target.classList) return;
+      if (e.target.classList.contains('de-more')) { st.panel.toggled(e.target.open); place(); }
+      else if (e.target.classList.contains('lk-draft-details')) st.draftOpen = !!e.target.open;
+    }, true);
     document.body.appendChild(box);
     if (document.body.classList) document.body.classList.add('lk-open'); // css/tu-vung.css đưa toast ra khỏi ngăn đáy
     const mine = st = {
@@ -883,11 +926,11 @@
 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointerdown', (e) => {
-      if (box && !box.contains(e.target) && !(e.target.closest && e.target.closest('.sel-card-btn, .toast'))) close();
+      if (box && !box.contains(e.target) && !(e.target.closest && e.target.closest('.sel-card-btn, .toast')) && !hasUnsavedDraft(st)) close();
     }, true);
-    // Sang ô nhập khác thì đóng
+    // Sang ô nhập khác thì đóng (trừ khi ngăn kéo nhanh còn bản nháp chưa lưu)
     document.addEventListener('focusin', (e) => {
-      if (box && !box.contains(e.target) && e.target.matches && e.target.matches('input, textarea, select, [contenteditable]')) close();
+      if (box && !box.contains(e.target) && e.target.matches && e.target.matches('input, textarea, select, [contenteditable]') && !hasUnsavedDraft(st)) close();
     });
     // Esc khi tiêu điểm đã ra ngoài (ví dụ sau khi chọn lại chữ)
     document.addEventListener('keydown', (e) => {
@@ -924,7 +967,7 @@
       const next = clean(inp ? inp.value : '');
       if (next) open({ word: next, quick: true, returnFocus, returnKey });
     });
-    box.innerHTML = String(html`<div class="lk__head"><h2 class="lk__word" id="lk-title">Tra nhanh <span class="chip chip--outline lk-badge">Tra nhanh</span></h2>${closeBtn()}</div>
+    box.innerHTML = String(html`<div class="lk__head"><h2 class="lk__word" id="lk-title">Tra nhanh</h2>${closeBtn()}</div>
       <form class="lk-search" data-lk-search-form novalidate>
         <input class="input input--sm" data-lk-search-input lang="en" autocomplete="off" placeholder="Gõ từ tiếng Anh để tra…" aria-label="Tìm từ trong từ điển nhanh">
         <button type="submit" class="btn btn--primary btn--sm">${TA.icon('search', { size: 14 })}Tra</button>
@@ -950,5 +993,5 @@
     });
   }
 
-  TA.lookup = { UKW_LABEL: E.UKW_LABEL, gather, gatherExcerpts, highlightWord, bestSentenceFor, planSave: E.planSave, save, unsave, keyAction, open, openQuick, close, isOpen: () => !!box };
+  TA.lookup = { UKW_LABEL: E.UKW_LABEL, gather, gatherExcerpts, highlightWord, bestSentenceFor, hasUnsavedDraft, planSave: E.planSave, save, unsave, keyAction, open, openQuick, close, isOpen: () => !!box };
 })(window.TA);

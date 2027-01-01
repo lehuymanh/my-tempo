@@ -439,3 +439,47 @@ test('Hồi quy review #36: POS tiếng Việt mở rộng, IPA dính chữ có 
   assert.equal(TA.vocab.parseDictPaste('Copyright law protects authors and their work.', 'copyright').example, 'Copyright law protects authors and their work.');
   assert.equal(TA.vocab.parseDictPaste('Copyright 2024 Example Press', 'budget').enDef, '');
 });
+
+test('Hồi quy Wave 3 #40: SELECT không kích hoạt phím tắt, meaningLang en khi thiếu tiếng Việt, guard bản nháp, đóng popup khi Thi thật', () => {
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  // #1: SELECT không kích hoạt Enter / K / R / 1-3
+  for (const key of ['Enter', 'k', 'K', 'r', 'R', '1', '2', '3']) {
+    assert.equal(TA.lookup.keyAction({ key, target: { tagName: 'SELECT' } }), null, `SELECT với phím ${key}`);
+  }
+
+  // #2: save() giữ nguyên meaningLang: 'en' khi nghĩa chỉ có tiếng Anh (không đổ sense.en vào userVi)
+  const data = {
+    head: 'benchmark',
+    senses: [{ pos: 'n', vi: '', en: 'a standard against which things may be compared', example: { en: 'Use this as a benchmark.' } }],
+    rest: [], loose: [], examples: [], also: [],
+  };
+  const saved = TA.lookup.save(st, { data, pick: 0, userVi: '' });
+  const card = st.vocab.find((v) => v.id === saved.id);
+  assert.equal(card.meaningLang, 'en');
+  assert.equal(card.meaning, 'a standard against which things may be compared');
+
+  // #3: hasUnsavedDraft phát hiện nháp chưa lưu
+  assert.equal(TA.lookup.hasUnsavedDraft({ quick: true, saved: null, draft: { dirty: true } }), true);
+  assert.equal(TA.lookup.hasUnsavedDraft({ quick: true, saved: null, pasteRaw: 'hello' }), true);
+  assert.equal(TA.lookup.hasUnsavedDraft({ quick: true, saved: null, newsDraft: { text: 'Breaking news.' } }), true);
+  assert.equal(TA.lookup.hasUnsavedDraft({ quick: true, saved: { id: 'x' }, draft: { dirty: true } }), false);
+  assert.equal(TA.lookup.hasUnsavedDraft({ quick: false, saved: null, draft: { dirty: true } }), false);
+
+  // #9: khóa Thi thật gọi closePopup() trong sync()
+  assert.equal(TA.mw.openSite('oxford', 'budget'), true);
+  assert.equal(TA.mw.hasPopup(), true);
+  TA.router.isExamLocked = () => true;
+  TA.mw.sync();
+  assert.equal(TA.mw.hasPopup(), false);
+});
