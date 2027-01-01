@@ -44,7 +44,7 @@
         <label class="field"><span class="field__label">Mẹo nhớ của bạn</span><textarea class="input" name="note" rows="2" maxlength="300">${card.leech.note || ''}</textarea></label>
       </form>
       ${senses.length ? html`<div><h3 class="section-title">Thẻ đang gộp nhiều nghĩa</h3><ul class="split-senses">${senses.map((p, i) => html`<li><span>${p}</span>
-        <button type="button" class="btn btn--sm" data-clinic-split="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách nghĩa này thành thẻ riêng</button></li>`)}</ul></div>` : ''}
+        <button type="button" class="btn btn--sm" data-clinic-split="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách thành thẻ</button></li>`)}</ul></div>` : ''}
       <div class="clinic__actions">
         <button type="button" class="btn btn--primary" data-clinic-action="back">${TA.icon('repeat')}Quay lại ôn</button>
         <button type="button" class="btn" data-clinic-action="save">Lưu sửa đổi</button>

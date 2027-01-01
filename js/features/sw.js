@@ -216,7 +216,7 @@
           ${st.message && !/^Chưa cài bộ máy/.test(st.message) ? html`<p class="small muted">${st.message}</p>` : ''}
           ${installSteps(TA.sw.osName())}
           <div class="row-wrap sw-status__actions">
-            ${TA.sw.osName() === 'other' ? '' : html`<button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Chép lệnh</button>`}
+            ${TA.sw.osName() === 'other' ? '' : html`<button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Sao chép lệnh</button>`}
             <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           </div>
         </section>`;

@@ -237,7 +237,7 @@ for (const width of [390, 854, 1366]) {
     const label = first[1].replace(/&amp;/g, '&');
     const p = await b.page({ width, height: 800 });
     await p.setContent(`<style>${allCss()}</style><body><main class="app-main"><section class="card"><div class="row-wrap" id="row">
-      <select class="input input--sm" id="s" style="${sel[1]}"><option>${label}</option></select><button class="btn btn--sm btn--primary" id="b">Tải giọng đọc tự nhiên</button></div></section></main></body>`);
+      <select class="input input--sm" id="s" style="${sel[1]}"><option>${label}</option></select><button class="btn btn--sm btn--primary" id="b">Tải giọng đọc</button></div></section></main></body>`);
     const r = await p.evaluate((txt) => {
       const s = document.getElementById('s');
       const cs = getComputedStyle(s);
@@ -288,6 +288,18 @@ for (const width of [854, 1000, 1100, 1200, 1280, 1366]) {
     await p.close();
   });
 }
+
+t('B-01: tên đề dài 100 ký tự ở 375 px không làm trang Bài đã làm tràn ngang', async () => {
+  const p = await b.page({ width: 375, height: 800 });
+  await p.setContent(`<style>${allCss()}</style><body><main class="app-main">${attemptsShell()}</main></body>`);
+  const over = await p.evaluate(() => {
+    const s = document.querySelector('[data-sw-att-exam]');
+    s.add(new Option('Đề thi thử TOEIC Speaking rất dài '.repeat(3).slice(0, 100), 'x', true, true));
+    return document.documentElement.scrollWidth - innerWidth;
+  });
+  assert.ok(over <= 0, `tràn ngang ${over} px`);
+  await p.close();
+});
 
 // ---------------------------------------------------------------------------
 // giao-dien-19 b, c: nhãn trên thanh thời gian của trang đánh dấu

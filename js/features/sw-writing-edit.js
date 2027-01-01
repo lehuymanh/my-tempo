@@ -168,7 +168,7 @@
       <header class="page-head sw-we-head">
         <div class="page-head__text">
           <h1 class="page-title">Xem &amp; sửa đề Writing</h1>
-          <p class="page-lede">Hoàn thiện đủ 8 câu từ tài liệu gốc, hoặc chép lời nhắn để trợ lý AI điền giúp.</p>
+          <p class="page-lede">Hoàn thiện đủ 8 câu từ tài liệu gốc, hoặc sao chép lời nhắn để trợ lý AI điền giúp.</p>
         </div>
         <div class="row-wrap">
           <a class="btn btn--ghost btn--sm" href="#/sw">${TA.icon('chevron-left')}Về thư viện</a>
@@ -186,7 +186,7 @@
             <div class="span-5 sw-we-claude">
               <div class="sw-we-claude__head">
                 <span class="small"><strong>Nhờ trợ lý AI điền giúp</strong></span>
-                <button type="button" class="btn btn--sm" data-we-copy-claude>${TA.icon('copy')}Chép lời nhắn</button>
+                <button type="button" class="btn btn--sm" data-we-copy-claude>${TA.icon('copy')}Sao chép lời nhắn</button>
               </div>
               <details class="sw-we-claude__details">
                 <summary class="xs muted">Xem nội dung lời nhắn MCP</summary>

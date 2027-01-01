@@ -136,7 +136,7 @@ test('B-08: còn thẻ mới chờ vì giới hạn ngày thì nói rõ, và cho
   const p = await moSo(MAY_BAN, { n: 0, moi: 20 });
   await p.evaluate(() => { TA.store.update((s) => { s.settings.dailyNewLimit = 2; }); location.hash = '#/review'; });
   await p.waitForSelector('[data-action="start"]');
-  assert.match(await p.textContent('.review-start'), /2 thẻ mới \(còn 18 thẻ chờ, mỗi ngày 2 thẻ\)/);
+  assert.match(await p.textContent('.review-start'), /2 từ mới \(còn 18 thẻ chờ, mỗi ngày 2 thẻ\)/);
   await p.click('[data-action="start"]');
   // Chỉ có 2 từ mới, không đủ 3 thẻ xen giữa: lượt này chỉ làm quen, hỏi ở lượt sau
   for (let i = 0; i < 2; i++) { await p.waitForSelector('[data-action="intro-ok"]'); await p.keyboard.press('Enter'); }
@@ -586,7 +586,7 @@ test('C-04: màn "Xong lượt ôn" để qua nửa đêm thì trang tự về l
   await p.waitForSelector('[data-action="finish"]');
   await p.clock.fastForward('05:00');
   await p.waitForSelector('[data-action="start"]');
-  assert.match(await p.textContent('#app-main'), /1\s*thẻ mới|Thẻ mới/);
+  assert.match(await p.textContent('#app-main'), /1\s*từ mới|Từ mới/);
   await ctx.close();
 });
 

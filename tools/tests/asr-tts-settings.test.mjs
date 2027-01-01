@@ -94,7 +94,7 @@ test('settings.js: ba bản giọng đọc, q8f16 đứng đầu và được ch
   assert.deepEqual(options, [
     ['q8f16', true, 'Gọn & rõ (~86 MB, khuyên dùng)'],
     ['fp16', false, 'Chất lượng cao FP16 (~158 MB)'],
-    ['int8', false, 'Nhẹ & nhanh INT8 (~91 MB)'],
+    ['int8', false, 'Bản INT8 (~91 MB)'],
   ]);
 });
 

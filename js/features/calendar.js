@@ -68,7 +68,7 @@
             ${V.meter(c.done, c.total, { thin: true, label: 'Hoàn thiện buổi học' })}
           </a>`;
         }) : html`<p class="small muted">Không có buổi học trong ngày này.</p>`}
-        <button type="button" class="btn" data-action="new-session" data-date="${iso}">${TA.icon('plus')}Tạo buổi học ngày này</button>
+        <button type="button" class="btn" data-action="new-session" data-date="${iso}">${TA.icon('plus')}Tạo buổi học</button>
       </div>
 
       <hr>

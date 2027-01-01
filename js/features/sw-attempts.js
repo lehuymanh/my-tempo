@@ -34,7 +34,7 @@
     if (!t.n) return html`<li class="hist-part is-empty">${head}<p class="small muted">Chưa có câu được chấm</p></li>`;
     const d = t.last && t.prev ? Math.round((t.last.avg - t.prev.avg) * 10) / 10 : null;
     return html`<li class="hist-part hist-band-${bandOf(t.pct)}${weakest ? ' is-weakest' : ''}">
-      ${head}${weakest ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
+      ${head}
       <div class="hist-part__pct num">${dec(t.avg)}<span class="hist-part__max">/${t.maxScore}</span></div>
       <div class="hist-part__bar" role="img" aria-label="Điểm trung bình một câu ${dec(t.avg)} trên ${t.maxScore}"><span style="width:${Math.max(0, Math.min(100, t.pct || 0))}%"></span></div>
       ${t.trend.length > 1 ? html`<div class="hist-part__spark">${TA.views.sparkline(t.trend, { w: 148, h: 30 })}</div>` : ''}
@@ -42,6 +42,7 @@
         <span>${t.runs} lượt · ${t.n} câu</span>
         ${d != null ? html`<span class="hist-trend hist-trend--${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}" title="Lượt gần nhất so với lượt trước, điểm trung bình một câu">${d > 0 ? `▲ +${dec(d)}` : d < 0 ? `▼ −${dec(-d)}` : '= 0'}</span>` : ''}
       </div>
+      ${weakest ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
     </li>`;
   }
 
@@ -61,7 +62,7 @@
         <button type="button" class="btn btn--sm" data-sw-ov-ai title="Sao chép điểm theo dạng câu và điểm quy đổi gần đây (không chép bài nói, bài viết) để dán cho Claude, ChatGPT… nhờ phân tích.">${TA.icon('spark')}Nhờ AI phân tích</button></div>
       ${ov.timeline.speaking.length || ov.timeline.writing.length ? html`<div class="sw-ov-charts">${chart('speaking', 'Speaking')}${chart('writing', 'Writing')}</div>` : ''}
       ${group('speaking', 'Speaking · 11 câu')}${group('writing', 'Writing · 8 câu')}
-      <p class="xs muted hist-note">Điểm trung bình một câu theo thang chấm của dạng đó (Speaking câu 1–10: 0–3, câu 11: 0–5; Writing câu 1–5: 0–3, câu 6–7: 0–4, câu 8: 0–5). Màu: từ 80% thang tốt, từ 60% khá, dưới 60% nên luyện thêm. Đường nhỏ: điểm từng lượt, cũ → mới.</p>`;
+      <p class="xs muted hist-note">Điểm trung bình một câu theo thang chấm của dạng đó (Speaking câu 1–2: 0–6, câu 3–10: 0–3, câu 11: 0–5; Writing câu 1–5: 0–3, câu 6–7: 0–4, câu 8: 0–5). Màu: từ 80% thang tốt, từ 60% khá, dưới 60% nên luyện thêm. Đường nhỏ: điểm từng lượt, cũ → mới.</p>`;
   }
 
   function overviewAiText(ov) {
@@ -190,11 +191,7 @@
             <span data-sw-attempt-score="${scoreKey(a)}">${renderScoreBadge(a, scoreObj)}</span>
           </div>
           <div class="row-wrap sw-attempt-card__meta xs muted">
-            <span>${TA.sw.formatDateTime(a.created_at)}</span>
-            <span>·</span>
-            <span>${progressText}</span>
-            ${a.kind === 'speaking' && a.status === 'recorded' && a.analyzed_count != null
-              ? html`<span>· Đã phân tích ${a.analyzed_count}/${a.itemCount}</span>` : ''}
+            <span>${[TA.sw.formatDateTime(a.created_at), progressText, a.kind === 'speaking' && a.status === 'recorded' && a.analyzed_count != null ? `Đã phân tích ${a.analyzed_count}/${a.itemCount}` : ''].filter(Boolean).join(' · ')}</span>
             <span>·</span>
             <span class="sw-mono">Mã ${a.id}</span>
           </div>
@@ -211,7 +208,8 @@
       <div class="stack sw-attempts-wrap" data-sw-attempts>
         <div class="stat-row sw-attempts-kpis" data-sw-attempts-kpis>
           <div class="stat"><span class="stat__label">Tổng lượt làm</span><span class="stat__value num" data-sw-kpi-total>0</span></div>
-          <div class="stat"><span class="stat__label">Đã chấm <button type="button" class="link-btn" data-sw-ov-jump hidden>xem theo dạng câu</button></span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
+          <div class="stat"><span class="stat__label">Đã chấm</span><span class="stat__value num" data-sw-kpi-graded>0</span>
+            <span class="stat__delta"><button type="button" class="link-btn" data-sw-ov-jump hidden>Xem theo dạng câu</button></span></div>
           <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value num" data-sw-kpi-pending>0</span></div>
         </div>
 

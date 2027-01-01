@@ -156,7 +156,7 @@
   function splitBlock(item) {
     const parts = senseParts(item);
     return parts.length ? html`<ul class="split-senses" aria-label="Tách nghĩa thành thẻ riêng">${parts.map((p, i) => html`<li><span>${p}</span>
-      <button type="button" class="btn btn--sm" data-split-sense="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách nghĩa này thành thẻ riêng</button></li>`)}</ul>` : '';
+      <button type="button" class="btn btn--sm" data-split-sense="${i}" aria-label="Tách nghĩa “${p}” thành thẻ riêng">Tách thành thẻ</button></li>`)}</ul>` : '';
   }
 
   const USE_TAG = 'nói-viết';
@@ -202,7 +202,7 @@
           ${V.cardImage(item)}
           <label class="dropzone dropzone--sm" data-image-drop>
             ${TA.icon('image')}
-            <span><b>${item.imageFile ? 'Đổi ảnh' : 'Thêm ảnh'}</b>: bấm để chọn, kéo thả hoặc dán (Ctrl V)</span>
+            <span><b>${item.imageFile ? 'Đổi ảnh' : 'Thêm ảnh'}</b>: bấm để chọn<span class="kb-only">, kéo thả hoặc dán (<kbd>Ctrl V</kbd>)</span></span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-image-input>
           </label>
           ${item.imageFile ? html`<button type="button" class="btn btn--ghost btn--sm" data-image-remove>${TA.icon('trash')}Bỏ ảnh của bạn</button>` : ''}
@@ -246,10 +246,10 @@
         </div>
         <div class="stack" data-vf-open>
           <p class="field__hint" data-meaning-note hidden aria-live="polite"></p>
-          ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>${p.exampleNote ? html`<span class="field__hint" data-example-note>${p.exampleNote}</span>` : ''}<span class="field__hint" data-example-source hidden></span>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
+          ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>${p.exampleNote ? html`<span class="field__hint" data-example-note>${p.exampleNote}</span>` : ''}<span class="field__hint" data-example-source hidden></span>`, { full: true, hint: 'Tự viết câu giúp nhớ lâu hơn chép lại.' })}
           <div class="form-grid">
-            ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`)}
-            ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="Mẹo nhớ, từ đồng nghĩa, bẫy thường gặp…">`)}
+            ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="vd. reimburse sb for sth" lang="en">`)}
+            ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="vd. mẹo nhớ, bẫy">`)}
           </div>
           ${TA.wordTools.available() ? html`<p class="xs muted word-img-status" data-img-status aria-live="polite"></p>
           <div class="word-img-picker" data-img-picker hidden></div>` : ''}
@@ -263,7 +263,7 @@
               ${!isEdit ? html`<div class="vocab-quick-img full" data-new-image-wrap>
                 <label class="dropzone dropzone--sm" data-new-image-drop>
                   ${TA.icon('image')}
-                  <span><b>Ảnh nhanh (tuỳ chọn)</b>: bấm chọn, kéo thả hoặc dán ảnh (<kbd>Ctrl V</kbd>)</span>
+                  <span><b>Ảnh nhanh (tuỳ chọn)</b>: bấm chọn<span class="kb-only">, kéo thả hoặc dán ảnh (<kbd>Ctrl V</kbd>)</span></span>
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-new-image-input>
                 </label>
               </div>` : ''}

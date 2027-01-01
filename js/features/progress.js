@@ -137,7 +137,7 @@
           <div class="digest-kv"><span class="muted">Part cần cải thiện</span><span>${formatPartLine(d.weakestPart)}</span></div>
           <div class="digest-kv">
             <span class="muted">Lỗi sai</span>
-            <span>${U.fmtNum(m.openTotal ?? 0)} chưa vững${m.confidentOpen ? ` (${U.fmtNum(m.confidentOpen)} chắc mà sai)` : ''} · ${U.fmtNum(m.mastered7d ?? 0)} chốt vững 7 ngày</span>
+            <span>${U.fmtNum(m.openTotal ?? 0)} lỗi chưa sửa xong${m.confidentOpen ? ` (${U.fmtNum(m.confidentOpen)} lỗi từng rất chắc)` : ''} · 7 ngày qua sửa xong ${U.fmtNum(m.mastered7d ?? 0)}</span>
           </div>
           ${topErrors.length ? html`<div class="row-wrap">${topErrors.slice(0, 4).map((e) => html`<span class="chip chip--warn">${e.label}: ${e.count}</span>`)}</div>` : ''}
         </div>
@@ -177,6 +177,8 @@
     const h = Math.floor(m / 60), r = m % 60;
     return r ? `${h} giờ ${r} phút` : `${h} giờ`;
   }
+  /** Ô số liệu lớn: chữ "giờ", "phút" thu nhỏ để không xuống dòng. */
+  const durStat = (s) => durText(s).split(/( giờ| phút)/).map((x) => (x === ' giờ' || x === ' phút' ? html`<small>${x}</small>` : x));
   const pctText = (p) => (p == null ? '–' : `${Math.round(p)}%`);
   /** Mức của tỉ lệ đúng (tô huy hiệu, ô Part): từ 80% tốt, từ 60% khá, dưới 60% cần luyện; chưa chấm thì xám. */
   const bandOf = (p) => (p == null ? 'none' : p >= 80 ? 'good' : p >= 60 ? 'mid' : 'low');
@@ -233,7 +235,7 @@
       const d = p.last && p.last.pct != null && p.prev != null ? Math.round(p.last.pct - p.prev) : null;
       const w = Math.max(0, Math.min(100, Number(p.pct) || 0));
       return html`<li class="hist-part hist-band-${band}${weakest === p ? ' is-weakest' : ''}">
-        ${head}${weakest === p ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
+        ${head}
         <div class="hist-part__pct num">${pctText(p.pct)}</div>
         <div class="hist-part__bar" role="img" aria-label="Đúng ${pctText(p.pct)} trên ${p.answered} câu"><span style="width:${w}%"></span></div>
         ${p.trend && p.trend.length > 1 ? html`<div class="hist-part__spark">${sparkline(p.trend, { w: 148, h: 30 })}</div>` : ''}
@@ -243,6 +245,7 @@
           ${p.avg != null ? html`<span title="Thời gian trung bình mỗi câu (phòng thi)">${TA.exam.clock(p.avg)}/câu</span>` : ''}
         </div>
         ${p.last ? html`<div class="xs muted">Gần nhất ${p.last.href ? html`<a href="${p.last.href}">${pctText(p.last.pct)} · ${U.fmtDate(p.last.day, 'short')}</a>` : `${pctText(p.last.pct)} · ${U.fmtDate(p.last.day, 'short')}`}</div>` : ''}
+        ${weakest === p ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
       </li>`;
     };
     const group = (sec, label) => html`<section class="hist-sec hist-sec--${sec}"><h3 class="hist-label">${label}</h3>
@@ -351,7 +354,7 @@
         <div class="stat"><span class="stat__label">Lượt làm (${s.days} ngày)</span><span class="stat__value">${s.runs}</span></div>
         <div class="stat"><span class="stat__label">Câu đã làm</span><span class="stat__value">${s.answered}</span></div>
         <div class="stat"><span class="stat__label">Tỉ lệ đúng</span><span class="stat__value hist-band-text--${bandOf(s.pct)}">${pctText(s.pct)}</span></div>
-        <div class="stat"><span class="stat__label" title="Mỗi lượt tính tối đa 3 giờ (lượt bỏ quên không nộp không làm phình số giờ)">Thời gian luyện</span><span class="stat__value">${durText(s.seconds) || '–'}</span></div>
+        <div class="stat"><span class="stat__label" title="Mỗi lượt tính tối đa 3 giờ (lượt bỏ quên không nộp không làm phình số giờ)">Thời gian luyện</span><span class="stat__value">${durText(s.seconds) ? durStat(s.seconds) : '–'}</span></div>
       </div>
       <div class="tabs hist-tabs" role="tablist" aria-label="Cách xem lịch sử làm bài">${HIST_TABS.map((t) => html`<button type="button" class="tab" role="tab" id="ls-tab-${t.id}" data-ls="${t.id}" aria-selected="${t.id === tab ? 'true' : 'false'}" aria-controls="ls-panel">${t.label}</button>`)}</div>
       <div id="ls-panel" role="tabpanel" aria-labelledby="ls-tab-${tab}">${body}</div>
@@ -624,6 +627,7 @@
         TA.ui.toast(ok ? 'Đã sao chép tóm tắt. Dán vào Claude, ChatGPT… để nhờ phân tích và lập kế hoạch luyện.' : 'Không sao chép được, thử lại.', { type: ok ? 'ok' : 'error', timeout: 7000 });
       });
       // Lịch sử làm bài: đổi tab bằng query (giữ vị trí cuộn vì cùng trang), mũi tên trái/phải chuyển tab
+      if (TA.nav && TA.nav.reveal && root.querySelector) TA.nav.reveal(root.querySelector('.hist-tabs'));   // điện thoại: tab đang chọn vào giữa
       ctx.on('click', '[data-ls]', (e, b) => ctx.setQuery({ ls: b.dataset.ls === 'recent' ? null : b.dataset.ls }));
       ctx.on('keydown', '[data-ls]', (e, b) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
