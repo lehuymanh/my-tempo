@@ -262,7 +262,12 @@
       const i = order[k % order.length];
       if (out[i] < max) { out[i] += 1; rest -= 1; }
     }
-    while (rest < 0) { out[out.indexOf(Math.max(...out))] -= 1; rest += 1; }
+    while (rest < 0) {
+      const idx = out.indexOf(Math.max(...out));
+      if (!(out[idx] > min)) break; // goal ≥ số phần × min nên không tới đây; chặn để không bao giờ xuống dưới min
+      out[idx] -= 1;
+      rest += 1;
+    }
     return out;
   }
 

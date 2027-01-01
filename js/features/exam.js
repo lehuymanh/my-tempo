@@ -1701,6 +1701,15 @@
           const n = Number(t.value);
           if (t.value !== '' && Number.isInteger(n) && n >= Math.max(1, Number(t.min)) && n <= Number(t.max) && setRowMinutes(form, get(), rowKey(t), n)) sync(t);
         });
+        form.addEventListener('keydown', (e) => {
+          const t = e.target;
+          if (e.key !== 'Enter' || e.isComposing || !t || !t.matches('[data-minute-input]')) return;
+          const typed = t.value;
+          commitMinutes(t);
+          sync();
+          // Số gõ vào bị chỉnh (ngoài khoảng, trống, số lẻ): ở lại để người học thấy số đúng, Enter lần nữa mới vào phòng thi
+          if (typed === '' || Number(typed) !== Number(t.value)) { e.preventDefault(); t.select(); }
+        });
         form.addEventListener('change', (e) => {
           // Đề, Cụm (chọn một) và ô Part loại trừ nhau; bỏ hết ô Part thì về "Cả đề"
           const t = e.target;
