@@ -164,3 +164,13 @@
 @keyframes ket-l-bong{0%{transform:scale(.8)}14%{transform:scale(1.3)}46%{transform:scale(.86)}66%{transform:scale(1.08)}to{transform:none}}
 .ket[data-s=land] .u{transform-origin:122px 348px;animation:ket-l-bui .7s ease-out both}
 @keyframes ket-l-bui{0%,10%{transform:scale(.3);opacity:0}18%{opacity:.9}80%,to{transform:translate(-46px,-14px) scale(1.2);opacity:0}}
+
+/* đi lạch bạch: một chu kỳ hai bước, mình lắc sang chân trụ, đầu giữ thăng bằng; 0–50% chân trái trụ */
+@keyframes ket-diga{0%,50%,to{transform:none}25%,75%{transform:translateY(-5px)}}
+@keyframes ket-dinen{0%,50%,to{transform:scale(1.03,.97)}25%,75%{transform:scale(.99,1.015)}}
+@keyframes ket-dilac{0%,50%,to{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes ket-didm{0%,50%,to{transform:translate(-3px,2px)}25%{transform:translate(5px,-1px) rotate(5deg)}75%{transform:translate(5px,-1px) rotate(-5deg)}}
+@keyframes ket-dicl{0%,to{transform:rotate(-15deg)}50%{transform:rotate(15deg)}75%{transform:translateY(-11px) rotate(6deg)}}
+@keyframes ket-didg{0%,50%,to{transform:rotate(0)}25%{transform:rotate(12deg)}75%{transform:rotate(-12deg)}}
+.ket[data-di]{--t:var(--di,.62s);--x-w:rotate(6deg);--x-ham:scaleY(.34);--ga:ket-diga;--nen:ket-dinen;--lac:ket-dilac;--dm:ket-didm;--cl:ket-dicl;--wa:ket-ve;--wh:none;--tl:ket-long;--dg:ket-didg;--bong:none}
+.ket[data-di] .p{--t:var(--di,.62s)}.ket[data-di] .cr{--d:calc(var(--di,.62s)/-2)}.ket[data-di] .dm{--d:0s}

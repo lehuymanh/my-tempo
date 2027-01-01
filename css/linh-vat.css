@@ -47,6 +47,8 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
   }
 }
 .linh-vat__choi[data-act="dao"] { animation: lv-act-dao 0.9s var(--ease-out) both; }
+/* Đang đi bằng dáng riêng của loài (assets/linh-vat/hinh/<mã>.css, [data-di]): khung ngoài không nhún thêm */
+.linh-vat__choi[data-act="dao"][data-di] { animation: none; }
 .linh-vat__choi[data-act="bieu-dien"] { animation: lv-act-bieu-dien calc(var(--b, 0.46s) * 2) var(--ease-out) infinite; }
 .linh-vat__choi[data-act="bieu-dien"]::before {
   top: 14%; left: 10%; width: 12px; height: 12px;
@@ -241,6 +243,7 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 /* ---------- Mục Linh vật trong Cài đặt ---------- */
 .lv-hanhdong { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .lv-gal {
+  --b: 0.46s;                                  /* giây một phách: thiếu biến này thì dáng Diễn của vài con đứng hình */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sp-3);

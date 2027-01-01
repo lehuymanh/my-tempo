@@ -111,3 +111,11 @@
 @keyframes capy-mom{0%,52%,76%,88%{opacity:0}53%,75%,89%,100%{opacity:1}}
 @keyframes capy-nhap{0%,75%,89%,100%{opacity:0}76%,88%{opacity:1}}
 .capy[data-s=land]{--c:.7s ease-in-out both;--all:capy-roi .7s linear both,capy-tho 3.6s .7s var(--i);--hd:capy-roid var(--c);--qu:capy-roiq var(--c);--cl:capy-xoac var(--c);--cr:capy-xoac .66s .03s ease-in-out both;--tl:capy-dang var(--c);--tr:capy-dang .66s .04s ease-in-out both;--el:capy-ve var(--c);--er:capy-ve var(--c) reverse;--ep:capy-epm .7s linear both;--mo:capy-mom .7s linear both,capy-chop 4.2s .7s var(--l);--nh:capy-nhap .7s linear both,capy-khep 4.2s .7s var(--l);--bu:capy-bui var(--c);--bup:capy-bui var(--c)}
+
+/* đi thong thả: bước chậm, thân gần như không nhún để quả quýt khỏi rơi; tay chân phải lật gương */
+@keyframes capy-diall{0%,50%,100%{transform:scale(1.012,.985)}25%{transform:translateY(-2px) rotate(-2.4deg)}75%{transform:translateY(-2px) rotate(2.4deg)}}
+@keyframes capy-didau{0%,50%,100%{transform:translateY(3px)}25%{transform:rotate(2deg)}75%{transform:rotate(-2deg)}}
+@keyframes capy-dicl{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}75%{transform:translateY(-8px) rotate(4deg)}}
+@keyframes capy-dicr{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}25%{transform:translateY(-8px) rotate(-4deg)}}
+@keyframes capy-dita{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(13deg)}}
+.capy[data-di]{--Tng:rotate(2deg);--all:capy-diall var(--di,1.3s) var(--i);--hd:capy-didau var(--di,1.3s) var(--i);--cl:capy-dicl var(--di,1.3s) var(--i);--cr:capy-dicr var(--di,1.3s) var(--i);--tl:capy-dita var(--di,1.3s) var(--i);--tr:capy-dita var(--di,1.3s) calc(var(--di,1.3s)/-2) var(--i);--el:capy-tai 5.2s -1.8s var(--i);--er:capy-tai 6.6s -.4s var(--i);--qu:none;--la:capy-lac 2.4s var(--i);--bong:none;--bu:none}

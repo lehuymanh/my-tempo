@@ -122,3 +122,9 @@
 @keyframes corgi-bui-t{0%,6%{transform:scale(.4);opacity:0}9%{opacity:1}80%,100%{transform:translate(calc(var(--k)*-30px),-14px) scale(1.8);opacity:0}}
 .corgi[data-s=land]{--N:corgi-roi .7s both;--D:corgi-dau-l .7s var(--h);--U:corgi-xoac .7s var(--h);--W:corgi-xoac .72s var(--h);--S:corgi-xoac .71s var(--h);--T:corgi-xoac .74s var(--h);--E:corgi-tai-l .7s var(--h);--F:corgi-tai-l .75s var(--h);--V:corgi-vay .35s var(--h) 2;--J:corgi-no .35s var(--h) 2;--Y:corgi-yem .35s var(--h) 2;--O:corgi-bui-t .7s both;--M:corgi-chop-l .7s both;--X:corgi-tat 1s both;--A:corgi-bat 1s both}
 .corgi .bui *{--k:1;animation:var(--O)}.corgi .bui .b3,.corgi .bui .b4{--k:-1}
+
+/* đi lon ton: hai chân chéo cùng nhịp (sau trái + trước phải), mông lắc, tai và đuôi nảy theo bước */
+@keyframes corgi-dinhun{0%,50%,100%{transform:scale(1.03,.96)}25%{transform:translateY(-8px) rotate(-1.5deg)}75%{transform:translateY(-8px) rotate(1.5deg)}}
+@keyframes corgi-didau{0%,50%,100%{transform:translateY(4px) rotate(2deg)}25%,75%{transform:translateY(-3px) rotate(-2deg)}}
+@keyframes corgi-dichan{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(28deg);animation-timing-function:ease-out}75%{transform:translateY(-10px) rotate(4deg)}}
+.corgi[data-di]{--z2:calc(var(--di,.44s)/-2);--N:corgi-dinhun var(--di,.44s) var(--e);--D:corgi-didau var(--di,.44s) var(--e);--B:none;--O:none;--G:corgi-lac var(--di,.44s) var(--e);--S:corgi-dichan var(--di,.44s) linear infinite;--W:corgi-dichan var(--di,.44s) linear infinite;--T:corgi-dichan var(--di,.44s) var(--z2) linear infinite;--U:corgi-dichan var(--di,.44s) var(--z2) linear infinite;--E:corgi-vut var(--di,.44s) var(--e);--F:corgi-vut var(--di,.44s) -.05s var(--e);--V:corgi-tit var(--di,.44s) var(--e);--J:corgi-no var(--di,.44s) var(--e);--K:corgi-no var(--di,.44s) -.1s var(--e);--Y:corgi-yem var(--di,.44s) var(--e);--L:corgi-luoi var(--di,.44s) var(--e)}

@@ -118,3 +118,14 @@
 .tho[data-s=land]{--q:tho-l1 .7s var(--g);--h:tho-l0 .7s var(--g);--t:tho-l2 .7s var(--g);--tr:-.02s;--m:tho-l3 .7s var(--g);--mr:-.03s;--y:tho-l4 .7s var(--g);--yr:-.03s;--l:tho-l5 .7s var(--g);--lr:0s;--c:tho-l8 .7s linear both}
 .tho[data-s=land] .mx{animation:tho-l6 .7s both}.tho[data-s=land] .mt{animation:tho-l7 .7s both}
 .tho .b1{--x:-26px}.tho .b2{--x:26px}.tho[data-s=land] .bui g{animation:tho-l9 .55s ease-out both}
+
+/* đi: nhảy từng nhịp ngắn; phần ba đầu chu kỳ ngồi nhổm dậy, sau đó là cú nhảy của dáng hop */
+@keyframes tho-di2{0%,33.3%,100%{transform:scale(1.13,.84)}16.7%{transform:scale(1.02,.98)}41.3%{transform:scale(1.16,.8);animation-timing-function:var(--o)}53.3%{transform:scale(.94,1.07)}70.7%{transform:none}88%{transform:scale(.95,1.05)}}
+@keyframes tho-di1{0%,33.3%,46.7%,92%,100%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}69.3%{transform:translateY(-32px);animation-timing-function:cubic-bezier(.6,0,.8,.45)}}
+@keyframes tho-di3{0%,33.3%,100%{transform:rotate(calc(var(--d)*-16deg))}42%{transform:rotate(calc(var(--d)*4deg))}56%{transform:rotate(calc(var(--d)*-44deg))}74.7%{transform:rotate(calc(var(--d)*-26deg))}90.7%{transform:rotate(calc(var(--d)*4deg)) scaleY(.97)}}
+@keyframes tho-di4{0%,33.3%,100%{transform:rotate(calc(var(--d)*8deg))}45.3%{transform:rotate(calc(var(--d)*18deg))}62.7%{transform:rotate(calc(var(--d)*-40deg))}84%{transform:rotate(calc(var(--d)*-6deg))}}
+@keyframes tho-di5{0%,33.3%,44%,100%{transform:none}57.3%{transform:translateY(8px) rotate(calc(var(--d)*46deg))}73.3%{transform:translateY(3px) rotate(calc(var(--d)*14deg))}89.3%{transform:translateY(4px) rotate(calc(var(--d)*-26deg))}}
+@keyframes tho-di6{0%,33.3%,100%{transform:rotate(calc(var(--d)*20deg))}42.7%{transform:rotate(calc(var(--d)*44deg))}64%{transform:rotate(calc(var(--d)*-62deg))}86.7%{transform:rotate(calc(var(--d)*-24deg))}}
+@keyframes tho-di7{0%,33.3%,100%{transform:translateY(5px) rotate(3deg)}42.7%{transform:translateY(7px) rotate(5deg)}61.3%{transform:translateY(-2px) rotate(-5deg)}85.3%{transform:rotate(2deg)}}
+@keyframes tho-di8{0%,33.3%,42.7%,100%{transform:scale(1.08)}69.3%{transform:scale(.62)}}
+.tho[data-di]{--j:tho-di1 var(--di,.78s) infinite;--q:tho-di2 var(--di,.78s) var(--f);--t:tho-di3 var(--di,.78s) var(--f);--tr:calc(var(--di,.78s)*-.96);--m:tho-di4 var(--di,.78s) var(--f);--mr:calc(var(--di,.78s)*-.95);--l:tho-di5 var(--di,.78s) var(--f);--lr:calc(var(--di,.78s)*-.96);--y:tho-di6 var(--di,.78s) var(--f);--yr:calc(var(--di,.78s)*-.95);--h:tho-di7 var(--di,.78s) var(--f);--u:tho-ve calc(var(--di,.78s)/2) var(--f);--s:tho-di8 var(--di,.78s) var(--f)}

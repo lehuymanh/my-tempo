@@ -189,3 +189,14 @@
 .gaunau .b2{animation:gaunau-bay calc(var(--b)*32) ease-in-out infinite reverse calc(var(--b)*-9)}
 .gaunau :is(.vt,.vp,.v2,.v3){animation:gaunau-canh var(--b) ease-in-out infinite}
 .gaunau :is(.v2,.v3){animation-delay:calc(var(--b)*-.4)}
+
+/* đi nặng nề: dồn cả thân sang từng bên, đầu gục theo bước, hai tay đung đưa ngược nhau */
+@keyframes gaunau-digm{0%,50%,100%{transform:scale(1.04,.955)}25%{transform:translate(-5px,-4px) rotate(-5deg)}75%{transform:translate(5px,-4px) rotate(5deg)}}
+@keyframes gaunau-dilm{0%,50%,100%{transform:rotate(1deg)}25%{transform:rotate(-2.5deg)}75%{transform:rotate(4deg)}}
+@keyframes gaunau-didm{0%,50%,100%{transform:translateY(7px) rotate(3deg)}25%{transform:translateY(-2px) rotate(4deg)}75%{transform:translateY(-2px) rotate(-3deg)}}
+@keyframes gaunau-dicl{0%,100%{transform:translate(4px) rotate(-16deg)}50%{transform:translate(-4px) rotate(16deg)}75%{transform:translateY(-11px) rotate(2deg)}}
+.gaunau[data-di]{--d:var(--di,1.04s);--a:1.5}
+.gaunau[data-di] .gm{animation-name:gaunau-digm}.gaunau[data-di] .lm{animation-name:gaunau-dilm}.gaunau[data-di] .dm{animation-name:gaunau-didm}
+.gaunau[data-di] :is(.cl,.cr){--p:0;animation-name:gaunau-dicl}.gaunau[data-di] .cr{--p:.5}
+.gaunau[data-di] :is(.t1,.t2){--p:0;--g:10deg;animation-name:gaunau-lac}
+.gaunau[data-di] .bg{animation-name:none}.gaunau[data-di] .bui{opacity:0}
