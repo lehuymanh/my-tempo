@@ -1027,25 +1027,47 @@
   }
 
   // ---------- Dán nhanh từ từ điển ngoài & định dạng chép nhanh ----------
+  // Dùng biên Unicode (?<!\p{L})...(?!\p{L}) để khớp đúng chữ tiếng Việt có dấu ("động từ", "danh từ", "tính từ"…)
   const PASTE_POS = [
-    [/\b(?:phrasal\s+verb|cụm\s+động\s+từ)\b/i, 'phr'],
-    [/\b(?:preposition|giới\s+từ)\b|(?:^|[\s(])prep\.?(?=[\s),;]|$)/i, 'prep'],
-    [/\b(?:conjunction|liên\s+từ)\b|(?:^|[\s(])conj\.?(?=[\s),;]|$)/i, 'conj'],
-    [/\b(?:interjection|thán\s+từ)\b|(?:^|[\s(])interj\.?(?=[\s),;]|$)/i, 'int'],
-    [/\b(?:determiner|từ\s+hạn\s+định)\b|(?:^|[\s(])det\.?(?=[\s),;]|$)/i, 'det'],
-    [/\b(?:pronoun|đại\s+từ)\b|(?:^|[\s(])pron\.?(?=[\s),;]|$)/i, 'pron'],
-    [/\b(?:adverb|trạng\s+từ|phó\s+từ)\b|(?:^|[\s(])adv\.?(?=[\s),;]|$)/i, 'adv'],
-    [/\b(?:adjective|tính\s+từ)\b|(?:^|[\s(])adj\.?(?=[\s),;]|$)/i, 'adj'],
-    [/\b(?:noun|danh\s+từ)\b|\[(?:C|U|S|plural)\]|(?:^|[\s(])n\.?(?=[\s),;]|$)/i, 'n'],
-    [/\b(?:verb|động\s+từ|transitive|intransitive)\b|(?:^|[\s(])v[ti]?\.?(?=[\s),;]|$)/i, 'v'],
+    [/(?<!\p{L})(?:phrasal\s+verb|cụm\s+động\s+từ)(?!\p{L})/iu, 'phr'],
+    [/(?<!\p{L})(?:preposition|giới\s+từ)(?!\p{L})|(?:^|[\s(])prep\.?(?=[\s),;]|$)/iu, 'prep'],
+    [/(?<!\p{L})(?:conjunction|liên\s+từ)(?!\p{L})|(?:^|[\s(])conj\.?(?=[\s),;]|$)/iu, 'conj'],
+    [/(?<!\p{L})(?:interjection|thán\s+từ)(?!\p{L})|(?:^|[\s(])interj\.?(?=[\s),;]|$)/iu, 'int'],
+    [/(?<!\p{L})(?:determiner|từ\s+hạn\s+định)(?!\p{L})|(?:^|[\s(])det\.?(?=[\s),;]|$)/iu, 'det'],
+    [/(?<!\p{L})(?:pronoun|đại\s+từ)(?!\p{L})|(?:^|[\s(])pron\.?(?=[\s),;]|$)/iu, 'pron'],
+    [/(?<!\p{L})(?:adverb|trạng\s+từ|phó\s+từ)(?!\p{L})|(?:^|[\s(])adv\.?(?=[\s),;]|$)/iu, 'adv'],
+    [/(?<!\p{L})(?:adjective|tính\s+từ)(?!\p{L})|(?:^|[\s(])adj\.?(?=[\s),;]|$)/iu, 'adj'],
+    [/(?<!\p{L})(?:noun|danh\s+từ)(?!\p{L})|\[(?:C|U|S|plural)\]|(?:^|[\s(])n\.?(?=[\s),;]|$)/iu, 'n'],
+    [/(?<!\p{L})(?:verb|động\s+từ|transitive|intransitive)(?!\p{L})|(?:^|[\s(])v[ti]?\.?(?=[\s),;]|$)/iu, 'v'],
   ];
-  const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|definition of\b|meaning of\b|định nghĩa của\b|xem thêm\b|từ đồng nghĩa\b|ví dụ thêm\b|lưu từ\b|phát âm\b|nghe phát âm\b|cambridge|oxford|merriam-webster|©|copyright|learner'?s dictionary|english[–-]vietnamese|jump to\b)/i;
+  // Chỉ lọc các dòng NHÃN đứng riêng (whole-line) — không lọc "used to...", "usually...", "American companies..."
+  const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|cambridge|oxford|merriam-webster|©|copyright|learner'?s dictionary|english[–-]vietnamese|lưu từ|phát âm|nghe phát âm|xem thêm|từ đồng nghĩa|ví dụ thêm)$/i;
+  const PASTE_NOISE_PREFIX = /^(?:definition of|meaning of|định nghĩa của|jump to|©\s*\d{4})\b/i;
   const VI_DIAC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+  // Chỉ nhận IPA có ký tự chữ/phiên âm thực sự, loại bỏ ngày tháng (12/5/2024), phân số, URL
+  const IPA_VALID = /[a-zæɑɒɔəɜɛɪʊʌʃʒθðŋˈˌːɝɾ]/i;
+
+  function extractIpa(cleaned) {
+    const slashAll = cleaned.matchAll(/\/([^/\n\\]{1,46})\//g);
+    for (const m of slashAll) {
+      const v = m[1].trim();
+      if (!v || /https?:|www\.|\.com/i.test(v)) continue;
+      if (/^[\d\s.,:-]+$/.test(v)) continue; // bỏ "12/5/2024" hoặc "3/4"
+      if (/\d/.test(v) && !/[ˈˌːəɜɪʊæɑɔʃʒθðŋ]/.test(v)) continue;
+      if (IPA_VALID.test(v)) return `/${v}/`;
+    }
+    const mw = cleaned.match(/\\([^\\\n]{1,46})\\/);
+    if (mw) {
+      const v = mw[1].trim();
+      if (v && !/^[\d\s.,:-]+$/.test(v) && IPA_VALID.test(v)) return `/${v}/`;
+    }
+    return '';
+  }
 
   function detectPasteSource(raw) {
     const s = String(raw || '');
-    if (/\\[^\\\n]{1,40}\\/.test(s) || /merriam-webster|collegiate|learner'?s dictionary/i.test(s) && /\\/.test(s)) return 'mw';
-    if (/cambridge|english[–-]vietnamese|uk\s*\/[^/]+\/\s*us\s*\/[^/]+\//i.test(s) || (VI_DIAC.test(s) && /\/[^/\n]{1,40}\//.test(s))) return 'cambridge';
+    if (/\\[^\\\n]{1,40}\\(?=[\s.,;]|$)/.test(s) && IPA_VALID.test(s)) return 'mw';
+    if (/cambridge|english[–-]vietnamese|uk\s*\/[^/]+\/\s*us\s*\/[^/]+\//i.test(s) || (VI_DIAC.test(s) && extractIpa(s))) return 'cambridge';
     if (/oxford|\/[^/\n]{1,40}\/\s*(?:NAmE|BrE)/i.test(s)) return 'oxford';
     return 'unknown';
   }
@@ -1060,21 +1082,13 @@
       .replace(/\r\n?/g, '\n');
     const lines = cleaned.split('\n')
       .map((l) => l.replace(/\s+/g, ' ').trim())
-      .filter((l) => l && !PASTE_NOISE.test(l));
+      .filter((l) => l && !PASTE_NOISE.test(l) && !PASTE_NOISE_PREFIX.test(l));
     const head = text(fallbackWord).slice(0, 80);
     const out = { word: head, pos: '', ipa: '', meaning: '', enDef: '', example: '', source: 'nguoi-hoc', detectedFrom: detectPasteSource(cleaned), fields: [] };
     if (!lines.length) return out;
 
-    // 1. IPA: /.../ (Cambridge/Oxford) hoặc \...\ (Merriam-Webster)
-    const ipaSlash = cleaned.match(/\/([^\s/\n\\][^/\n]{0,44}[^\s/\n\\]|[^\s/\n\\])\//);
-    const ipaMw = !ipaSlash && cleaned.match(/\\([^\\\n]{1,46})\\/);
-    if (ipaSlash) {
-      const v = ipaSlash[1].trim();
-      if (!/https?:|www\.|\.com/i.test(v)) out.ipa = `/${v}/`;
-    } else if (ipaMw) {
-      const v = ipaMw[1].trim();
-      if (v) out.ipa = `/${v}/`;
-    }
+    // 1. IPA hợp lệ (loại bỏ ngày tháng 12/5/2024, URL, phân số)
+    out.ipa = extractIpa(cleaned);
 
     // 2. Từ đầu tiên nếu chưa có fallbackWord
     if (!out.word) {
@@ -1090,14 +1104,14 @@
 
     // 4. Nghĩa tiếng Việt, định nghĩa Anh, câu ví dụ
     for (const rawLine of lines) {
-      // Bỏ dòng chỉ chứa headword hoặc chỉ chứa IPA / nhãn từ loại
+      // Bỏ phần IPA và nhãn tiền tố đứng RIÊNG (có biên khoảng trắng — không cắt "used to", "usually", "American companies")
       const stripped = rawLine
-        .replace(/\/[^/]{1,48}\/|\\[^\\]{1,48}\\/g, '')
-        .replace(/^(?:UK|US|BrE|NAmE|\[[CUS]\]|\d+[a-z]?\.?|\([a-z0-9 ,.-]+\)|[•·\-–—])+\s*/i, '')
+        .replace(/\/[^/\n\\]{1,48}\/|\\[^\\\n]{1,48}\\/g, (m) => (extractIpa(m) ? '' : m))
+        .replace(/^(?:(?:UK|US|BrE|NAmE|\[[CUS]\])\s+|\d+[a-z]?\.?\s+|\([a-z0-9 ,.-]+\)\s+|[•·\-–—]\s+)+/i, '')
         .trim();
       if (!stripped) continue;
       if (out.word && sameWord(stripped, out.word)) continue;
-      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|phrasal verb|danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|n|v|adj|adv|prep|conj|vt|vi)\.?$/i.test(stripped)) continue;
+      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|phrasal verb|danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|cụm động từ|n|v|adj|adv|prep|conj|vt|vi)\.?$/i.test(stripped)) continue;
       if (/^\[(?:C|U|T|I|S|plural)(?:\s*,\s*[CUTIS])?\]$/i.test(stripped)) continue;
 
       // Dòng có dấu tiếng Việt → ưu tiên làm nghĩa tiếng Việt
@@ -1123,7 +1137,6 @@
       }
     }
 
-    // Nếu không có dòng nghĩa Việt nhưng có định nghĩa Anh, không tự gán meaning để giữ sự rõ ràng (UI có thể hiển thị enDef)
     for (const k of ['pos', 'ipa', 'meaning', 'enDef', 'example']) if (out[k]) out.fields.push(k);
     return out;
   }

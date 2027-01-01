@@ -37,7 +37,8 @@ function loadApp(files, { window: more = {}, globals = {} } = {}) {
     createElement(tag) {
       return {
         tagName: tag.toUpperCase(),
-        style: {},
+        style: { setProperty() {}, removeProperty() {} },
+        classList: { add() {}, remove() {}, contains: () => false },
         attrs: {},
         dataset: {},
         children: [],
@@ -271,4 +272,56 @@ test('mw.NEWS_SITES & openNews: đủ 10 nguồn báo, gắn nhãn paywall cho N
   assert.equal(opened[0].name, 'nhip-dict');
   assert.equal(opened[1].name, 'nhip-dict');
   assert.equal(TA.mw.closePopup(), true);
+});
+
+test('Hồi quy review #29: đủ 7 MUST-FIX + IPA ngày tháng + chọn câu chứa từ đích', () => {
+  const opened = [];
+  const { TA } = loadApp(FEATURE_FILES, {
+    window: {
+      open(url, name, features) {
+        opened.push({ url, name, features });
+        return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+      },
+    },
+  });
+  const st = TA.store.defaults();
+  TA.store.get = () => st;
+  TA.store.update = (fn) => fn(st);
+  TA.ui = { toast() {}, canSpeak: () => false, announce() {} };
+
+  // #4 & #5: Unicode tiếng Việt POS + giữ nguyên định nghĩa bắt đầu bằng "used to" / "usually" / "American companies"
+  const viPos = TA.vocab.parseDictPaste('nhắc nhở\nđộng từ\nused to tell someone again', 'remind');
+  assert.equal(viPos.pos, 'v');
+  assert.equal(viPos.enDef, 'used to tell someone again');
+  assert.equal(TA.vocab.parseDictPaste('danh từ', 'budget').pos, 'n');
+  assert.equal(TA.vocab.parseDictPaste('tính từ', 'urgent').pos, 'adj');
+  const usLine = TA.vocab.parseDictPaste('American companies cut travel budgets.', 'budget');
+  assert.equal(usLine.example, 'American companies cut travel budgets.');
+
+  // IPA không nhận nhầm ngày tháng 12/5/2024 thành "/5/"
+  const dateOnly = TA.vocab.parseDictPaste('Due 12/5/2024 in full.', 'due');
+  assert.equal(dateOnly.ipa, '');
+
+  // #1: Enter trong ô tìm nhanh trả null để form submit hoạt động thay vì lưu từ cũ
+  assert.equal(TA.lookup.keyAction({ key: 'Enter', target: { tagName: 'INPUT', hasAttribute: (a) => a === 'data-lk-search-input' } }), null);
+  assert.equal(TA.lookup.keyAction({ key: 'Enter', target: { tagName: 'INPUT', dataset: { lkNewsField: 'text' }, hasAttribute: () => false } }), null);
+
+  // #2: Mở MW rồi chuyển Oxford đều dùng CHUNG 1 tên popup duy nhất 'nhip-dict'
+  assert.equal(TA.mw.open('budget'), true);
+  assert.equal(TA.mw.openSite('oxford', 'budget'), true);
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0].name, 'nhip-dict');
+  assert.equal(opened[1].name, 'nhip-dict');
+  assert.equal(TA.mw.closePopup(), true);
+
+  // #3: Đồng bộ preferredSite() khi bấm chọn trang trong Cài đặt
+  TA.mw.setPreferredSite('mw');
+  assert.equal(TA.mw.preferredSite(), 'mw');
+  TA.mw.setPreferredSite('learners');
+  assert.equal(TA.mw.preferredSite(), 'learners');
+  assert.equal(st.settings.mw.site, 'learners');
+
+  // bestSentenceFor: ưu tiên câu chứa từ đích thay vì cắt cứng 260 ký tự đầu
+  const para = `${'A'.repeat(280)}. The final budget was approved unanimously. More text follows here.`;
+  assert.equal(TA.lookup.bestSentenceFor(para, 'budget'), 'The final budget was approved unanimously.');
 });

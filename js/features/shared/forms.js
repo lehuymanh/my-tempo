@@ -653,7 +653,10 @@
             if (!form.word.value.trim() && parsed.word) { form.word.value = parsed.word; filled.push('từ'); }
             if (!form.pos.value && parsed.pos) { form.pos.value = parsed.pos; filled.push('từ loại'); }
             if (!form.ipa.value.trim() && parsed.ipa) { form.ipa.value = parsed.ipa; filled.push('IPA'); }
-            if (!form.meaning.value.trim() && (parsed.meaning || parsed.enDef)) { form.meaning.value = parsed.meaning || parsed.enDef; filled.push('nghĩa'); }
+            if (!form.meaning.value.trim() && (parsed.meaning || parsed.enDef)) {
+              form.meaning.value = parsed.meaning || parsed.enDef;
+              filled.push(parsed.meaning ? 'nghĩa' : 'định nghĩa Anh');
+            }
             if (!form.example.value.trim() && parsed.example) { form.example.value = parsed.example; filled.push('ví dụ'); }
             if (filled.length) { checkDup(); TA.ui.toast(`Đã dán (${filled.join(', ')}) — nguồn: người học dán`); }
             else TA.ui.toast('Các ô tương ứng đều đã có chữ (giữ nguyên chữ của bạn).', { type: 'info' });

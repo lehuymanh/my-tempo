@@ -536,6 +536,16 @@
     if (st.panel.chooseNth(n)) draw();
   }
 
+  /** Chọn câu tốt nhất chứa từ đích trong đoạn báo (≤ 260 ký tự), không cắt mù giữa câu. */
+  function bestSentenceFor(en, word) {
+    const t = clean(en);
+    if (!t || t.length <= 260) return t;
+    const parts = t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+    const hit = word && TA.vocab && TA.vocab.clozeRe ? parts.find((p) => { const re = TA.vocab.clozeRe(p, word); return re && re.test(p); }) : '';
+    const pick = hit || parts[0] || t;
+    return pick.slice(0, 260);
+  }
+
   /** Phím trong ô tra → 'close' | 'save' | 'known' | 'speak' | 'sense:n' | 'ignore' | null (để trình duyệt xử lý). */
   function keyAction(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return null;
@@ -544,6 +554,9 @@
     if (e.key === 'Enter') {
       if (e.isComposing || e.keyCode === 229) return null;
       if (e.repeat) return 'ignore';
+      // Ô tìm nhanh, ô dán, ô sửa đoạn báo giữ hành vi Enter của form/riêng nó — không lưu nhầm từ cũ
+      if (t.hasAttribute && (t.hasAttribute('data-lk-search-input') || t.hasAttribute('data-lk-paste-input'))) return null;
+      if (t.dataset && (t.dataset.lkNewsField || t.dataset.lkDraft)) return null;
       // Nút phụ (Đóng, Đã biết, nghĩa…), liên kết, khối gập giữ hành vi Enter của chính nó
       if (t.tagName === 'A' || t.tagName === 'SUMMARY' || t.tagName === 'TEXTAREA' || (t.tagName === 'BUTTON' && !(t.hasAttribute && t.hasAttribute('data-lk-save')))) return null;
       return 'save';
@@ -597,12 +610,18 @@
     }
     if (hit('[data-lk-copy-close]')) { copyQuickAndClose(); return; }
     if (hit('[data-lk-paste-clip]')) {
+      const mine = st;
       if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) {
         navigator.clipboard.readText().then((txt) => {
+          if (st !== mine) return; // ô tra đã đóng hoặc đổi sang từ khác
           if (clean(txt)) applyPasteText(txt);
-          else { st.pasteBox = true; draw(); }
-        }).catch(() => { st.pasteBox = true; draw(); });
-      } else { st.pasteBox = true; draw(); }
+          else { mine.pasteBox = true; draw(); }
+        }).catch(() => {
+          if (st !== mine) return;
+          mine.pasteBox = true;
+          draw();
+        });
+      } else { mine.pasteBox = true; draw(); }
       return;
     }
     if (hit('[data-lk-paste-apply]')) {
@@ -640,19 +659,22 @@
       if (urlRaw && (!/^https:\/\/[^\s]+$/i.test(urlRaw) || !TA.util.normalizeLink(urlRaw).ok)) {
         toast('Link báo phải bắt đầu bằng https://', { type: 'info' }); return;
       }
+      const head = (st.panel.model() && st.panel.model().head) || st.picked.word;
+      const best = bestSentenceFor(en, head);
       const outlet = clean(d.outlet).slice(0, 80) || 'Báo (bạn dán)';
-      const item = { en, vi: '', outlet, date: TA.util.todayISO(), license: 'nguoi-hoc', kind: 'press', url: urlRaw };
+      // Không bịa ngày xuất bản (published); context.at tự ghi ngày người học dán
+      const item = { en, vi: '', outlet, date: '', license: 'nguoi-hoc', kind: 'press', url: urlRaw };
       (st.localExcerpts ||= []).unshift(item);
       const card = current(st);
       if (card) {
         TA.store.update((state) => {
           const live = state.vocab.find((v) => v.id === card.id);
           if (!live) return;
-          TA.vocab.addContext(live, { sentence: en.slice(0, 260), confirmed: true, source: { kind: 'press', origin: 'pasted', outlet, ...(urlRaw ? { url: urlRaw } : {}), published: item.date, license: 'nguoi-hoc' } });
-          if (!live.example) TA.vocab.update(state, live.id, { example: en.slice(0, 260) });
+          TA.vocab.addContext(live, { sentence: best, confirmed: true, source: { kind: 'press', origin: 'pasted', outlet, ...(urlRaw ? { url: urlRaw } : {}), license: 'nguoi-hoc' } });
+          if (!live.example) TA.vocab.update(state, live.id, { example: best });
         });
       }
-      (st.draft ||= {}).example = st.draft.example || en.slice(0, 260);
+      (st.draft ||= {}).example = st.draft.example || best;
       st.newsPasteOpen = false;
       st.newsDraft = null;
       st.readerIdx = 0;
@@ -663,9 +685,10 @@
     if (hit('[data-lk-reader-pick]')) { st.readerIdx = Number(hit('[data-lk-reader-pick]').dataset.lkReaderPick); draw(); return; }
     if (hit('[data-lk-reader-back]')) { st.readerIdx = null; draw(); return; }
     if (hit('[data-lk-reader-use]')) {
+      const head = (st.panel.model() && st.panel.model().head) || st.picked.word;
       const list = [...(st.localExcerpts || []), ...gatherExcerpts(TA.store.get(), st.panel.model())];
       const item = list[Number(hit('[data-lk-reader-use]').dataset.lkReaderUse)];
-      if (item) { (st.draft ||= {}).example = item.en.slice(0, 260); st.readerOpen = false; st.readerIdx = null; draw(); toast('Đã đưa câu vào ô ví dụ'); }
+      if (item) { (st.draft ||= {}).example = bestSentenceFor(item.en, head); st.readerOpen = false; st.readerIdx = null; draw(); toast('Đã đưa câu vào ô ví dụ'); }
       return;
     }
     if (hit('[data-lk-also]')) { open({ ...st.picked, word: hit('[data-lk-also]').dataset.lkAlso, returnFocus: st.returnFocus, returnKey: st.returnKey }); return; }
@@ -794,7 +817,8 @@
       e.preventDefault();
       const inp = box.querySelector('[data-lk-search-input]');
       const next = clean(inp ? inp.value : '');
-      if (next) open({ ...st.picked, word: next, quick: true, returnFocus: st.returnFocus, returnKey: st.returnKey });
+      // Tìm từ mới: KHÔNG mang sentence/blank/rect của từ cũ sang
+      if (next) open({ word: next, quick: true, sessionId: st.sessionId, returnFocus: st.returnFocus, returnKey: st.returnKey });
     });
     box.addEventListener('input', (e) => {
       if (!st) return;
@@ -872,9 +896,37 @@
   // Router phát route:change sau MỌI lần vẽ (kể cả vẽ lại vì vừa lưu từ): chỉ đóng khi sang địa chỉ khác hoặc vào phòng thi
   if (TA.bus && TA.bus.on) TA.bus.on('route:change', () => { if (st && (location.hash !== st.hash || locked())) close(); });
 
-  function openQuick(word, opts = {}) {
-    const picked = clean(word) || (TA.mw && TA.mw.pickWord ? TA.mw.pickWord() : '') || (TA.mw && TA.mw.recent && TA.mw.recent()[0]) || 'agenda';
-    return open({ ...opts, word: picked, quick: true });
+  async function openQuick(word, opts = {}) {
+    const picked = clean(word) || (TA.mw && TA.mw.pickWord ? TA.mw.pickWord() : '') || '';
+    if (picked) return open({ ...opts, word: picked, quick: true });
+    // Không tự rơi về từ cứng 'agenda': mở ngăn kéo trống để người học tự gõ
+    if (locked() || typeof document === 'undefined' || !document.body) return;
+    close();
+    box = document.createElement('div');
+    box.className = 'lk lk--drawer';
+    box.tabIndex = -1;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-labelledby', 'lk-title');
+    box.addEventListener('keydown', onKey);
+    box.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('[data-lk-close]')) close({ restore: true });
+    });
+    box.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = box && box.querySelector('[data-lk-search-input]');
+      const next = clean(inp ? inp.value : '');
+      if (next) open({ word: next, quick: true });
+    });
+    box.innerHTML = String(html`<div class="lk__head"><h2 class="lk__word" id="lk-title">Tra nhanh <span class="chip chip--outline lk-badge">Tra nhanh</span></h2>${closeBtn()}</div>
+      <form class="lk-search" data-lk-search-form novalidate>
+        <input class="input input--sm" data-lk-search-input lang="en" autocomplete="off" placeholder="Gõ từ tiếng Anh để tra…" aria-label="Tìm từ trong từ điển nhanh">
+        <button type="submit" class="btn btn--primary btn--sm">${TA.icon('search', { size: 14 })}Tra</button>
+      </form>
+      <p class="lk__note">Gõ một từ hoặc cụm từ tiếng Anh rồi nhấn Enter để tra offline, mở MW/Cambridge/Oxford hoặc tìm câu báo thật.</p>`);
+    document.body.appendChild(box);
+    if (document.body.classList) document.body.classList.add('lk-open');
+    const inp = box.querySelector('[data-lk-search-input]');
+    if (inp && inp.focus) inp.focus({ preventScroll: true });
   }
 
   if (TA.registry && TA.registry.command) {
@@ -886,5 +938,5 @@
     });
   }
 
-  TA.lookup = { UKW_LABEL: E.UKW_LABEL, gather, gatherExcerpts, highlightWord, planSave: E.planSave, save, unsave, keyAction, open, openQuick, close, isOpen: () => !!box };
+  TA.lookup = { UKW_LABEL: E.UKW_LABEL, gather, gatherExcerpts, highlightWord, bestSentenceFor, planSave: E.planSave, save, unsave, keyAction, open, openQuick, close, isOpen: () => !!box };
 })(window.TA);

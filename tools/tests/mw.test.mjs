@@ -347,20 +347,20 @@ test('popupFeatures: cửa sổ nhỏ 520 × 720, bên phải cửa sổ ứng d
 });
 
 // ---------- Mở trang tra ----------
-test('open: window.open đúng địa chỉ, tên nhip-mw, kích thước 520 × 720, rồi focus(); từ gần đây được ghi nhớ', () => {
+test('open: window.open đúng địa chỉ, dùng chung 1 tên cửa sổ nhip-dict, kích thước 520 × 720, rồi focus(); từ gần đây được ghi nhớ', () => {
   const a = load();
   assert.equal(a.TA.mw.open('  Take   Off '), true);
   assert.equal(a.env.opened.length, 1);
   const [url, name, feats] = a.env.opened[0];
   assert.equal(url, `${MW}Take%20Off`);
-  assert.equal(name, 'nhip-mw');
+  assert.equal(name, 'nhip-dict');
   assert.match(feats, /^popup,width=520,height=720,left=-?\d+,top=-?\d+$/);
   assert.equal(a.env.popups[0].focused, 1, 'focus() cửa sổ nhỏ');
   assert.deepEqual(clone(a.TA.mw.recent()), ['Take Off']);
   assert.equal(a.toasts.length, 0, 'tra được thì không báo gì');
   // Lần sau: cùng tên cửa sổ (trình duyệt dùng lại cửa sổ đó), focus() lại
   a.TA.mw.open('agenda');
-  assert.deepEqual(a.env.opened.map((x) => x[1]), ['nhip-mw', 'nhip-mw']);
+  assert.deepEqual(a.env.opened.map((x) => x[1]), ['nhip-dict', 'nhip-dict']);
   assert.equal(a.env.opened[1][0], `${MW}agenda`);
   assert.deepEqual(clone(a.TA.mw.recent()), ['agenda', 'Take Off']);
   // Learner's
@@ -981,7 +981,7 @@ test('Bôi đen 1–4 từ tiếng Anh trong nội dung trang: biểu tượng h
   a.state.settings.mw.site = 'learners';
   const click = dispatch(icon, 'click', {});
   assert.equal(click.defaultPrevented, true);
-  assert.deepEqual(a.env.opened.map((x) => [x[0], x[1]]), [[`${LD}reimburse`, 'nhip-mw']]);
+  assert.deepEqual(a.env.opened.map((x) => [x[0], x[1]]), [[`${LD}reimburse`, 'nhip-dict']]);
   assert.equal(icon.hidden, true);
   assert.deepEqual(clone(a.TA.mw.recent()), ['reimburse']);
   // Nhãn theo trang đang chọn

@@ -9,8 +9,8 @@
   const U = TA.util;
 
   // ---------- Hằng ----------
-  const WIN_NAME = 'nhip-mw';
   const DICT_WIN_NAME = 'nhip-dict';
+  const WIN_NAME = DICT_WIN_NAME; // dùng chung 1 cửa sổ popup duy nhất cho MỌI từ điển (MW, Learner's, Cambridge, Oxford) và báo
   const POPUP = { width: 520, height: 720 };
   const SIDE_POPUP = { width: 480, minHeight: 560, maxHeight: 860 };
   const SITES = {
@@ -878,10 +878,10 @@
     // Nút Cambridge / Oxford / MW cửa sổ nhỏ cạnh app (dict-view.js, lookup-card.js)
     const ext = t.closest('[data-ext-site]');
     if (ext && EXT_KEYS.includes(ext.dataset.extSite)) { e.preventDefault(); openSite(ext.dataset.extSite, ext.dataset.extWord); return; }
-    // Cài đặt → Tra nhanh Merriam-Webster: chọn trang mở ra
+    // Cài đặt → Tra nhanh từ điển: đồng bộ cả settings.mw.site lẫn preferredSite()
     const s = t.closest('[data-mw-site]');
     if (s && SITE_KEYS.includes(s.dataset.mwSite)) {
-      save({ site: s.dataset.mwSite });
+      setPreferredSite(s.dataset.mwSite);
       const group = s.parentElement;
       if (group && group.querySelectorAll) group.querySelectorAll('[data-mw-site]').forEach((b) => b.setAttribute('aria-pressed', String(b === s)));
     }
