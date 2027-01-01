@@ -232,7 +232,7 @@ for (const width of [390, 854, 1366]) {
   t(`giao-dien-19 e: ${width} px, ô chọn bản giọng đọc không cắt chữ của mục đang chọn`, async () => {
     const src = read('js/features/settings.js');
     const sel = /<select class="input input--sm" data-tts-variant style="([^"]*)"/.exec(src);
-    const first = /<option value="fp16"\$\{attr\('selected', neuralState\.variant === 'fp16'\)\}>([^<]*)<\/option>/.exec(src);
+    const first = /<option value="q8f16"\$\{attr\('selected', neuralState\.variant === 'q8f16'\)\}>([^<]*)<\/option>/.exec(src);
     assert.ok(sel && first, 'tìm thấy ô chọn trong settings.js');
     const label = first[1].replace(/&amp;/g, '&');
     const p = await b.page({ width, height: 800 });

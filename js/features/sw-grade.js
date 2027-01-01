@@ -440,10 +440,124 @@
       </tr>`;
   }
 
+  // ---------- Mô hình nghe bài nói (Whisper) ----------
+
+  const sizeText = (mb) => (mb >= 1000 ? `~${String(Math.round(mb / 100) / 10).replace('.', ',')} GB` : `~${mb} MB`);
+
+  // Tên ngắn cho ô chọn: nhãn đầy đủ bị cắt ở màn hình hẹp
+  const ASR_NAMES = { small: 'Small', 'small.en': 'Small EN', base: 'Base', 'base.en': 'Base EN', medium: 'Medium', 'large-v3-turbo': 'Large v3 Turbo' };
+
+  function asrOption(m, selected) {
+    const text = `${ASR_NAMES[m.id] || m.id} · ${sizeText(m.mb)}${m.ready ? ' (đã tải)' : ''}`;
+    return html`<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${text}</option>`;
+  }
+
+  /** Dòng mô tả đầy đủ của một mô hình nghe. */
+  function asrDescription(m) {
+    if (m.multilingual) return `${m.label} · đa ngữ`;
+    return m.label.includes('chỉ tiếng Anh') ? m.label : `${m.label} · chỉ tiếng Anh`;
+  }
+
+  /** Ruột khối [data-sw-asr]: info là GET /asr, pick là model đang chọn mà chưa áp dụng. */
+  function renderAsr(info, { pick, busy, error }) {
+    const models = info.available_models;
+    const selected = pick || info.model;
+    const chosen = models.find((m) => m.id === selected);
+    const current = models.find((m) => m.id === info.model) || { label: info.model, mb: info.total_mb };
+    const pct = info.total_mb > 0 ? Math.max(0, Math.min(100, Math.round((info.done_mb / info.total_mb) * 100))) : 0;
+    const failed = !info.ready && !info.downloading && info.download_error;
+    const [tone, badge] = info.ready ? ['chip--accent', 'Sẵn sàng']
+      : info.downloading ? ['chip--info', `Đang tải ${pct}%`]
+        : failed ? ['chip--danger', 'Lỗi'] : ['chip--outline', 'Chưa tải'];
+    const name = `“${current.label}”`;
+    const summary = info.ready ? `Đang dùng ${name}. Đã có trên máy, chạy offline.`
+      : info.downloading ? `Đang tải ${name} (chỉ tải một lần).`
+        : failed ? `Chưa tải được ${name}: ${info.download_error}`
+          : `Đang chọn ${name}, chưa có trên máy. Tải trước để lượt phân tích đầu không phải chờ.`;
+    return html`
+      <div class="row-wrap" style="justify-content:space-between">
+        <strong class="small">Mô hình nghe bài nói (Whisper offline)</strong>
+        <span class="chip ${tone}">${badge}</span>
+      </div>
+      <p class="xs muted">${summary}</p>
+      <p class="xs muted">Trong bài đo thử, Large v3 Turbo (~1,6 GB) sai ít hơn Small khoảng 1/3; riêng mô hình dùng ~2 GB RAM, máy nhẹ thì giữ Small (~484 MB). Đổi mô hình được lưu vào <code>config.toml</code> và áp dụng cho lượt phân tích tới.</p>
+      <div class="row-wrap">
+        <select class="input input--sm" data-sw-asr-select aria-label="Chọn mô hình nghe bài nói" aria-describedby="sw-asr-desc" ${busy || info.downloading ? 'disabled' : ''}>
+          ${models.map((m) => asrOption(m, selected))}
+        </select>
+        ${selected !== info.model
+          ? html`<button type="button" class="btn btn--sm btn--primary" data-sw-asr-apply ${busy || info.downloading ? 'disabled' : ''}>Áp dụng mô hình</button>`
+          : !info.ready && !info.downloading
+            ? html`<button type="button" class="btn btn--sm btn--primary" data-sw-asr-download ${busy ? 'disabled' : ''}>${TA.icon('download')}${failed ? 'Thử tải lại' : `Tải mô hình (${sizeText(current.mb)})`}</button>`
+            : ''}
+      </div>
+      ${chosen ? html`<p class="xs muted" id="sw-asr-desc">${asrDescription(chosen)}</p>` : ''}
+      ${info.downloading ? html`
+        <div class="meter" role="progressbar" aria-label="Tiến độ tải mô hình nghe" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="--pct:${pct / 100}"></span></div>
+        <p class="xs muted">${info.done_mb} / ${info.total_mb} MB</p>` : ''}
+      ${error ? html`<p class="xs sw-error-text" role="status">${error}</p>` : ''}`;
+  }
+
   function mountSwSettings(aiSlot, swSlot, ctx) {
     if (!TA.sw || !TA.sw.enabled) return;
     let alive = true;
-    if (ctx && typeof ctx.cleanup === 'function') ctx.cleanup(() => { alive = false; });
+    const asr = { info: null, pick: '', busy: false, error: '', timer: null };
+    const stopAsrPoll = () => { if (asr.timer) { clearTimeout(asr.timer); asr.timer = null; } };
+    if (ctx && typeof ctx.cleanup === 'function') ctx.cleanup(() => { alive = false; stopAsrPoll(); });
+
+    const asrUsable = (info) => (info && info.model && Array.isArray(info.available_models) && info.available_models.length ? info : null);
+    const readAsr = () => TA.sw.asrStatus().then(asrUsable, () => null);
+
+    // Chỉ vẽ lại khối mô hình nghe: ô API key bên dưới đang gõ dở không bị mất chữ
+    function paintAsr() {
+      const box = swSlot && swSlot.querySelector('[data-sw-asr]');
+      if (!box || !asr.info) return;
+      const active = document.activeElement;
+      const hadFocus = Boolean(active && box.contains(active));
+      const key = hadFocus ? TA.router.focusKey(active, box) : null;
+      box.innerHTML = String(renderAsr(asr.info, asr));
+      if (!hadFocus) return;
+      const back = TA.router.findByKey(key, box);
+      (back && !back.disabled ? back : box).focus({ preventScroll: true });
+    }
+
+    function pollAsr() {
+      stopAsrPoll();
+      if (!alive || !asr.info || !asr.info.downloading) return;
+      asr.timer = setTimeout(async () => {
+        asr.timer = null;
+        const next = await readAsr();
+        if (!alive) return;
+        if (next) asr.info = next;
+        asr.error = next ? '' : 'Không đọc được tiến độ tải. Đang thử lại…';
+        paintAsr();
+        pollAsr();
+      }, 1000);
+    }
+
+    /** Gửi một lệnh đổi/tải model rồi đọc lại trạng thái (POST không trả danh sách model). */
+    async function runAsr(send, { done, fail }) {
+      if (asr.busy) return;
+      asr.busy = true;
+      asr.error = '';
+      paintAsr();
+      let res = null;
+      try {
+        res = await send();
+      } catch (err) {
+        asr.error = (err && (err.userMessage || err.message)) || fail;
+      }
+      const next = await readAsr();
+      if (!alive) return;
+      asr.info = next || { ...asr.info, ...res };
+      asr.busy = false;
+      if (res) {
+        asr.pick = '';
+        if (done) TA.ui.toast(done);
+      }
+      paintAsr();
+      pollAsr();
+    }
 
     async function loadAndRender() {
       let st;
@@ -465,12 +579,14 @@
         return;
       }
 
-      const [setup, desktop, apiInfo] = await Promise.all([
+      const [setup, desktop, apiInfo, asrInfo] = await Promise.all([
         TA.sw.api.get('/setup').catch(() => null),
         TA.sw.api.get('/claude-desktop').catch(() => null),
         TA.sw.api.get('/claude-api').catch(() => null),
+        readAsr(),
       ]);
       if (!alive) return;
+      asr.info = asrInfo;
 
       // 1. Khối MCP toeic-speaking trong Cài đặt → Trợ lý AI
       if (aiSlot && setup) {
@@ -521,6 +637,7 @@
 
         swSlot.innerHTML = String(html`
           <div class="stack">
+            ${asr.info ? html`<div class="tts-neural stack-sm" data-sw-asr tabindex="-1">${renderAsr(asr.info, asr)}</div>` : ''}
             <p class="small muted">Đang chạy <strong>${INSTALL_KIND[setup.kind] || setup.kind}</strong>. Toàn bộ đề, bản ghi âm và kết quả Nói &amp; Viết lưu cục bộ trên máy này.</p>
             <div class="table-wrap">
               <table class="table table--cards sw-paths-table">
@@ -579,6 +696,15 @@
             }
             return;
           }
+          if (ev.target.closest('[data-sw-asr-apply]')) {
+            const model = asr.pick;
+            runAsr(() => TA.sw.asrSetModel(model), { done: 'Đã đổi mô hình nghe, áp dụng cho lượt phân tích tới.', fail: 'Không đổi được mô hình nghe.' });
+            return;
+          }
+          if (ev.target.closest('[data-sw-asr-download]')) {
+            runAsr(() => TA.sw.asrDownload(), { fail: 'Không bắt đầu tải được.' });
+            return;
+          }
           const connectBtn = ev.target.closest('[data-sw-connect-desktop]');
           if (connectBtn) {
             const ok = await TA.ui.confirm({
@@ -624,6 +750,13 @@
         });
 
         el.addEventListener('change', (ev) => {
+          const model = ev.target.closest('[data-sw-asr-select]');
+          if (model) {
+            asr.pick = asr.info && model.value !== asr.info.model ? model.value : '';
+            asr.error = '';
+            paintAsr();
+            return;
+          }
           const pref = ev.target.closest('[data-sw-api-pref]');
           if (!pref) return;
           setApiEnabled(Boolean(pref.checked));
@@ -654,6 +787,7 @@
 
       bindSlot(aiSlot);
       bindSlot(swSlot);
+      pollAsr();
     }
 
     loadAndRender();

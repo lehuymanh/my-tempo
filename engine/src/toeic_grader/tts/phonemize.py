@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from toeic_grader.pronunciation.lexicon import lookup as cmu_lookup
 
@@ -231,9 +232,12 @@ _ORDINALS = {
     12: "twelfth",
 }
 
+# Latin letters of English loanwords (résumé, café, façade); not the Vietnamese-only ones.
+_LETTER = "A-Za-zéèêëàâäçîïôöùûüñÉÈÊËÀÂÄÇÎÏÔÖÙÛÜÑ"
+_WORD = rf"[{_LETTER}]+(?:['’][{_LETTER}]+)?"
 _TOKEN_RE = re.compile(
     r"\$\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?%|\d+(?i:st|nd|rd|th)\b|\d[\d,]*(?:\.\d+)?|"
-    r"[A-Za-z]+(?:['’][A-Za-z]+)?(?:-[A-Za-z]+(?:['’][A-Za-z]+)?)*|"
+    rf"{_WORD}(?:-{_WORD})*|"
     r"[;:,.\!\?—–…\"()“”]"
 )
 _ABBREV_RE = re.compile(
@@ -535,9 +539,34 @@ _COMMON_UPPER_WORDS = frozenset(
 )
 
 
+# (US, UK) readings of accented loanwords: CMUdict has no accents, and "résumé" is not "resume".
+_LOAN_SINGULARS: dict[str, tuple[str, str]] = {
+    "résumé": ("ɹˈɛzəmˌA", "ɹˈɛzjʊmˌA"),
+    "resumé": ("ɹˈɛzəmˌA", "ɹˈɛzjʊmˌA"),
+    "café": ("kæfˈA", "kˈæfˌA"),
+    "entrée": ("ˈɑntɹˌA", "ˈɒntɹˌA"),
+    "naïve": ("nIˈiv", "nIˈiːv"),
+    "fiancé": ("fˌiɑnsˈA", "fiˈɒnsˌA"),
+    "fiancée": ("fˌiɑnsˈA", "fiˈɒnsˌA"),
+    "cliché": ("kliʃˈA", "klˈiːʃˌA"),
+    "façade": ("fəsˈɑd", "fəsˈɑːd"),
+    "attaché": ("ˌætəʃˈA", "ətˈæʃˌA"),
+}
+# Every plural above adds a /z/ sound.
+_LOANWORDS = {
+    **_LOAN_SINGULARS,
+    **{f"{word}s": (us + "z", uk + "z") for word, (us, uk) in _LOAN_SINGULARS.items()},
+}
+
+
+def _strip_accents(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", word) if not unicodedata.combining(c))
+
+
 def _lookup_word(word: str, *, british: bool = False) -> str:
     if (
         2 <= len(word) <= 4
+        and word.isascii()
         and word.isalpha()
         and word.isupper()
         and word not in _COMMON_UPPER_WORDS
@@ -545,6 +574,13 @@ def _lookup_word(word: str, *, british: bool = False) -> str:
         return " ".join(_lookup_word(ch, british=british) for ch in word.lower())
 
     clean = word.lower().replace("’", "'")
+    if not clean.isascii():
+        loan = _LOANWORDS.get(clean)
+        if loan:
+            return loan[british]
+        if clean.endswith("'s") and clean[:-2] in _LOANWORDS:
+            return _LOANWORDS[clean[:-2]][british] + "z"
+        clean = _strip_accents(clean)
     variants = cmu_lookup(clean)
     if variants:
         return _arpa_to_ipa(variants[0], british=british)
@@ -597,7 +633,7 @@ def _expand_abbrevs(text: str) -> str:
 
 def phonemize(text: str, *, british: bool = False) -> str:
     """Convert English text into a Kokoro-vocab IPA phoneme string."""
-    expanded = _expand_abbrevs(text.strip())
+    expanded = _expand_abbrevs(unicodedata.normalize("NFC", text.strip()))
     parts: list[str] = []
     need_space = False
     for m in _TOKEN_RE.finditer(expanded):

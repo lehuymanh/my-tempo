@@ -77,14 +77,14 @@
   }
 
   const TEST_SENTENCE = 'Please review the updated itinerary before our quarterly meeting.';
-  let neuralState = { loaded: false, loading: false, variant: 'fp16', info: null, error: '' };
+  let neuralState = { loaded: false, loading: false, variant: 'q8f16', info: null, error: '' };
 
   function neuralSummaryText(info) {
     if (!info) return 'Đang kiểm tra…';
     if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
     if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
     if (info.state === 'no-engine') return 'Cần cài Nói & Viết trước: giọng đọc này chạy bằng bộ máy Nói & Viết. Xem cách cài ở trang Nói & Viết.';
-    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB)';
+    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~86 MB)';
     if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
     if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
     return info.message || 'Chưa sẵn sàng.';
@@ -139,8 +139,9 @@
       ` : !isDownloading ? html`
         <div class="row-wrap">
           <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:340px" aria-label="Chọn bản giọng đọc tự nhiên">
-            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao (~158 MB, khuyên dùng)</option>
-            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh (~91 MB)</option>
+            <option value="q8f16"${attr('selected', neuralState.variant === 'q8f16')}>Gọn &amp; rõ (~86 MB, khuyên dùng)</option>
+            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao FP16 (~158 MB)</option>
+            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh INT8 (~91 MB)</option>
           </select>
           <button type="button" class="btn btn--sm btn--primary" data-tts-download ${['stopped', 'disabled', 'no-engine'].includes(st) ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
         </div>
@@ -654,7 +655,7 @@
         </section>
 
         <section class="settings-section" id="noi-viet">
-          <div><h2>Nói &amp; Viết</h2><p class="muted">Bộ máy TOEIC Speaking &amp; Writing chạy cục bộ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>: nơi lưu dữ liệu, mở thư mục và tuỳ chọn chấm qua Claude API (ẩn mặc định).</p></div>
+          <div><h2>Nói &amp; Viết</h2><p class="muted">Bộ máy TOEIC Speaking &amp; Writing chạy cục bộ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>: mô hình nghe bài nói (Whisper), nơi lưu dữ liệu, mở thư mục và tuỳ chọn chấm qua Claude API (ẩn mặc định).</p></div>
           <div class="stack" data-sw-settings-slot>${TA.sw && TA.sw.enabled ? html`<p class="small muted">Đang kiểm tra cấu hình Nói &amp; Viết…</p>` : html`<p class="small muted">Mở bằng biểu tượng <strong>Nhịp TOEIC</strong> để quản lý dữ liệu và cài đặt Nói &amp; Viết.</p>`}</div>
         </section>
 
@@ -878,7 +879,7 @@
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
       ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
-      ctx.on('change', '[data-tts-variant]', (e, el) => { neuralState.variant = el.value === 'int8' ? 'int8' : 'fp16'; });
+      ctx.on('change', '[data-tts-variant]', (e, el) => { neuralState.variant = ['q8f16', 'fp16', 'int8'].includes(el.value) ? el.value : 'q8f16'; });
       ctx.on('click', '[data-tts-download]', async () => {
         neuralState.error = '';
         try {

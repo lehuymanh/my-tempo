@@ -7,7 +7,9 @@ import inspect
 import io
 import secrets
 import time
+import unicodedata
 import wave
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from helpers import fake_transcriber
 from toeic_grader.config import AppConfig, PathsConfig, TtsConfig
+from toeic_grader.tts import kokoro
 from toeic_grader.tts.kokoro import (
     MAX_TTS_CHARS,
     SAMPLE_RATE,
@@ -290,9 +293,11 @@ def test_tts_routes_enforce_engine_key_and_return_wav(
         with tts._dl_lock:
             tts._dl_state["running"] = False
 
-    # Default variant is fp16
-    assert TtsDownloadBody().variant == "fp16"
-    assert inspect.signature(TtsEngine.start_download).parameters["variant"].default == "fp16"
+    # Default variant is q8f16; the others can still be asked for by name
+    assert TtsDownloadBody().variant == "q8f16"
+    assert inspect.signature(TtsEngine.start_download).parameters["variant"].default == "q8f16"
+    for variant in ("fp16", "int8"):
+        assert TtsDownloadBody(variant=variant).variant == variant
 
     # Cancel and delete work cleanly
     assert client.post("/api/tts/download/cancel", headers=headers).status_code == 200
@@ -485,3 +490,110 @@ def test_tts_session_options_avoid_enable_all() -> None:
     assert opts.graph_optimization_level == ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
     # Graphs saved at ORT_ENABLE_ALL by older versions have another name, so they are not reused.
     assert "-ext-" in optimized_model_name(VARIANTS["fp16"], "1.2.3")
+
+
+# ---------- Từ vay mượn có dấu + biến thể q8f16 (2027-01-01) ----------
+
+
+LOANWORDS = (
+    "résumé",
+    "résumés",
+    "resumé",
+    "café",
+    "cafés",
+    "entrée",
+    "entrées",
+    "naïve",
+    "fiancé",
+    "fiancée",
+    "cliché",
+    "clichés",
+    "façade",
+    "façades",
+    "attaché",
+    "attachés",
+)
+
+
+@pytest.mark.parametrize("british", [False, True])
+def test_resume_with_accents_is_read_as_the_noun(british: bool) -> None:
+    noun = phonemize("résumé", british=british)
+    assert noun == ("ɹˈɛzjʊmˌA" if british else "ɹˈɛzəmˌA")
+    assert noun != phonemize("resume", british=british)
+    for spelling in (unicodedata.normalize("NFD", "résumé"), "Résumé", "RÉSUMÉ", "resumé"):
+        assert phonemize(spelling, british=british) == noun, ascii(spelling)
+
+
+@pytest.mark.parametrize("british", [False, True])
+@pytest.mark.parametrize("word", LOANWORDS)
+def test_loanwords_are_read_as_one_word(word: str, british: bool) -> None:
+    out = phonemize(word, british=british)
+    assert out and " " not in out, f"{word} bị chẻ vụn: {out!r}"
+    assert all(ch in KOKORO_VOCAB for ch in out)
+    assert phonemize(unicodedata.normalize("NFD", word), british=british) == out
+    assert phonemize(word.upper(), british=british) == out, "chữ hoa có dấu không phải viết tắt"
+
+
+def test_accented_possessive_and_unknown_accented_words_stay_whole() -> None:
+    assert phonemize("résumé's") == phonemize("résumé’s") == phonemize("résumé") + "z"
+    # Words missing from the hand table lose the accent, then go through CMUdict.
+    assert phonemize("jalapeño") == phonemize("jalapeno")
+    assert phonemize("Zoë") == phonemize("zoe")
+    assert phonemize("Send your résumé to the café.") == ("sˈɛnd jˈɔɹ ɹˈɛzəmˌA tˈu ðə kæfˈA.")
+
+
+def test_vietnamese_text_does_not_break_the_phonemizer() -> None:
+    for text in ("từ điển", unicodedata.normalize("NFD", "từ điển")):
+        out = phonemize(text)
+        assert all(ch in KOKORO_VOCAB for ch in out)
+    assert phonemize("Open the từ điển app.")
+
+
+def test_q8f16_variant_is_pinned_and_accepted_by_the_api() -> None:
+    art = VARIANTS["q8f16"]
+    assert (art.filename, art.repo_path) == ("model_q8f16.onnx", "onnx/model_q8f16.onnx")
+    assert art.size == 86033585
+    assert art.sha256 == "04c658aec1b6008857c2ad10f8c589d4180d0ec427e7e6118ceb487e215c3cd0"
+    assert len(art.sha256) == 64
+    assert kokoro.CACHE_TAG == "v4"
+    assert TtsDownloadBody(variant="q8f16").variant == "q8f16"
+    with pytest.raises(ValueError):
+        TtsDownloadBody(variant="q4")
+
+
+@pytest.mark.parametrize("variant", ["int8", "fp16", "q8f16"])
+def test_each_installed_variant_is_ready_and_speaks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant: str
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant=variant)
+    eng = TtsEngine(cfg, unload_after_idle_s=0, session_factory=lambda _p: _FakeSession())
+    st = eng.status()
+    assert (st["state"], st["variant"]) == ("ready", variant)
+    assert {v["id"] for v in st["variants"]} == {"int8", "fp16", "q8f16"}
+    assert eng.synthesize("Good morning.")[:4] == b"RIFF"
+    assert eng.delete_model()["state"] == "missing"
+
+
+def test_downloading_q8f16_replaces_the_older_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    folder = _install_verified_artifacts(monkeypatch, cfg, variant="fp16")
+    payload = b"fake-onnx-q8f16-payload" * 16
+    art = replace(VARIANTS["q8f16"], size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+    monkeypatch.setitem(VARIANTS, "q8f16", art)
+
+    def opener(url: str, timeout: float = 30.0) -> io.BytesIO:
+        assert url.endswith(art.repo_path), "giọng đã có sẵn thì không tải lại"
+        return io.BytesIO(payload)
+
+    eng = TtsEngine(cfg, url_opener=opener, session_factory=lambda _p: _FakeSession())
+    try:
+        eng.start_download("q8f16")
+        assert eng._dl_thread is not None
+        eng._dl_thread.join(timeout=10.0)
+        assert eng.status()["variant"] == "q8f16"
+        assert sorted(p.name for p in folder.glob("*.onnx")) == ["model_q8f16.onnx"]
+    finally:
+        eng.unload()

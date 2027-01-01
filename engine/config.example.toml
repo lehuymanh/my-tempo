@@ -15,8 +15,10 @@ host = "127.0.0.1"
 port = 8765
 
 [asr]
-# "small" (đa ngôn ngữ, mặc định) hoặc "small.en". Sẽ chốt sau khi đo WER trên giọng bạn
-# (uv run toeic-app asr-eval <thư mục>). Chỉ chạy trên CPU, INT8.
+# Model nghe: "small" (đa ngữ, mặc định), "small.en", "base", "base.en", "medium" (~1,5 GB) hoặc
+# "large-v3-turbo" (~1,6 GB, nên dùng khi máy từ 8 GB RAM). Bản ".en" chỉ nghe tiếng Anh.
+# Đổi được trong Nhịp (Cài đặt → Nói & Viết); đo WER trên giọng bạn: uv run toeic-app asr-eval <thư mục>.
+# Chỉ chạy trên CPU, INT8.
 model = "small"
 compute_type = "int8"
 # 0 = số nhân CPU trừ 2 (chừa chỗ cho trình duyệt đang ghi âm).

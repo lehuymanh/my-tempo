@@ -342,10 +342,15 @@
   }
 
   const ttsStatus = (opts) => api.get('/tts/status', opts);
-  const ttsDownload = (variant = 'fp16', opts) => api.post('/tts/download', { variant }, opts);
+  const ttsDownload = (variant = 'q8f16', opts) => api.post('/tts/download', { variant }, opts);
   const ttsCancel = (opts) => api.post('/tts/download/cancel', {}, opts);
   const ttsWarmup = (body = {}, opts) => api.post('/tts/warmup', body, opts);
   const ttsDeleteModel = (opts) => api.del('/tts/model', opts);
+
+  // Mô hình nghe bài nói (Whisper)
+  const asrStatus = (opts) => api.get('/asr', opts);
+  const asrSetModel = (model, opts) => api.post('/asr/model', { model }, opts);
+  const asrDownload = (opts) => api.post('/asr/download', {}, opts);
 
   TA.sw = Object.assign(TA.sw || {}, {
     enabled,
@@ -360,5 +365,8 @@
     ttsWarmup,
     ttsDeleteModel,
     ttsSpeak,
+    asrStatus,
+    asrSetModel,
+    asrDownload,
   });
 })(window.TA);

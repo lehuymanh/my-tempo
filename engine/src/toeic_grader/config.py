@@ -6,6 +6,11 @@ they are stored in the OS keyring.
 
 from __future__ import annotations
 
+import contextlib
+import os
+import re
+import tempfile
+import time
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -15,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from toeic_grader.paths import default_config_file, default_data_dir
 
 ALLOWED_HOSTS = frozenset({"127.0.0.1"})
+
+AsrModel = Literal["small", "small.en", "base", "base.en", "medium", "large-v3-turbo"]
 
 
 class _Section(BaseModel):
@@ -49,7 +56,7 @@ class ServerConfig(_Section):
 
 
 class AsrConfig(_Section):
-    model: Literal["small", "small.en", "base", "base.en"] = "small"
+    model: AsrModel = "small"
     compute_type: Literal["int8"] = "int8"
     # CPU only: any other device is rejected by the Literal.
     device: Literal["cpu"] = "cpu"
@@ -142,7 +149,7 @@ class PronunciationConfig(_Section):
 class TtsConfig(_Section):
     # Offline neural TTS (Kokoro-82M ONNX, Apache-2.0, zero GPL dependencies).
     enabled: bool = True
-    # Folder holding model_quantized.onnx / model_fp16.onnx and voices/*.bin.
+    # Folder holding model_q8f16.onnx / model_fp16.onnx / model_quantized.onnx and voices/*.bin.
     model_dir: Path | None = None
     cache_max_mb: int = Field(default=80, ge=5, le=1024)
 
@@ -186,3 +193,62 @@ def load_config(path: Path | None = None) -> AppConfig:
         return AppConfig.model_validate(raw)
     except ValidationError as exc:
         raise ConfigError(f"File cấu hình {config_path} không hợp lệ:\n{exc}") from exc
+
+
+_ASR_HEADER = re.compile(r"^\s*\[\s*asr\s*\]\s*(#.*)?$")
+_MODEL_LINE = re.compile(r"""^(\s*model\s*=\s*)(?:"[^"\n]*"|'[^'\n]*')(.*)$""", re.DOTALL)
+
+
+def _with_asr_model(text: str, model: str) -> str:
+    """Nội dung TOML sau khi đặt `model` trong [asr]."""
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, ln in enumerate(lines) if _ASR_HEADER.match(ln.rstrip("\r\n"))), None)
+    if start is None:
+        if text and not text.endswith("\n"):
+            text += nl
+        return f'{text}{nl if text.strip() else ""}[asr]{nl}model = "{model}"{nl}'
+    for i in range(start + 1, len(lines)):
+        if lines[i].lstrip().startswith("["):
+            break
+        found = _MODEL_LINE.match(lines[i])
+        if found:
+            lines[i] = f'{found[1]}"{model}"{found[2]}'
+            return "".join(lines)
+    if not lines[start].endswith("\n"):
+        lines[start] += nl
+    lines.insert(start + 1, f'model = "{model}"{nl}')
+    return "".join(lines)
+
+
+def save_asr_model(path: Path, model: str) -> None:
+    """Ghi nguyên tử [asr] model vào config.toml; không giữ được phần còn lại thì không ghi."""
+    path = path.resolve()
+    try:
+        text = path.read_bytes().decode("utf-8") if path.exists() else ""
+        expected = tomllib.loads(text)
+        new = _with_asr_model(text, model)
+        expected["asr"] = {**expected.get("asr", {}), "model": model}
+        if tomllib.loads(new) != expected:
+            raise ValueError("unexpected change")
+    except (ValueError, TypeError) as exc:
+        raise ConfigError(
+            f'Không tự sửa được {path}. Mở file và đặt model = "{model}" trong mục [asr].'
+        ) from exc
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(new.encode("utf-8"))
+        for attempt in range(3):  # Windows refuses os.replace while the target is open
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
