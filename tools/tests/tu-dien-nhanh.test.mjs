@@ -425,3 +425,17 @@ test('Hồi quy review #31: ngăn kéo rỗng Escape/route:change/exam-lock, l�
   const searchBlock = lkSrc.slice(lkSrc.indexOf("[data-lk-search-form]"), lkSrc.indexOf("data-lk-search-input") + 280);
   assert.doesNotMatch(searchBlock, /\.\.\.st\.picked/, 'không mang sentence/blank/rect của từ cũ sang từ mới');
 });
+
+test('Hồi quy review #36: POS tiếng Việt mở rộng, IPA dính chữ có ký tự phiên âm, giữ câu ví dụ Copyright law, lọc Đồng nghĩa/Trái nghĩa/All rights reserved', () => {
+  const { TA } = loadApp(DOMAIN_FILES);
+  const p = TA.vocab.parseDictPaste(
+    'ngoại động từ\nnội động từ\ndanh từ số nhiều\nDanh từ:\n(danh từ)\ndanh từ, động từ\ntính từ [trước danh từ]\nTừ đồng nghĩa: quỹ\nTrái nghĩa: nợ\nSynonyms & Antonyms: plan\nAll rights reserved.\n(c) 2024 Publisher\nngân sách dự phòng',
+    'budget'
+  );
+  assert.equal(p.meaning, 'ngân sách dự phòng');
+  assert.equal(TA.vocab.parseDictPaste('UK/ˈbʌdʒ.ɪt/', 'budget').ipa, '/ˈbʌdʒ.ɪt/');
+  assert.equal(TA.vocab.parseDictPaste('budget/ˈbʌdʒɪt/noun', 'budget').ipa, '/ˈbʌdʒɪt/');
+  assert.equal(TA.vocab.parseDictPaste('and/or/but words', 'word').ipa, '');
+  assert.equal(TA.vocab.parseDictPaste('Copyright law protects authors and their work.', 'copyright').example, 'Copyright law protects authors and their work.');
+  assert.equal(TA.vocab.parseDictPaste('Copyright 2024 Example Press', 'budget').enDef, '');
+});

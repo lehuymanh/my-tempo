@@ -1041,8 +1041,9 @@
     [/(?<!\p{L})(?:verb|động\s+từ|transitive|intransitive)(?!\p{L})|(?:^|[\s(])v[ti]?\.?(?=[\s),;]|$)/iu, 'v'],
   ];
   // Chỉ lọc các dòng NHÃN đứng riêng (whole-line) — không lọc "used to...", "usually...", "American companies..."
-  const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|cambridge|oxford|merriam-webster|©|copyright|learner'?s dictionary|english[–-]vietnamese|lưu từ|phát âm|nghe phát âm|xem thêm|từ đồng nghĩa|ví dụ thêm)$/i;
-  const PASTE_NOISE_PREFIX = /^(?:©|copyright\b|definition of\b|meaning of\b|định nghĩa của\b|jump to\b|(?:synonyms?|antonyms?|related(?:\s+words?)?|compare|word\s+famil(?:y|ies)|word\s+forms?|opposites?|see\s+also|more\s+examples?)\s*:)/i;
+  const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|cambridge|oxford|merriam-webster|©|copyright|all rights reserved\.?|learner'?s dictionary|english[–-]vietnamese|lưu từ|phát âm|nghe phát âm|xem thêm|từ đồng nghĩa|ví dụ thêm)$/i;
+  // copyright chỉ lọc khi đi kèm ©, (c) hoặc năm (\d{4}) để không xoá câu ví dụ "Copyright law protects authors..."
+  const PASTE_NOISE_PREFIX = /^(?:©|\(c\)\s*\d{4}|copyright\s*(?:©|\(c\)|\d{4})|all rights reserved\b|definition of\b|meaning of\b|định nghĩa của\b|jump to\b|(?:synonyms?(?:\s*(?:&|and)\s*antonyms?)?|antonyms?|related(?:\s+words?)?|compare|word\s+famil(?:y|ies)|word\s+forms?|opposites?|see\s+also|more\s+examples?|từ\s+đồng\s+nghĩa|trái\s+nghĩa)\s*:)/i;
   const VI_DIAC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
   // Chỉ nhận IPA có ký tự chữ/phiên âm thực sự, loại bỏ ngày tháng (12/5/2024), phân số, URL và "and/or/but"
   const IPA_VALID = /[a-zæɑɒɔəɜɛɪʊʌʃʒθðŋˈˌːɝɾ]/i;
@@ -1050,14 +1051,20 @@
   const IPA_CONJ = /^(?:and|or|nor|but|yes|no|he|she|his|her|him|the|a|an|to|of|in|on|at|by|for|with|and\s+or)$/i;
 
   function extractIpa(cleaned) {
-    // Biên không phải chữ/số quanh cặp /…/ để "and/or/but" không khớp "/or/"
-    const slashAll = cleaned.matchAll(/(?<![\p{L}\p{N}])\/([^/\n\\]{1,46})\/(?![\p{L}\p{N}])/gu);
+    // Ưu tiên: nếu nội dung trong /…/ chứa IPA_SPECIAL thì bỏ qua kiểm tra biên (giữ "UK/ˈbʌdʒ.ɪt/", "budget/ˈbʌdʒɪt/noun").
+    // Không có IPA_SPECIAL thì bắt buộc biên không phải chữ/số (chặn "and/or/but" khớp "/or/").
+    const slashAll = cleaned.matchAll(/\/([^/\n\\]{1,46})\//g);
     for (const m of slashAll) {
       const v = m[1].trim();
       if (!v || /https?:|www\.|\.com/i.test(v)) continue;
-      if (/^[\d\s.,:-]+$/.test(v)) continue; // bỏ "12/5/2024" hoặc "3/4"
-      if (/\d/.test(v) && !IPA_SPECIAL.test(v)) continue;
-      if (IPA_CONJ.test(v) && !IPA_SPECIAL.test(v)) continue;
+      if (/^[\d\s.,:-]+$/.test(v)) continue;
+      const hasSpecial = IPA_SPECIAL.test(v);
+      if (!hasSpecial) {
+        const prev = m.index > 0 ? cleaned[m.index - 1] : '';
+        const next = cleaned[m.index + m[0].length] || '';
+        if (/[\p{L}\p{N}]/u.test(prev) || /[\p{L}\p{N}]/u.test(next)) continue;
+        if (/\d/.test(v) || IPA_CONJ.test(v)) continue;
+      }
       if (IPA_VALID.test(v)) return `/${v}/`;
     }
     const mw = cleaned.match(/\\([^\\\n]{1,46})\\/);
@@ -1066,6 +1073,24 @@
       if (v && !/^[\d\s.,:-]+$/.test(v) && IPA_VALID.test(v)) return `/${v}/`;
     }
     return '';
+  }
+
+  // Kiểm tra dòng CHỈ chứa nhãn từ loại (bỏ ngoặc, dấu :, chú thích [...], từ bổ nghĩa ngoại/nội/số nhiều/số ít/đếm được...)
+  const POS_TOKEN = /^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|determiner|interjection|phrasal\s+verb|transitive|intransitive|countable|uncountable|singular|plural|danh\s+từ|động\s+từ|tính\s+từ|trạng\s+từ|phó\s+từ|giới\s+từ|liên\s+từ|đại\s+từ|thán\s+từ|từ\s+hạn\s+định|phụ\s+từ|mạo\s+từ|cụm\s+động\s+từ|ngoại|nội|không|đếm\s+được|số\s+nhiều|số\s+ít|n|v|adj|adv|prep|conj|pron|det|int|interj|vt|vi)\.?$/i;
+  function isPosOnlyLine(raw) {
+    const t = String(raw || '')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[()]/g, ' ')
+      .replace(/[:;,.]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!t) return false;
+    // Tách theo cụm từ loại tiếng Việt hoặc tiếng Anh
+    const stripped = t
+      .replace(/(?<!\p{L})(?:phrasal\s+verb|cụm\s+động\s+từ|ngoại\s+động\s+từ|nội\s+động\s+từ|danh\s+từ|động\s+từ|tính\s+từ|trạng\s+từ|phó\s+từ|giới\s+từ|liên\s+từ|đại\s+từ|thán\s+từ|từ\s+hạn\s+định|phụ\s+từ|mạo\s+từ|không\s+đếm\s+được|đếm\s+được|số\s+nhiều|số\s+ít)(?!\p{L})/giu, ' ')
+      .trim();
+    if (!stripped) return true;
+    return stripped.split(/\s+/).every((tok) => POS_TOKEN.test(tok));
   }
 
   function detectPasteSource(raw) {
@@ -1115,8 +1140,7 @@
         .trim();
       if (!stripped) continue;
       if (out.word && sameWord(stripped, out.word)) continue;
-      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|determiner|interjection|phrasal verb|danh từ|động từ|tính từ|trạng từ|phó từ|giới từ|liên từ|đại từ|thán từ|từ hạn định|phụ từ|mạo từ|cụm động từ|n|v|adj|adv|prep|conj|pron|det|int|interj|vt|vi)\.?$/i.test(stripped)) continue;
-      if (/^\[(?:C|U|T|I|S|plural)(?:\s*,\s*[CUTIS])?\]$/i.test(stripped)) continue;
+      if (isPosOnlyLine(stripped) || /^\[(?:C|U|T|I|S|plural)(?:\s*,\s*[CUTIS])?\]$/i.test(stripped)) continue;
 
       // Dòng có dấu tiếng Việt → ưu tiên làm nghĩa tiếng Việt
       if (!out.meaning && VI_DIAC.test(stripped) && stripped.length <= 240) {
