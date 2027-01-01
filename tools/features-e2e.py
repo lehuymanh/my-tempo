@@ -340,6 +340,16 @@ def flow_review(run: Run) -> str:
     run.go("#/review", 400)
     run.page.click('#app-main button[data-action="start"]')
     run.page.wait_for_timeout(300)
+    # Từ 2.14.0 thẻ mới qua màn Làm quen (intro-ok) trước khi tới thẻ lật (flip).
+    for _ in range(25):
+        if run.page.locator('#app-main button[data-action="flip"]:visible').count():
+            break
+        intro_btn = run.page.locator('#app-main button[data-action="intro-ok"]:visible')
+        if intro_btn.count():
+            intro_btn.first.click()
+            run.page.wait_for_timeout(200)
+        else:
+            run.page.wait_for_timeout(200)
     head = run.text().split("\n")[0]
     run.page.click('#app-main button[data-action="flip"]')
     run.page.wait_for_timeout(250)
