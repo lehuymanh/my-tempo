@@ -869,14 +869,17 @@
   /** Chữ số phút của phạm vi: có đồng hồ riêng cho phần nghe thì ghi cả hai. */
   const minutesNow = (t) => (t.listenMinutes != null ? `Nghe ${t.listenMinutes} + đọc ${t.minutes} phút` : `${t.minutes} phút`);
 
+  /** Tên nút ±1 cho trình đọc màn hình: kèm Part hoặc cụm, vì một màn có nhiều dòng giống nhau. */
+  const stepLabel = (step, label) => `${step < 0 ? 'Bớt' : 'Thêm'} 1 phút – ${label}`;
+
   /** Một dòng: −1, ô gõ số phút, +1. `key`: Part, hoặc tên phần thi (dòng tổng). Ô không có name: biểu mẫu chỉ nhận ô ẩn `minutes`. */
   function minuteRow(key, label) {
     return html`<div class="exam-minute" data-minute-row="${key}" role="group" aria-label="Thời gian ${label}">
       <span class="exam-minute__name"><b data-minute-name>${label}</b><span class="exam-minute__std" data-minute-std></span></span>
       <span class="exam-stepper">
-        <button type="button" class="exam-step" data-minute-step="-1" aria-label="Bớt 1 phút">−1</button>
+        <button type="button" class="exam-step" data-minute-step="-1" aria-label="${stepLabel(-1, label)}">−1</button>
         <input class="input exam-minute__input" type="number" inputmode="numeric" min="${X.MINUTES_MIN}" max="${X.MINUTES_MAX}" step="1" data-minute-input aria-label="Số phút, ${label}">
-        <button type="button" class="exam-step" data-minute-step="1" aria-label="Thêm 1 phút">+1</button>
+        <button type="button" class="exam-step" data-minute-step="1" aria-label="${stepLabel(1, label)}">+1</button>
       </span>
     </div>`;
   }
@@ -926,6 +929,12 @@
     return true;
   }
 
+  /** Khoá, mở một nút. Nút đang giữ tiêu điểm mà bị khoá thì trình duyệt bỏ tiêu điểm về body: chuyển sang `to` trước. */
+  function lockButton(btn, off, to) {
+    if (off && to && !to.disabled && btn === document.activeElement) to.focus({ preventScroll: true });
+    btn.disabled = off;
+  }
+
   /** Ghi số phút vào các dòng; ô đang gõ (`typing`) giữ nguyên chữ người học đang gõ. */
   function paintMinutes(form, time, untimed, typing = null) {
     const paint = (el, rows, label) => {
@@ -944,10 +953,11 @@
         el.querySelector('[data-minute-name]').textContent = label;
         el.setAttribute('aria-label', `Thời gian ${label}`);
         input.setAttribute('aria-label', `Số phút, ${label}`);
+        for (const n of [-1, 1]) el.querySelector(`[data-minute-step="${n}"]`).setAttribute('aria-label', stepLabel(n, label));
       }
       el.querySelector('[data-minute-std]').textContent = `chuẩn ${standard}`;
-      el.querySelector('[data-minute-step="-1"]').disabled = untimed || minutes <= rows.length * X.MINUTES_MIN;
-      el.querySelector('[data-minute-step="1"]').disabled = untimed || minutes >= max;
+      lockButton(el.querySelector('[data-minute-step="-1"]'), untimed || minutes <= rows.length * X.MINUTES_MIN, input);
+      lockButton(el.querySelector('[data-minute-step="1"]'), untimed || minutes >= max, input);
     };
     let several = false;
     for (const [id] of SECTIONS) {
@@ -965,7 +975,8 @@
     const box = form.querySelector('[data-minute-parts]');
     if (box) box.hidden = !several;
     const reset = form.querySelector('[data-minute-reset]');
-    if (reset) reset.disabled = untimed || !time.custom;
+    const first = SECTIONS.map(([id]) => form.querySelector(`[data-minute-row="${id}"]`)).find((el) => el && !el.hidden);
+    if (reset) lockButton(reset, untimed || !time.custom, first && first.querySelector('[data-minute-input]'));
   }
 
   function paintPractice(form, ex, typing = null) {

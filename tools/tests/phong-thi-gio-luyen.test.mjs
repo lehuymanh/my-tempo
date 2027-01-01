@@ -18,16 +18,17 @@ function load(stored = {}) {
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Blob: class {},
     localStorage: { getItem: (k) => stored[k] ?? null, setItem(k, v) { stored[k] = v; } }, location: { hash: '', protocol: 'file:', pathname: '/nhip/index.html' },
-    document: { querySelector: () => null, querySelectorAll: () => [], body: null, addEventListener() {} },
+    document: window.document = { activeElement: null, querySelector: () => null, querySelectorAll: () => [], body: null, addEventListener() {} },
   });
   for (const f of FILES) {
     let src = fs.readFileSync(path.join(ROOT, 'js', `${f}.js`), 'utf8');
     if (f === 'features/exam') {
       const tail = src.lastIndexOf('})(window.TA);');
-      src = `${src.slice(0, tail)}  TA.__exam = { attach(id) { ui = fresh(id); ui.attached = true; } };\n${src.slice(tail)}`;
+      src = `${src.slice(0, tail)}  TA.__exam = { paintMinutes, attach(id) { ui = fresh(id); ui.attached = true; } };\n${src.slice(tail)}`;
     }
     vm.runInContext(src, ctx, { filename: f });
   }
+  window.TA.__win = window;
   return window.TA;
 }
 
@@ -187,7 +188,10 @@ test('Màn bắt đầu và phòng thi: ô gõ bước 1 phút, nút ±1 có tê
   for (const key of ['listening', 'reading', '2', '5', '6']) assert.match(out, new RegExp(`data-minute-row="${key}"`));
   assert.doesNotMatch(out, /data-minute-row="7"/, 'đề không có Part 7');
   assert.match(out, /type="number" inputmode="numeric" min="1" max="180" step="1" data-minute-input aria-label="Số phút, Part 5"/);
-  assert.match(out, /data-minute-step="-1" aria-label="Bớt 1 phút"/);
+  for (const label of ['Tổng|Listening', 'Part 2', 'Part 5', 'Part 6']) {
+    assert.match(out, new RegExp(`data-minute-step="-1" aria-label="Bớt 1 phút – (${label})"`));
+    assert.match(out, new RegExp(`data-minute-step="1" aria-label="Thêm 1 phút – (${label})"`));
+  }
   assert.match(out, /name="minutes" value="\{&quot;5&quot;:9\}"|name="minutes" value="\{&#34;5&#34;:9\}"/);
   assert.doesNotMatch(out, /5 phút<\/button>/);
   for (const bad of ['{', '5', '[null,["de"]]', '[["de",[1]]]']) assert.match(view(bad), /name="minutes" value="\{\}"/, bad);
@@ -195,4 +199,62 @@ test('Màn bắt đầu và phòng thi: ô gõ bước 1 phút, nút ±1 có tê
   assert.match(out, /Đồng hồ 11 phút đã chạy/);
   assert.match(out, /Bạn đặt 7 phút cho Part 5\./);
   assert.doesNotMatch(text(view('[]', { mode: 'that', now: T0, minutes: { 2: 7 } })), /Bạn đặt/);
+});
+
+/** Biểu mẫu giả tối thiểu cho paintMinutes: dòng tổng của hai phần, dòng từng Part, nút Về giờ chuẩn; focus() ghi vào activeElement. */
+function minuteForm(doc, parts) {
+  const el = (dataset = {}) => ({ dataset, attrs: {}, hidden: false, disabled: false, value: '', textContent: '',
+    setAttribute(k, v) { this.attrs[k] = v; }, focus() { doc.activeElement = this; } });
+  const row = (key) => {
+    const kids = { '[data-minute-input]': el(), '[data-minute-name]': el(), '[data-minute-std]': el(), '[data-minute-step="-1"]': el(), '[data-minute-step="1"]': el() };
+    return Object.assign(el({ minuteRow: key }), { kids, querySelector: (s) => kids[s] || null });
+  };
+  const rows = Object.fromEntries(['listening', 'reading', ...parts].map((k) => [k, row(k)]));
+  const reset = el(), box = el();
+  return {
+    rows, reset,
+    input: (k) => rows[k].kids['[data-minute-input]'], step: (k, n) => rows[k].kids[`[data-minute-step="${n}"]`],
+    querySelector: (s) => (s === '[data-minute-reset]' ? reset : s === '[data-minute-parts]' ? box : rows[(s.match(/data-minute-row="(\w+)"/) || [])[1]] || null),
+    querySelectorAll: () => parts.map((k) => rows[k]),
+  };
+}
+
+test('Tiêu điểm: nút ±1 hoặc Về giờ chuẩn bị khoá khi đang giữ tiêu điểm thì chuyển sang ô số phút, không rơi về body', () => {
+  const T = load();
+  const doc = T.__win.document;
+  const ex = full();
+  const paint = (form, parts, custom, untimed = false) => T.__exam.paintMinutes(form, T.exam.practiceTime(parts, 0, ex, custom), untimed);
+  const R = ['5', '6', '7'];
+  const form = minuteForm(doc, R);
+  // Part 5 xuống 1 phút, rồi lên 180 phút
+  for (const [n, minutes] of [[-1, 1], [1, 180]]) {
+    paint(form, R, { 5: 90 });
+    form.step('5', n).focus();
+    paint(form, R, { 5: minutes });
+    assert.equal(form.step('5', n).disabled, true);
+    assert.equal(doc.activeElement, form.input('5'), `nút ${n}`);
+  }
+  // Tổng cụm xuống đáy: ô của dòng tổng
+  form.step('reading', -1).focus();
+  paint(form, R, { 5: 1, 6: 1, 7: 1 });
+  assert.equal(doc.activeElement, form.input('reading'));
+  // Về giờ chuẩn: ô đầu tiên đang hiện (phạm vi chỉ có phần đọc thì là Tổng Reading, không phải dòng Listening đang ẩn)
+  form.reset.focus();
+  paint(form, R, {});
+  assert.deepEqual([form.reset.disabled, form.rows.listening.hidden], [true, true]);
+  assert.equal(doc.activeElement, form.input('reading'));
+  // Nút còn bấm được, hoặc tiêu điểm đang ở chỗ khác: không giành tiêu điểm
+  form.step('6', -1).focus();
+  paint(form, R, { 6: 5 });
+  assert.equal(doc.activeElement, form.step('6', -1));
+  const other = {};
+  doc.activeElement = other;
+  paint(form, R, { 5: 1, 6: 1, 7: 1 });
+  paint(form, R, {}, true);
+  assert.equal(doc.activeElement, other);
+  // Tên nút của dòng tổng đổi theo phạm vi
+  paint(form, R, {});
+  assert.equal(form.step('reading', 1).attrs['aria-label'], 'Thêm 1 phút – Tổng Reading');
+  paint(form, ['5'], {});
+  assert.equal(form.step('reading', -1).attrs['aria-label'], 'Bớt 1 phút – Part 5');
 });
