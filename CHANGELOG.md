@@ -2,9 +2,14 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.14.0] — 2027-01-01
 
-Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
+Bản này nâng cấp toàn diện luồng học từ vựng và từ điển (Hướng B, 4 pha + lô thử 50 từ nghĩa Việt), nâng cấp mô hình nghe bài nói Whisper (`large-v3-turbo`, bỏ lặp encoder) và giọng đọc offline Kokoro-82M (`q8f16`), đồng thời audit và căn chỉnh thẳng hàng giao diện, viền, chiều cao điều khiển và lời thoại trên toàn ứng dụng.
+
+### Audit & căn chỉnh giao diện (UI/UX)
+- **Hết tràn ngang và che nút trên điện thoại:** sửa tab **Bài đã làm** (`#/sw?tab=attempts`) tràn ngang khi có tên đề dài ở 375 px; chừa đáy cho **Chép chính tả** để nút tra nổi không che nút **Bỏ qua**; giữ đầu khối từ điển 1 hàng; tự cuộn tab **Hay sai** vào khung nhìn; sắp lại khối chọn mô hình Whisper đúng thứ tự `ô chọn → mô tả → nút`.
+- **Viền, thẳng hàng và chiều cao điều khiển đồng nhất:** bỏ viền kép ở khối sao lưu đồng bộ và viền `fieldset` mặc định ở Khám từ; bỏ nền vàng chói của chữ tô ở màn Làm quen; căn thẳng hàng logo, nút `+`, tiêu đề thẻ cùng hàng, Bản đồ phủ TOEIC, nút `⋯` thẻ đề, ô tick và 3 số KPI; sửa khe 0 px ở ô API key và bảng đường dẫn Nói & Viết; đồng bộ chiều cao ô nhập/ô chọn/nút cùng hàng và nâng vùng chạm cảm ứng trên di động.
+- **Sáng/tối và lời thoại thân thiện:** làm rõ trạng thái mục đang chọn trong thanh phụ và nhóm lọc ở nền tối; sửa chú thích thang điểm Speaking câu 1–2 (`0–6`), cộng khớp số thẻ ở Ôn tập, làm rõ nhãn `Từ đến hạn hôm nay`, bỏ nút `Nghe lại` trùng ở Chép chính tả và thống nhất dùng `Sao chép` xuyên suốt.
 
 ### Mô hình nghe bài nói và giọng đọc
 - **Cài đặt → Nói & Viết** chọn và tải được mô hình nghe (Whisper), thêm `Medium` và `Large v3 Turbo` (~1,6 GB, riêng mô hình dùng ~2 GB RAM); mặc định vẫn là `Small`. Lựa chọn lưu vào `config.toml`, áp dụng cho lượt phân tích tới.
