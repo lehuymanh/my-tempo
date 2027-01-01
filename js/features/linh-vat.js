@@ -15,6 +15,8 @@
   const LEDGE_SEL = '#app-main :is(.card, .hero, .today-item, .score-card, .habit-bar, .skill-tile, .digest-box, .roi-item, .cal, .table-wrap, .stat-row, .callout, .settings-section)';
   // Phần tử bấm được hoặc nhập được: khung con vật không được đè lên khi tự chọn chỗ
   const CLICKABLE = 'a[href], button, input, select, textarea, summary, label, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+  // Nút đang tắt có pointer-events: none (css/components.css) nên elementsFromPoint không thấy: đo bằng khung
+  const NUT_TAT = ':is(button, input, select, textarea):disabled, [aria-disabled="true"]';
   const TEXT_INPUT = /^(?:text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/i;
 
   // ---------- Nạp hình và CSS của từng con khi cần (script cổ điển: chạy được ở file://, không fetch) ----------
@@ -192,6 +194,15 @@
     }
     return { x1: 6, x2: rongKhung() - 6, y: sanY(), san: true };
   }
+  /** Thân con vật đứng tại chân (x, y) có đè lên nút, ô nhập đang tắt mà vẫn nhìn thấy không. */
+  function deNutTat(x, y, c) {
+    for (const el of document.querySelectorAll(NUT_TAT)) {
+      if (el.closest('.linh-vat, .linh-vat__menu')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.right > x - c * 0.34 && r.left < x + c * 0.34 && r.bottom > y - c * 0.78 && r.top < y - c * 0.12) return true;
+    }
+    return false;
+  }
   /** Khung con vật đứng tại chân (x, y) có đè lên phần tử bấm được, ô nhập không (vài điểm trên thân)? true = chỗ trống. */
   function libre(x, y, c) {
     if (typeof document.elementsFromPoint !== 'function') return true;
@@ -205,7 +216,7 @@
         if (el.matches(CLICKABLE) || el.closest(CLICKABLE)) return false;
       }
     }
-    return true;
+    return !deNutTat(x, y, c);
   }
 
   /** Con vật đứng tại (x, y) không che chữ nào của trang. */
@@ -1245,7 +1256,7 @@
         <label class="check"><input type="checkbox" data-lv-keu${attr('checked', c.keu)}> Kêu khi chạm vào</label>
         <div class="field"><span class="field__label" id="lv-act-label">Lệnh nhanh</span>
           <div class="lv-hanhdong" role="group" aria-labelledby="lv-act-label">
-            <button type="button" class="btn btn--sm" data-lv-act="ngoi"></button>
+            <button type="button" class="btn btn--sm" data-lv-act="ngoi">${P.ngoi ? 'Đi dạo tiếp' : 'Ngồi yên ở đây'}</button>
             <button type="button" class="btn btn--sm" data-lv-act="ngu">Ngủ đi</button>
             <button type="button" class="btn btn--sm" data-lv-act="an">Ẩn tới ngày mai</button>
           </div>
