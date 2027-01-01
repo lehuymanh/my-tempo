@@ -664,7 +664,7 @@ test('Ô tra: Enter tra và đóng, từ không hợp lệ báo ngay trong ô (r
   const u = a.TA.mw.ui();
   assert.equal(a.TA.mw.isOpen(), true);
   assert.equal(u.pop.getAttribute('role'), 'dialog');
-  assert.equal(u.pop.getAttribute('aria-label'), 'Tra nhanh Merriam-Webster');
+  assert.equal(u.pop.getAttribute('aria-label'), 'Tra nhanh từ điển');
   assert.equal(u.pop.id, 'mw-pop');
   assert.equal(a.doc.activeElement, u.input, 'tiêu điểm ở ô nhập');
   assert.deepEqual([u.input.getAttribute('placeholder'), u.input.getAttribute('lang'), u.input.getAttribute('autocomplete'), u.input.getAttribute('spellcheck')], ['Tra từ tiếng Anh', 'en', 'off', 'false']);
@@ -1253,26 +1253,35 @@ test('Hướng dẫn và README: mục "Tra nhanh Merriam-Webster" trong #tu-die
   assert.match(readme, /^- `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ \(cần mạng, chỉ từ tra được gửi đi\)/m);
 });
 
-test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ hai gốc địa chỉ cố định, không dựng HTML từ dữ liệu người học bằng innerHTML', () => {
+test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ các gốc địa chỉ cố định (MW, Cambridge, Oxford, YouGlish), không dựng HTML từ dữ liệu người học bằng innerHTML', () => {
   const src = read('js/features/mw.js');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.src\s*=|<iframe|<script|importScripts|navigator\.serviceWorker/);
   const urls = [...code.matchAll(/https?:\/\/[^\s'"`)]+/g)].map((m) => m[0]);
-  assert.deepEqual(urls.sort(), ['https://www.britannica.com/dictionary/', 'https://www.merriam-webster.com/dictionary/']);
+  assert.deepEqual(urls.sort(), [
+    'https://dictionary.cambridge.org/dictionary/english-vietnamese/',
+    'https://dictionary.cambridge.org/dictionary/english/',
+    'https://www.britannica.com/dictionary/',
+    'https://www.merriam-webster.com/dictionary/',
+    'https://www.oxfordlearnersdictionaries.com/definition/english/',
+    'https://youglish.com/pronounce/',
+  ]);
   // innerHTML chỉ nhận biểu tượng do mã tạo ra (TA.icon), không bao giờ từ người học: một chỗ gán duy nhất (el()), mọi html: là TA.icon
   assert.equal((code.match(/innerHTML\s*=/g) || []).length, 1, 'chỉ một chỗ gán innerHTML (trong el())');
   const htmlProps = [...code.matchAll(/\bhtml: ([^\n]+)/g)].map((m) => m[1]);
   assert.ok(htmlProps.length >= 4 && htmlProps.every((p) => p.startsWith('String(TA.icon(')), JSON.stringify(htmlProps));
-  assert.doesNotMatch(code, /\bwindow\.open\([^)]*\b(?:word|raw|text)\b/, 'địa chỉ mở luôn qua urlFor');
-  // Địa chỉ mở ra chỉ đến từ urlFor
-  assert.equal((code.match(/window\.open\(/g) || []).length, 1);
+  assert.doesNotMatch(code, /\bwindow\.open\([^)]*\b(?:word|raw|text)\b/, 'địa chỉ mở luôn qua urlFor/urlForSite');
+  // Địa chỉ mở ra chỉ đến từ urlFor hoặc urlForSite (hai nơi gọi window.open cho 'nhip-mw' và 'nhip-dict')
+  assert.equal((code.match(/window\.open\(/g) || []).length, 2);
   assert.match(code, /window\.open\(url, WIN_NAME, popupFeatures\(\)\)/);
+  assert.match(code, /window\.open\(url, DICT_WIN_NAME, popupFeaturesFor\(\)\)/);
   assert.match(code, /const url = urlFor\(word, settings\(\)\.site\)/);
+  assert.match(code, /const url = urlForSite\(site, word\)/);
   // Mọi chỗ đọc, ghi localStorage đều bọc try/catch
   for (const m of code.matchAll(/localStorage\.\w+\(/g)) {
     const before = code.slice(Math.max(0, m.index - 220), m.index);
     assert.match(before, /try \{[^}]*$/, `localStorage không bọc try/catch gần: ${before.slice(-60)}`);
   }
-  // Không lưu dữ liệu học vào localStorage: chỉ hai khoá tiện ích của từng máy
-  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:mw-pos', 'nhip-toeic:mw-recent']);
+  // Không lưu dữ liệu học vào localStorage: chỉ ba khoá tiện ích của từng máy (vị trí nút, từ gần đây, loại từ điển ưa thích)
+  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:dict-site', 'nhip-toeic:mw-pos', 'nhip-toeic:mw-recent']);
 });

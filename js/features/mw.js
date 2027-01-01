@@ -10,12 +10,24 @@
 
   // ---------- Hằng ----------
   const WIN_NAME = 'nhip-mw';
+  const DICT_WIN_NAME = 'nhip-dict';
   const POPUP = { width: 520, height: 720 };
+  const SIDE_POPUP = { width: 480, minHeight: 560, maxHeight: 860 };
   const SITES = {
-    mw: { name: 'Merriam-Webster', base: 'https://www.merriam-webster.com/dictionary/' },
-    learners: { name: 'Merriam-Webster Learner\'s', base: 'https://www.britannica.com/dictionary/' },
+    mw: { name: 'Merriam-Webster', short: 'MW', base: 'https://www.merriam-webster.com/dictionary/' },
+    learners: { name: 'Merriam-Webster Learner\'s', short: 'MW Learner\'s', base: 'https://www.britannica.com/dictionary/' },
+  };
+  const EXT_SITES = {
+    ...SITES,
+    cambridge: { name: 'Cambridge Anh–Việt', short: 'Cambridge A–V', base: 'https://dictionary.cambridge.org/dictionary/english-vietnamese/', sep: '-' },
+    cambridgeEn: { name: 'Cambridge Anh–Anh', short: 'Cambridge A–A', base: 'https://dictionary.cambridge.org/dictionary/english/', sep: '-' },
+    oxford: { name: 'Oxford Learner\'s', short: 'Oxford', base: 'https://www.oxfordlearnersdictionaries.com/definition/english/', sep: '-' },
+    youglish: { name: 'YouGlish (video thật)', short: 'YouGlish', base: 'https://youglish.com/pronounce/', suffix: '/english' },
   };
   const SITE_KEYS = Object.keys(SITES);
+  const EXT_KEYS = Object.keys(EXT_SITES);
+  const DICT_SITE_KEYS = ['mw', 'learners', 'cambridge', 'cambridgeEn', 'oxford'];
+  const DICT_SITE_KEY = 'nhip-toeic:dict-site';
   const MAX_LEN = 60;          // số ký tự tối đa của từ hoặc cụm từ tra
   const MAX_WORDS = 4;         // bôi đen tối đa bấy nhiêu từ thì mới hiện biểu tượng
   const POS_KEY = 'nhip-toeic:mw-pos';
@@ -56,6 +68,16 @@
   function urlFor(raw, site) {
     const word = clean(raw);
     return word ? SITES[SITE_KEYS.includes(site) ? site : 'mw'].base + encodeURIComponent(word) : '';
+  }
+
+  /** Địa chỉ tra cho mọi trang trong EXT_SITES (gốc cố định + encodeURIComponent); sai trang hoặc từ thì ''. */
+  function urlForSite(site, raw) {
+    if (!EXT_KEYS.includes(site)) return '';
+    const word = clean(raw);
+    if (!word) return '';
+    const cfg = EXT_SITES[site];
+    const slug = cfg.sep ? word.toLowerCase().replace(/\s+/g, cfg.sep) : word;
+    return `${cfg.base}${encodeURIComponent(slug)}${cfg.suffix || ''}`;
   }
 
   /**
@@ -147,6 +169,43 @@
   // ---------- localStorage (từng máy): vị trí nút, từ tra gần đây ----------
   let memPos = null;       // bản trong trang khi localStorage bị chặn
   let memRecent = [];
+  let memPrefSite = '';
+
+  function preferredSite() {
+    try {
+      const saved = localStorage.getItem(DICT_SITE_KEY);
+      if (saved && DICT_SITE_KEYS.includes(saved)) return saved;
+    } catch { /* file:// hoặc chặn */ }
+    if (memPrefSite && DICT_SITE_KEYS.includes(memPrefSite)) return memPrefSite;
+    return settings().site;
+  }
+
+  function setPreferredSite(site) {
+    if (!DICT_SITE_KEYS.includes(site)) return false;
+    memPrefSite = site;
+    try { localStorage.setItem(DICT_SITE_KEY, site); } catch { /* bỏ qua */ }
+    if (SITE_KEYS.includes(site)) save({ site });
+    syncSiteUI();
+    return true;
+  }
+
+  function syncSiteUI() {
+    if (!ui.pop) return;
+    const cur = preferredSite();
+    if (ui.pop.querySelectorAll) {
+      ui.pop.querySelectorAll('[data-mw-pick-site]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.mwPickSite === cur));
+      });
+    }
+    if (ui.title && EXT_SITES[cur]) ui.title.textContent = `Tra nhanh · ${EXT_SITES[cur].short || EXT_SITES[cur].name}`;
+  }
+
+  /** Mở đúng 1 cửa sổ popup duy nhất của từ điển người học đã chọn (không bao giờ mở nhiều popup). */
+  function openPreferred(raw, opts = {}) {
+    const site = preferredSite();
+    if (SITE_KEYS.includes(site) && !opts.forceSideWin) return open(raw, opts);
+    return openSite(site, raw, opts);
+  }
 
   function loadPos() {
     try {
@@ -189,6 +248,9 @@
   const remember = (word) => writeRecent([word, ...readRecent()]);
 
   // ---------- Mở trang tra ----------
+  let popupWin = null;
+  let popupMeta = null;
+
   /** Chuỗi đặc điểm của cửa sổ nhỏ: 520 × 720, đặt ở bên phải cửa sổ ứng dụng (cùng màn hình). */
   function popupFeatures() {
     const sx = num(window.screenX, num(window.screenLeft, 0));
@@ -197,6 +259,65 @@
     const left = Math.round(sx + Math.max(0, ow - POPUP.width - 16));
     const top = Math.round(sy + 48);
     return `popup,width=${POPUP.width},height=${POPUP.height},left=${left},top=${top}`;
+  }
+
+  /** Đặc điểm cửa sổ nhỏ cạnh phải app (resizable, dùng chung cho MW / Cambridge / Oxford). */
+  function popupFeaturesFor({ width = SIDE_POPUP.width } = {}) {
+    const w = Math.max(360, Math.min(720, Math.round(num(width, SIDE_POPUP.width))));
+    const sx = num(window.screenX, num(window.screenLeft, 0));
+    const sy = num(window.screenY, num(window.screenTop, 0));
+    const ow = num(window.outerWidth, num(window.innerWidth, 1024));
+    const scr = (typeof window.screen === 'object' && window.screen) || {};
+    const availL = num(scr.availLeft, sx);
+    const availT = num(scr.availTop, 0);
+    const availW = num(scr.availWidth, Math.max(ow, w + 480));
+    const availH = num(scr.availHeight, 800);
+    const height = Math.round(U.clamp(availH - 60, SIDE_POPUP.minHeight, SIDE_POPUP.maxHeight));
+    const besideLeft = sx + ow + 8;
+    const left = besideLeft + w <= availL + availW ? besideLeft : availL + availW - w;
+    const top = Math.round(Math.max(availT, sy));
+    return `popup,width=${w},height=${height},left=${Math.round(left)},top=${top},resizable=yes,scrollbars=yes`;
+  }
+
+  const hasPopup = () => !!(popupWin && !popupWin.closed);
+  const popupInfo = () => (hasPopup() && popupMeta ? { ...popupMeta } : null);
+  function closePopup() {
+    if (!hasPopup()) { popupWin = null; popupMeta = null; return false; }
+    try { popupWin.close(); } catch { /* bỏ qua */ }
+    popupWin = null;
+    popupMeta = null;
+    return true;
+  }
+
+  /** Mở MW / Learner's / Cambridge / Oxford / YouGlish trong cùng một cửa sổ nhỏ cạnh app ('nhip-dict'). */
+  function openSite(site, raw, opts = {}) {
+    if (!EXT_KEYS.includes(site)) return false;
+    const word = clean(raw);
+    if (!word) {
+      if (!opts.quiet) TA.ui.toast(MSG_BAD, { type: 'info' });
+      return false;
+    }
+    if (locked()) { notifyLocked(); return false; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      TA.ui.toast(`Đang không có kết nối mạng — tra ${EXT_SITES[site].short || EXT_SITES[site].name} cần Internet.`, { type: 'info', timeout: 6000 });
+      return false;
+    }
+    const url = urlForSite(site, word);
+    if (!url) return false;
+    remember(word);
+    let w = null;
+    try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
+    if (w && !w.closed) {
+      popupWin = w;
+      popupMeta = { site, word, name: EXT_SITES[site].name };
+      try { w.focus(); } catch { /* bỏ qua */ }
+      return true;
+    }
+    openTab(url);
+    TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${EXT_SITES[site].name}).`, {
+      type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
+    });
+    return true;
   }
 
   /** Tab mới bằng liên kết (khi trình duyệt chặn cửa sổ bật lên): <a target="_blank" rel="noopener noreferrer"> được bấm bằng mã. */
@@ -232,6 +353,8 @@
     let w = null;
     try { w = window.open(url, WIN_NAME, popupFeatures()); } catch { w = null; }
     if (w && !w.closed) {
+      popupWin = w;
+      popupMeta = { site: settings().site, word, name: SITES[settings().site].name };
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
@@ -448,9 +571,11 @@
       el('span', { class: 'mw-pop__close-icon', 'aria-hidden': 'true', html: String(TA.icon('x', { size: 16 })) }),
       el('span', { text: 'Đóng' }),
     ]);
+    const titleEl = el('span', { class: 'mw-pop__title', text: 'Tra nhanh Merriam-Webster' });
+    ui.title = titleEl;
     const head = el('div', { class: 'mw-pop__head' }, [
       el('span', { class: 'mw-pop__icon', html: String(TA.icon('lookup')) }),
-      el('span', { class: 'mw-pop__title', text: 'Tra nhanh Merriam-Webster' }),
+      titleEl,
       close,
     ]);
     ui.input = el('input', {
@@ -466,14 +591,36 @@
       el('div', { class: 'mw-recent__head' }, [el('span', { text: 'Tra gần đây' }), clear]),
       ui.list,
     ]);
-    const note = el('p', { class: 'mw-pop__note', text: 'Mở trang của Merriam-Webster trong một cửa sổ nhỏ riêng, cần có mạng. Chỉ từ bạn tra được gửi đi. Enter để tra, Esc để đóng.' });
-    const body = el('div', { class: 'mw-pop__body' }, [ui.form, ui.msg, ui.recent, note]);
-    ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh Merriam-Webster', hidden: '' }, [head, body]);
+    const note = el('p', { class: 'mw-pop__note', text: 'Chỉ mở đúng 1 cửa sổ nhỏ cạnh ứng dụng cho từ điển bạn chọn (cần mạng). Chỉ từ bạn tra được gửi đi. Enter để tra, Esc để đóng.' });
+    const siteBar = el('div', { class: 'mw-pop__sites', role: 'group', 'aria-label': 'Chọn loại từ điển mặc định' }, [
+      ...DICT_SITE_KEYS.map((k) => el('button', {
+        type: 'button', class: 'mw-site-pill', 'data-mw-pick-site': k,
+        'aria-pressed': String(k === preferredSite()), text: EXT_SITES[k].short || EXT_SITES[k].name,
+        title: `Chọn ${EXT_SITES[k].name} (chỉ mở 1 cửa sổ khi tra)`,
+      })),
+      el('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'data-mw-inapp': '', text: 'Tra trong app' }),
+    ]);
+    const body = el('div', { class: 'mw-pop__body' }, [siteBar, ui.form, ui.msg, ui.recent, note]);
+    ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh từ điển', hidden: '' }, [head, body]);
 
     ui.form.addEventListener('submit', (e) => { e.preventDefault(); lookupFromBox(ui.input.value); });
     ui.input.addEventListener('input', hideMsg);
     close.addEventListener('click', () => closeBox());
     clear.addEventListener('click', () => { writeRecent([]); drawRecent(); focusInput(); });
+    siteBar.addEventListener('click', (e) => {
+      const sb = e.target && e.target.closest && e.target.closest('[data-mw-pick-site]');
+      if (sb) {
+        setPreferredSite(sb.dataset.mwPickSite);
+        focusInput();
+        return;
+      }
+      const inApp = e.target && e.target.closest && e.target.closest('[data-mw-inapp]');
+      if (inApp && TA.lookup && TA.lookup.openQuick) {
+        const w = clean(ui.input.value);
+        closeBox({ restore: false });
+        TA.lookup.openQuick(w);
+      }
+    });
     ui.list.addEventListener('click', (e) => {
       const b = e.target && e.target.closest && e.target.closest('[data-mw-recent]');
       if (b) lookupFromBox(b.dataset.mwRecent);
@@ -539,6 +686,7 @@
     hideSel();
     ui.input.value = word || (wasOpen && opts.word == null ? ui.input.value : '');   // mở lần nữa khi ô đang mở: giữ chữ đã gõ
     hideMsg();
+    syncSiteUI();
     drawRecent();
     ui.pop.hidden = false;
     placeBox();
@@ -574,7 +722,7 @@
       focusInput();
       return false;
     }
-    const ok = open(raw, { quiet: true });
+    const ok = openPreferred(raw, { quiet: true });
     if (ok) closeBox();
     return ok;
   }
@@ -657,6 +805,9 @@
     // Nút "Merriam-Webster" ở thẻ từ điển, chi tiết từ (dict-view.js)
     const w = t.closest('[data-mw-word]');
     if (w) { e.preventDefault(); open(w.dataset.mwWord); return; }
+    // Nút Cambridge / Oxford / MW cửa sổ nhỏ cạnh app (dict-view.js, lookup-card.js)
+    const ext = t.closest('[data-ext-site]');
+    if (ext && EXT_KEYS.includes(ext.dataset.extSite)) { e.preventDefault(); openSite(ext.dataset.extSite, ext.dataset.extWord); return; }
     // Cài đặt → Tra nhanh Merriam-Webster: chọn trang mở ra
     const s = t.closest('[data-mw-site]');
     if (s && SITE_KEYS.includes(s.dataset.mwSite)) {
@@ -727,10 +878,10 @@
   }
 
   TA.mw = {
-    SITES, WIN_NAME, POPUP,
-    clean, urlFor, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures,
-    settings, locked, loadPos, savePos, recent: readRecent,
-    open, openBox, closeBox, isOpen, sync, pickWord, button, row,
+    SITES, EXT_SITES, DICT_SITE_KEYS, WIN_NAME, DICT_WIN_NAME, POPUP, SIDE_POPUP,
+    clean, urlFor, urlForSite, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures, popupFeaturesFor,
+    settings, preferredSite, setPreferredSite, locked, loadPos, savePos, recent: readRecent,
+    open, openSite, openPreferred, hasPopup, popupInfo, closePopup, openBox, closeBox, isOpen, sync, pickWord, button, row,
     ui: () => ui,
   };
 })(window.TA);

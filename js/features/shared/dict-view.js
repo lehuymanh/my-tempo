@@ -23,10 +23,10 @@
   const posFull = (p) => (T.pos(p) ? T.pos(p).full : 'chưa rõ từ loại');
   const srcTag = (s) => html`<span class="dict-src">${SOURCE[s] || s}</span>`;
   const enList = (xs) => html`${xs.map((x, i) => html`${i ? ', ' : ''}<span lang="en">${x}</span>`)}`;
-  // Dải liên kết hợp pháp mở tab mới tới các từ điển chuẩn & video phát âm thật (gốc cố định, chỉ gửi từ đã làm sạch, tự ẩn khi Thi thật)
+  // Dải liên kết hợp pháp tới các từ điển chuẩn & video phát âm thật (gốc cố định, chỉ gửi từ đã làm sạch, tự ẩn khi Thi thật)
   const EXT_SITES = {
-    cambridge: { name: 'Cambridge Anh–Việt', base: 'https://dictionary.cambridge.org/dictionary/english-vietnamese/', sep: '-' },
-    oxford: { name: 'Oxford Learner\'s', base: 'https://www.oxfordlearnersdictionaries.com/definition/english/', sep: '-' },
+    cambridge: { name: 'Cambridge Anh–Việt', base: 'https://dictionary.cambridge.org/dictionary/english-vietnamese/', sep: '-', popup: true },
+    oxford: { name: 'Oxford Learner\'s', base: 'https://www.oxfordlearnersdictionaries.com/definition/english/', sep: '-', popup: true },
     youglish: { name: 'YouGlish (video thật)', base: 'https://youglish.com/pronounce/', suffix: '/english' },
   };
   const EXT_KEYS = Object.keys(EXT_SITES);
@@ -36,6 +36,7 @@
     return s && s.length <= 60 && EXT_WORD_RE.test(s) ? s : '';
   }
   function extUrl(raw, key) {
+    if (TA.mw && TA.mw.urlForSite && TA.mw.EXT_SITES && TA.mw.EXT_SITES[key]) return TA.mw.urlForSite(key, raw);
     const w = cleanExtWord(raw);
     if (!w || !EXT_KEYS.includes(key)) return '';
     const cfg = EXT_SITES[key];
@@ -46,13 +47,16 @@
     if (!TA.mw || (TA.mw.locked && TA.mw.locked())) return '';
     const w = cleanExtWord(word);
     if (!w) return '';
+    const usePopup = !!(TA.mw && TA.mw.openSite);
     return html`<div class="dict-ext" role="group" aria-label="Tra thêm trên từ điển chuẩn">
       ${speak && TA.ui && TA.ui.canSpeak && TA.ui.canSpeak() ? html`<span class="speak-group">
         <button type="button" class="btn btn--ghost btn--sm speak-accent" data-action="speak" data-text="${w}" data-kind="word" data-accent="us" aria-label="Nghe giọng Mỹ (${w})" title="Giọng Mỹ">US</button>
         <button type="button" class="btn btn--ghost btn--sm speak-accent" data-action="speak" data-text="${w}" data-kind="word" data-accent="uk" aria-label="Nghe giọng Anh (${w})" title="Giọng Anh">UK</button>
       </span>` : ''}
       <span class="dict-ext__label">Tra thêm:</span>
-      ${EXT_KEYS.map((k) => html`<a class="btn btn--ghost btn--sm dict-ext__link" href="${extUrl(w, k)}" target="_blank" rel="noopener noreferrer" title="Mở “${w}” trên ${EXT_SITES[k].name} (tab mới, cần mạng)">${EXT_SITES[k].name}</a>`)}
+      ${EXT_KEYS.map((k) => (EXT_SITES[k].popup && usePopup
+        ? html`<button type="button" class="btn btn--ghost btn--sm dict-ext__link" data-ext-site="${k}" data-ext-word="${w}" title="Mở “${w}” trên ${EXT_SITES[k].name} (cửa sổ nhỏ cạnh app, cần mạng)">${EXT_SITES[k].name}</button>`
+        : html`<a class="btn btn--ghost btn--sm dict-ext__link" href="${extUrl(w, k)}" target="_blank" rel="noopener noreferrer" title="Mở “${w}” trên ${EXT_SITES[k].name} (tab mới, cần mạng)">${EXT_SITES[k].name}</a>`))}
     </div>`;
   }
 

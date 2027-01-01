@@ -1026,10 +1026,128 @@
     }
   }
 
+  // ---------- Dán nhanh từ từ điển ngoài & định dạng chép nhanh ----------
+  const PASTE_POS = [
+    [/\b(?:phrasal\s+verb|cụm\s+động\s+từ)\b/i, 'phr'],
+    [/\b(?:preposition|giới\s+từ)\b|(?:^|[\s(])prep\.?(?=[\s),;]|$)/i, 'prep'],
+    [/\b(?:conjunction|liên\s+từ)\b|(?:^|[\s(])conj\.?(?=[\s),;]|$)/i, 'conj'],
+    [/\b(?:interjection|thán\s+từ)\b|(?:^|[\s(])interj\.?(?=[\s),;]|$)/i, 'int'],
+    [/\b(?:determiner|từ\s+hạn\s+định)\b|(?:^|[\s(])det\.?(?=[\s),;]|$)/i, 'det'],
+    [/\b(?:pronoun|đại\s+từ)\b|(?:^|[\s(])pron\.?(?=[\s),;]|$)/i, 'pron'],
+    [/\b(?:adverb|trạng\s+từ|phó\s+từ)\b|(?:^|[\s(])adv\.?(?=[\s),;]|$)/i, 'adv'],
+    [/\b(?:adjective|tính\s+từ)\b|(?:^|[\s(])adj\.?(?=[\s),;]|$)/i, 'adj'],
+    [/\b(?:noun|danh\s+từ)\b|\[(?:C|U|S|plural)\]|(?:^|[\s(])n\.?(?=[\s),;]|$)/i, 'n'],
+    [/\b(?:verb|động\s+từ|transitive|intransitive)\b|(?:^|[\s(])v[ti]?\.?(?=[\s),;]|$)/i, 'v'],
+  ];
+  const PASTE_NOISE = /^(?:add to word list|save word|more examples|word forms|synonyms|thesaurus|see also|idioms|phrasal verbs|translations?|british|american|uk|us|a[12]|b[12]|c[12]|definition of\b|meaning of\b|định nghĩa của\b|xem thêm\b|từ đồng nghĩa\b|ví dụ thêm\b|lưu từ\b|phát âm\b|nghe phát âm\b|cambridge|oxford|merriam-webster|©|copyright|learner'?s dictionary|english[–-]vietnamese|jump to\b)/i;
+  const VI_DIAC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+  function detectPasteSource(raw) {
+    const s = String(raw || '');
+    if (/\\[^\\\n]{1,40}\\/.test(s) || /merriam-webster|collegiate|learner'?s dictionary/i.test(s) && /\\/.test(s)) return 'mw';
+    if (/cambridge|english[–-]vietnamese|uk\s*\/[^/]+\/\s*us\s*\/[^/]+\//i.test(s) || (VI_DIAC.test(s) && /\/[^/\n]{1,40}\//.test(s))) return 'cambridge';
+    if (/oxford|\/[^/\n]{1,40}\/\s*(?:NAmE|BrE)/i.test(s)) return 'oxford';
+    return 'unknown';
+  }
+
+  /**
+   * Phân tích chữ người học tự chép từ Cambridge Anh–Việt, Oxford hoặc Merriam-Webster (không đoán bừa: ô không chắc để '').
+   * Trả { word, pos, ipa, meaning, enDef, example, source: 'nguoi-hoc', detectedFrom, fields }.
+   */
+  function parseDictPaste(rawText, fallbackWord = '') {
+    const cleaned = String(rawText == null ? '' : rawText)
+      .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/\r\n?/g, '\n');
+    const lines = cleaned.split('\n')
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter((l) => l && !PASTE_NOISE.test(l));
+    const head = text(fallbackWord).slice(0, 80);
+    const out = { word: head, pos: '', ipa: '', meaning: '', enDef: '', example: '', source: 'nguoi-hoc', detectedFrom: detectPasteSource(cleaned), fields: [] };
+    if (!lines.length) return out;
+
+    // 1. IPA: /.../ (Cambridge/Oxford) hoặc \...\ (Merriam-Webster)
+    const ipaSlash = cleaned.match(/\/([^\s/\n\\][^/\n]{0,44}[^\s/\n\\]|[^\s/\n\\])\//);
+    const ipaMw = !ipaSlash && cleaned.match(/\\([^\\\n]{1,46})\\/);
+    if (ipaSlash) {
+      const v = ipaSlash[1].trim();
+      if (!/https?:|www\.|\.com/i.test(v)) out.ipa = `/${v}/`;
+    } else if (ipaMw) {
+      const v = ipaMw[1].trim();
+      if (v) out.ipa = `/${v}/`;
+    }
+
+    // 2. Từ đầu tiên nếu chưa có fallbackWord
+    if (!out.word) {
+      const first = lines[0];
+      if (/^[A-Za-z][A-Za-z' -]{0,40}$/.test(first) && !PASTE_POS.some(([re]) => re.test(first))) out.word = first;
+    }
+
+    // 3. Từ loại (ưu tiên các dòng đầu gần headword)
+    const posZone = lines.slice(0, 6).join(' \n ');
+    for (const [re, code] of PASTE_POS) {
+      if (re.test(posZone)) { out.pos = code; break; }
+    }
+
+    // 4. Nghĩa tiếng Việt, định nghĩa Anh, câu ví dụ
+    for (const rawLine of lines) {
+      // Bỏ dòng chỉ chứa headword hoặc chỉ chứa IPA / nhãn từ loại
+      const stripped = rawLine
+        .replace(/\/[^/]{1,48}\/|\\[^\\]{1,48}\\/g, '')
+        .replace(/^(?:UK|US|BrE|NAmE|\[[CUS]\]|\d+[a-z]?\.?|\([a-z0-9 ,.-]+\)|[•·\-–—])+\s*/i, '')
+        .trim();
+      if (!stripped) continue;
+      if (out.word && sameWord(stripped, out.word)) continue;
+      if (/^(?:noun|verb|adjective|adverb|preposition|conjunction|pronoun|phrasal verb|danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|n|v|adj|adv|prep|conj|vt|vi)\.?$/i.test(stripped)) continue;
+      if (/^\[(?:C|U|T|I|S|plural)(?:\s*,\s*[CUTIS])?\]$/i.test(stripped)) continue;
+
+      // Dòng có dấu tiếng Việt → ưu tiên làm nghĩa tiếng Việt
+      if (!out.meaning && VI_DIAC.test(stripped) && stripped.length <= 240) {
+        out.meaning = stripped.replace(/^[:;,\-–—]\s*/, '').slice(0, 240);
+        continue;
+      }
+
+      // Dòng ví dụ rõ ràng (bắt đầu e.g. / Example: / bullet / dấu :, hoặc câu có chứa headword)
+      const exMatch = stripped.match(/^(?:e\.g\.|example:?|ex:?|[:•·])\s*(.+)$/i);
+      const exCandidate = exMatch ? exMatch[1].trim() : stripped;
+      const isSentence = exCandidate.split(/\s+/).length >= 4 && /^[A-Z“"']/.test(exCandidate) && /[.!?]["”']?$/.test(exCandidate);
+      const wordRe = out.word ? clozeRe(exCandidate, out.word) : null;
+      const hasHead = wordRe ? wordRe.test(exCandidate) : false;
+      if (!out.example && !VI_DIAC.test(exCandidate) && ((exMatch && exCandidate.split(/\s+/).length >= 3) || (isSentence && (hasHead || !out.enDef)))) {
+        out.example = exCandidate.slice(0, 260);
+        continue;
+      }
+
+      // Định nghĩa tiếng Anh ngắn
+      if (!out.enDef && !VI_DIAC.test(stripped) && /[a-z]/i.test(stripped) && stripped.length >= 6 && stripped.length <= 260) {
+        out.enDef = stripped.replace(/^[:;,\-–—]\s*/, '').slice(0, 260);
+      }
+    }
+
+    // Nếu không có dòng nghĩa Việt nhưng có định nghĩa Anh, không tự gán meaning để giữ sự rõ ràng (UI có thể hiển thị enDef)
+    for (const k of ['pos', 'ipa', 'meaning', 'enDef', 'example']) if (out[k]) out.fields.push(k);
+    return out;
+  }
+
+  /** Định dạng một dòng ngắn để "Chép nhanh & đóng": word /ipa/ (pos) nghĩa — ví dụ. */
+  function formatQuickCopy({ word = '', ipa = '', pos = '', meaning = '', example = '' } = {}) {
+    const w = text(word);
+    if (!w) return '';
+    const pCode = normPos(pos);
+    const pLabel = pCode && TA.toeic && TA.toeic.pos ? (TA.toeic.pos(pCode)?.label || pCode) : (pCode || text(pos));
+    const parts = [w];
+    if (text(ipa)) parts.push(text(ipa));
+    if (pLabel) parts.push(`(${pLabel})`);
+    let line = parts.join(' ');
+    if (text(meaning)) line += ` ${text(meaning)}`;
+    if (text(example)) line += ` — ${text(example)}`;
+    return line.trim();
+  }
+
   TA.vocab = {
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
     add, update, remove, hasSense, addSense, refsOf, findDuplicate, sameWord, wordIndex, normPos, wordKey, accentKey, wordKeys,
     addContext, addWrongChoice, splitSense, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
+    parseDictPaste, formatQuickCopy,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, ipaCreditsBySource, setImageFile,
     isMistake, inflections, clozeRe, cloze, clozeParts, maskWord, extraOk,
   };
