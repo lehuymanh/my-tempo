@@ -2191,6 +2191,12 @@
   flex: 1 1 220px;
 }
 
+/* Ô chọn mô hình nghe: cùng hàng với nút khi đủ rộng */
+[data-sw-asr] select {
+  flex: 1 1 240px;
+  max-width: 480px;
+}
+
 /* ---------- Tự học không cần AI (gợi ý khung, bài mẫu & tự rà rubric) ---------- */
 .sw-guide-panel {
   width: 100%;

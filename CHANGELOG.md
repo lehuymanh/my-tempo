@@ -6,6 +6,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Bản này sửa lỗi sau đợt kiểm thử từng tính năng với bảy vai người học, tập trung vào học từ mới, luyện nói và luyện viết, và chia đoạn video thi chắc hơn.
 
+### Mô hình nghe bài nói và giọng đọc
+- **Cài đặt → Nói & Viết** chọn và tải được mô hình nghe (Whisper), thêm `Medium` và `Large v3 Turbo` (~1,6 GB, riêng mô hình dùng ~2 GB RAM); mặc định vẫn là `Small`. Lựa chọn lưu vào `config.toml`, áp dụng cho lượt phân tích tới.
+- Nghe bài nói chỉ chạy encoder một lần cho cả nhận ngôn ngữ và chép lời.
+- Giọng Kokoro-82M có thêm bản `Q8F16` (~86 MB), được chọn sẵn khi tải; vẫn chọn được `FP16` (~158 MB) và `INT8` (~91 MB).
+- Sửa: đọc sai từ vay mượn có dấu (`résumé`, `café`, `entrée`…).
+
 ### Từ điển học tập TOEIC (lô thử 50 từ `v7-4`)
 - Bổ sung 50 từ TOEIC tần suất cao (13 từ mẫu công sở + 37 từ TSL hạng 1–123) kèm nghĩa tiếng Việt, câu ví dụ ngữ cảnh TOEIC, cụm từ đi kèm và lưu ý sử dụng vào `data/tu-dien-hoc-tap.js` (tổng 150 từ, 274 câu ví dụ; 0 lỗi GDEX).
 

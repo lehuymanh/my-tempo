@@ -14,7 +14,7 @@
 | v8-0 | Sửa lỗi đang hỏng | #51 | Xong, đã gộp |
 | v8-1 lô A, C | Giọng đọc nhanh: nạp sẵn, cache, phát theo câu | #52 | Xong, đã gộp |
 | v8-1 nạp nhanh | Lưu bản fp16 đã tối ưu (định dạng ORT) trên máy người học | #61 | Xong, đã gộp; chưa chạy với mô hình thật trên máy người học |
-| v8-1 lô B | So mô hình, giảm beam, chạy song song | | Chờ số đo độ trễ thật trên máy người học; số đo trên máy ảo: int8 không nhanh hơn fp16 khi mô hình đã nạp sẵn, giữ fp16 |
+| v8-1 lô B | So mô hình, giảm beam, chạy song song | | Đã đo trên máy người học (01/01/2027): giao diện chọn sẵn Kokoro `q8f16`, giữ `beam_size = 5`, thêm chọn và tải mô hình Whisper; đã gộp cục bộ vào `main`. Còn chờ CPU rảnh (< 20%): đo độ trễ `q8f16` và `pyin` chạy song song |
 | v8-2 | Trang Đề & sách, luyện đề | #54 | Xong, đã gộp |
 | v8-3 lô 0 | Oxford trỏ ảnh: phần mã | #55 | Xong, đã gộp |
 | v8-3 lô 1 | Oxford trỏ ảnh: chạy với dữ liệu thật | | Chưa bắt đầu, chạy trên máy người học |
@@ -118,7 +118,15 @@ flowchart LR
 
 **Lô C (PR #52):** phát đoạn dài theo từng câu, bỏ đường lùi 800 ký tự.
 
-**Lô B (chờ số đo thật):** so int8, fp16, fp32 trên máy người học và cho người học chọn; Speaking ASR giảm `beam_size` từ 5 xuống 1 sau khi đo WER; phân tích cao độ chạy song song với ASR; chỉ hạ độ ưu tiên của luồng phân tích.
+**Lô B (đã đo trên máy người học ngày 01/01/2027, đã gộp cục bộ vào `main`):**
+
+- Giọng đọc: Kokoro `q8f16` (86 MB) không câu nào NaN trong 96 câu trên 4 giọng (`fp16` phải thử lại 10/96), Whisper nghe lại sai `0,40%` (giọng Mỹ) và `1,19%` (giọng Anh), ngang `fp16`, tốt hơn `int8` (`1,98%`, `2,37%`). Giao diện chọn sẵn `q8f16`; vẫn chọn được `fp16`, `int8`.
+- Sửa phiên âm từ vay mượn có dấu (`résumé`, `café`, `entrée`…), `CACHE_TAG = v4`.
+- Whisper, 41 clip: `large-v3-turbo` beam 5 WER `2,90%` so với `small` beam 5 `4,41%` (ít lỗi hơn 34,1%; nói tự nhiên `2,94%` so với `6,37%`; sign test theo tệp `p = 0,0574`, chưa tới ngưỡng 0,05), giữ `28/34` từ đệm của người thật, gắn cờ tiếng Việt `5/5`, không gắn nhầm câu tiếng Anh nào (`0/34`), đỉnh RAM `1,95 GB`.
+- Không chọn `medium` beam 5 (`4,95%`, tệ hơn `small`). Giữ `beam_size = 5`: `small` beam 1 (`6,02%`) tệ hơn có ý nghĩa (`p = 0,0391`).
+- Encoder chạy một lần thay vì hai cho `detect_language` và `transcribe` (lượt còn lại, tính trong `detect_language`, chiếm 78% thời gian ở `large-v3-turbo`). Bảng `Whisper: tốc độ` trong `.tmp/bench-tts-whisper/ket-qua.md` đo trước khi sửa lặp encoder.
+- Cài đặt → Nói & Viết có chọn và tải mô hình Whisper.
+- **Còn chờ CPU rảnh (< 20%):** đo độ trễ `q8f16`; đo phân tích cao độ (`pyin`) chạy song song với ASR.
 
 **Đo:** script `do-tre-giong-doc.py` (người học chạy trên máy mình, không nằm trong repo); Speaking dùng `engine/scripts/bench_pipeline.py`.
 

@@ -11,11 +11,13 @@ API checked against faster-whisper 1.2.1:
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import logging
 import os
 import threading
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,10 +31,28 @@ MODEL_REPOS = {
     "small.en": "Systran/faster-whisper-small.en",
     "base": "Systran/faster-whisper-base",
     "base.en": "Systran/faster-whisper-base.en",
+    "medium": "Systran/faster-whisper-medium",
+    # faster-whisper's own "large-v3-turbo" alias points at another repository: pass this id.
+    "large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo",
 }
 
 # Download size of each model, for the "first use" message (MB, measured on Hugging Face).
-MODEL_MB = {"small": 484, "small.en": 484, "base": 145, "base.en": 145}
+MODEL_MB = {
+    "small": 484,
+    "small.en": 484,
+    "base": 145,
+    "base.en": 145,
+    "medium": 1528,
+    "large-v3-turbo": 1618,
+}
+MODEL_LABELS = {
+    "small": "Small: mặc định, cân bằng",
+    "small.en": "Small: chỉ tiếng Anh",
+    "base": "Base: nhẹ, cho máy yếu",
+    "base.en": "Base: nhẹ, chỉ tiếng Anh",
+    "medium": "Medium: nặng, chậm; chưa thấy tốt hơn Small",
+    "large-v3-turbo": "Large v3 Turbo: chính xác nhất, cần máy khỏe",
+}
 log = logging.getLogger(__name__)
 _silero_warned = False
 
@@ -124,6 +144,60 @@ def resolve_threads(cfg: AsrConfig) -> int:
     return max(1, (os.cpu_count() or 4) - 2)
 
 
+def model_cached(models_dir: Path, model: str) -> bool:
+    """Model đã nằm trên đĩa (hoặc là một thư mục người dùng trỏ tới)."""
+    if Path(model).is_dir():
+        return True
+    return any(_cache_path(models_dir, model).glob("snapshots/*/model.bin"))
+
+
+def _cache_path(models_dir: Path, model: str) -> Path:
+    return models_dir / ("models--" + MODEL_REPOS.get(model, model).replace("/", "--"))
+
+
+@contextlib.contextmanager
+def _reuse_encoder(model: Any) -> Iterator[None]:
+    """Trong khối này, `model.encode` gặp lại cùng một tensor thì trả kết quả đã tính."""
+    encode = getattr(model, "encode", None)
+    if not callable(encode) or not hasattr(model, "__dict__"):
+        yield
+        return
+    own = vars(model)
+    had_own, previous = "encode" in own, own.get("encode")
+    cache: dict[tuple[Any, ...], Any] = {}
+
+    def cached(features: Any) -> Any:
+        if not isinstance(features, np.ndarray):
+            return encode(features)
+        data = np.ascontiguousarray(features).view(np.uint8)
+        digest = hashlib.blake2b(data, digest_size=16).digest()
+        key = (features.shape, str(features.dtype), digest)
+        if key not in cache:
+            cache[key] = encode(features)
+        return cache[key]
+
+    model.encode = cached
+    try:
+        yield
+    finally:
+        if had_own:
+            model.encode = previous
+        else:
+            del model.encode
+        cache.clear()
+
+
+def _detect_language(model: Any, audio: np.ndarray) -> Any:
+    """Nhận ngôn ngữ trên đúng các khung mel mà `transcribe` sẽ đưa vào encoder."""
+    extractor = getattr(model, "feature_extractor", None)
+    if callable(extractor):
+        # transcribe() drops the last mel frame; without this the first window is encoded twice.
+        features = extractor(audio)[..., :-1]
+        if features.shape[-1] > 0:
+            return model.detect_language(features=features)
+    return model.detect_language(audio)
+
+
 @dataclass
 class AsrResult:
     language: str | None
@@ -147,16 +221,22 @@ class AsrEngine:
         self._last_used = 0.0
         self._timer: threading.Timer | None = None
         self._fetching = False
+        # Guards starting a download and switching models (never held while either runs long).
+        self._guard = threading.Lock()
+        self._job: threading.Thread | None = None
+        self.download_error: str | None = None
 
     def _cache_dir(self) -> Path:
-        repo = MODEL_REPOS.get(self.cfg.model, self.cfg.model)
-        return self.models_dir / ("models--" + repo.replace("/", "--"))
+        return _cache_path(self.models_dir, self.cfg.model)
 
     def model_ready(self) -> bool:
         """The model is on disk (or is a folder the user pointed to): no download needed."""
-        if Path(self.cfg.model).is_dir():
-            return True
-        return any(self._cache_dir().glob("snapshots/*/model.bin"))
+        return model_cached(self.models_dir, self.cfg.model)
+
+    @property
+    def downloading(self) -> bool:
+        """Đang tải model (tải nền hoặc tải khi dùng lần đầu)."""
+        return self._fetching or (self._job is not None and self._job.is_alive())
 
     def status(self) -> dict[str, Any]:
         """For the UI: is the model here, is it being downloaded, how far. Takes no lock."""
@@ -170,9 +250,10 @@ class AsrEngine:
         return {
             "model": self.cfg.model,
             "ready": ready,
-            "downloading": self._fetching and not ready,
+            "downloading": self.downloading and not ready,
             "total_mb": total,
             "done_mb": min(total, round(done / 1e6)),
+            "download_error": self.download_error,
         }
 
     @property
@@ -189,7 +270,7 @@ class AsrEngine:
         self._fetching = missing and not local_only
         try:
             return WhisperModel(
-                self.cfg.model,
+                MODEL_REPOS.get(self.cfg.model, self.cfg.model),
                 device=self.cfg.device,
                 compute_type=self.cfg.compute_type,
                 cpu_threads=resolve_threads(self.cfg),
@@ -216,12 +297,55 @@ class AsrEngine:
         with self._lock:
             self._model = self._model or self._load()
 
+    def start_download(self) -> bool:
+        """Tải model đang chọn ở luồng nền; False nếu đang tải."""
+        with self._guard:
+            if self.downloading:
+                return False
+            self.download_error = None
+            self._job = threading.Thread(
+                target=self._download_job, name="asr-download", daemon=True
+            )
+            self._job.start()
+        return True
+
+    def _download_job(self) -> None:
+        try:
+            self.download()
+        except Exception as exc:  # shown by GET /asr; the thread has no caller to raise to
+            log.warning("speech model download failed: %s", type(exc).__name__)
+            self.download_error = (
+                str(exc)
+                if isinstance(exc, ModelUnavailable)
+                else f"Không nạp được mô hình nghe ({type(exc).__name__})."
+            )
+        else:
+            self._last_used = time.monotonic()
+            self._schedule_unload()
+
+    def switch(self, cfg: AsrConfig, models_dir: Path, commit: Callable[[], None]) -> bool:
+        """Đổi model khi máy nghe đang rảnh (`commit` lỗi thì giữ nguyên); False nếu đang bận."""
+        with self._guard:
+            if self.downloading or not self._lock.acquire(blocking=False):
+                return False
+            try:
+                commit()
+                self.cfg, self.models_dir = cfg, models_dir
+                self.download_error = None
+                self._drop()
+            finally:
+                self._lock.release()
+        return True
+
+    def _drop(self) -> None:
+        self._model = None
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
+
     def unload(self) -> None:
         with self._lock:
-            self._model = None
-            if self._timer:
-                self._timer.cancel()
-                self._timer = None
+            self._drop()
 
     def _schedule_unload(self) -> None:
         if self.unload_after_idle_s <= 0:
@@ -242,34 +366,36 @@ class AsrEngine:
             if self._model is None:
                 self._model = self._load()
             model = self._model
-            language = prob = None
-            lang_probs: dict[str, float] | None = None
-            if self.multilingual:
-                language, prob, all_probs = model.detect_language(audio)
-                table = dict(all_probs)
-                lang_probs = {k: round(float(table.get(k, 0.0)), 3) for k in ("en", "vi")}
+            with _reuse_encoder(model):
+                language = prob = None
+                lang_probs: dict[str, float] | None = None
+                if self.multilingual:
+                    language, prob, all_probs = _detect_language(model, audio)
+                    table = dict(all_probs)
+                    lang_probs = {k: round(float(table.get(k, 0.0)), 3) for k in ("en", "vi")}
 
-            def decode(prompt: str | None) -> tuple[list[Any], list[dict[str, Any]]]:
-                segments, _info = model.transcribe(
-                    audio,
-                    language="en",
-                    beam_size=self.cfg.beam_size,
-                    condition_on_previous_text=False,
-                    initial_prompt=prompt,
-                    word_timestamps=True,
-                    vad_filter=False,
-                )
-                found = list(segments)  # the generator does the actual decoding
-                return found, mark_unheard(_word_dicts(found))
+                def decode(prompt: str | None) -> tuple[list[Any], list[dict[str, Any]]]:
+                    segments, _info = model.transcribe(
+                        audio,
+                        language="en",
+                        beam_size=self.cfg.beam_size,
+                        condition_on_previous_text=False,
+                        initial_prompt=prompt,
+                        word_timestamps=True,
+                        vad_filter=False,
+                    )
+                    found = list(segments)  # the generator does the actual decoding
+                    return found, mark_unheard(_word_dicts(found))
 
-            segs, words = decode(self.cfg.initial_prompt)
-            lost = sum(1 for w in words if w.get("unheard"))
-            if lost and self.cfg.initial_prompt:
-                # The prompt (there to keep "um, uh") can make Whisper open an answer that starts
-                # mid-sentence with a whole invented sentence. Without it the text is right.
-                segs2, words2 = decode(None)
-                if sum(1 for w in words2 if w.get("unheard")) < lost:
-                    segs, words = segs2, words2
+                segs, words = decode(self.cfg.initial_prompt)
+                lost = sum(1 for w in words if w.get("unheard"))
+                if lost and self.cfg.initial_prompt:
+                    # The prompt (there to keep "um, uh") can make Whisper open an answer that
+                    # starts mid-sentence with a whole invented sentence; without it the text
+                    # is right.
+                    segs2, words2 = decode(None)
+                    if sum(1 for w in words2 if w.get("unheard")) < lost:
+                        segs, words = segs2, words2
             self._last_used = time.monotonic()
         self._schedule_unload()
         return AsrResult(

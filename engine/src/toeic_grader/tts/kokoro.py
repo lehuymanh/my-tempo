@@ -38,8 +38,9 @@ SAMPLE_RATE = 24000
 MAX_TTS_CHARS = 800
 CACHE_MAX_FILES = 400
 # Part of the WAV cache key: "v2" dropped audio cached before the NaN fix (some of it was silent);
-# "v3" drops audio cached before acronyms (KPI) and ordinals (21st) were phonemized correctly.
-CACHE_TAG = "v3"
+# "v3" drops audio cached before acronyms (KPI) and ordinals (21st) were phonemized correctly;
+# "v4" drops audio cached while accented loanwords (résumé, café, entrée) were split apart.
+CACHE_TAG = "v4"
 # Speed offsets tried when the fp16 model returns NaN for a chunk (see TtsEngine._speak_chunk).
 NAN_SPEED_NUDGES = (0.02, -0.02, 0.04, -0.04, 0.06)
 VOICE_PACK_BYTES = 510 * 256 * 4  # 522240 bytes: (510, 256) float32
@@ -67,6 +68,14 @@ class VoiceArtifact:
 
 
 VARIANTS: dict[str, ModelArtifact] = {
+    "q8f16": ModelArtifact(
+        variant="q8f16",
+        label="Gọn & rõ (Q8F16, ~86 MB, khuyên dùng)",
+        filename="model_q8f16.onnx",
+        repo_path="onnx/model_q8f16.onnx",
+        size=86033585,
+        sha256="04c658aec1b6008857c2ad10f8c589d4180d0ec427e7e6118ceb487e215c3cd0",
+    ),
     "int8": ModelArtifact(
         variant="int8",
         label="Nhẹ & nhanh (INT8, ~91 MB)",
@@ -179,8 +188,8 @@ def tts_model_dir(cfg: AppConfig) -> Path:
 
 
 def _installed_variant(folder: Path) -> ModelArtifact | None:
-    # Prefer fp16 if both exist, else int8.
-    for key in ("fp16", "int8"):
+    # If several are present, prefer q8f16, then fp16, then int8.
+    for key in ("q8f16", "fp16", "int8"):
         art = VARIANTS[key]
         path = folder / art.filename
         if path.is_file() and path.stat().st_size == art.size:
@@ -719,9 +728,9 @@ class TtsEngine:
             log.warning("could not cache TTS audio: %s", type(exc).__name__)
         return wav_bytes
 
-    def start_download(self, variant: str = "fp16") -> dict[str, Any]:
+    def start_download(self, variant: str = "q8f16") -> dict[str, Any]:
         if variant not in VARIANTS:
-            raise TtsError("Chỉ hỗ trợ bản 'int8' hoặc 'fp16'.")
+            raise TtsError("Chỉ hỗ trợ bản 'q8f16', 'int8' hoặc 'fp16'.")
         with self._dl_lock:
             if self._dl_state["running"]:
                 raise TtsBusy("Đang tải giọng đọc tự nhiên rồi.")
@@ -814,7 +823,7 @@ class TtsEngine:
                 os.replace(part, target)
                 done_bytes += got
 
-            # Remove the other variant if switching between int8 and fp16 to save disk space.
+            # Switching variants: remove the other model files to save disk space.
             for other_key, other_art in VARIANTS.items():
                 if other_key != variant:
                     (dest / other_art.filename).unlink(missing_ok=True)

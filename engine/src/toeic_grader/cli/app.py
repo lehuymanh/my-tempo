@@ -297,7 +297,8 @@ def analyze(
 @models_app.command("download")
 def models_download(
     model: Annotated[
-        str | None, typer.Option("--model", help="small, small.en, base hoặc base.en.")
+        str | None,
+        typer.Option("--model", help="small, small.en, base, base.en, medium hoặc large-v3-turbo."),
     ] = None,
     config: ConfigOption = None,
 ) -> None:
