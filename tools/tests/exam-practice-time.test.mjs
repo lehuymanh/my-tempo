@@ -10,38 +10,37 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-function extractPaintPractice() {
-  const src = fs.readFileSync(path.join(ROOT, 'js', 'features', 'exam.js'), 'utf8');
-  const i = src.indexOf('  function paintPractice(form, ex) {');
-  assert.ok(i >= 0, 'paintPractice(form, ex) nhận bài qua tham số');
+function extract(head) {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'features', 'exam.js'), 'utf8').replace(/\r\n/g, '\n');
+  const i = src.indexOf(`  function ${head} {`);
+  assert.ok(i >= 0, `${head}: nhận bài qua tham số`);
   const end = src.indexOf('\n  }\n', i);
   return src.slice(i, end + 4);
 }
 
 test('exam paintPractice: chạy được ngoài mount (không dùng biến ngoài phạm vi), truyền bài vào practiceTime và ghi số phút', () => {
-  const fn = extractPaintPractice();
+  const fn = [extract('formMinutes(form)'), extract('formTime(form, ex)'), extract('paintPractice(form, ex, typing = null)')].join('\n');
   const seen = [];
   const X = {
-    EXTRA_MAX: 6,
-    EXTRA_STEP: 5,
     scopeParts: () => ['5'], // phạm vi Luyện chọn nhiều Part
-    practiceTime: (parts, extra, ex) => { seen.push({ parts, extra, ex }); return { minutes: 10 + extra * 5, standard: 10, extra, clock: 'reading', tape: false }; },
+    cleanMinutes: (m) => m,
+    practiceTime: (parts, extra, ex, custom) => { seen.push({ parts, ex, custom }); return { minutes: custom['5'] }; },
   };
   const el = () => ({ textContent: '', hidden: false, disabled: false, value: '', checked: false });
-  const nodes = { '[data-practice]': el(), '[name="mode"]:checked': { value: 'luyen' }, '[data-time-now]': el(), '[data-time-hint]': el(), '[data-extra-count]': el() };
+  const nodes = { '[data-practice]': el(), '[name="mode"]:checked': { value: 'luyen' }, '[data-time-now]': el(), '[data-time-hint]': el() };
   const form = {
     querySelector: (s) => nodes[s] || el(),
     querySelectorAll: () => [],
     scope: { value: 'p5' },
-    extra: { value: '1' },
+    minutes: { value: '{"5":17}' },
     untimed: { checked: false, disabled: false },
   };
   // eslint-disable-next-line no-new-func
-  // Chỉ cấp các tên cấp tệp mà hàm được phép dùng (X, timeHint); biến cục bộ của mount() như get() không có ở đây
-  const paintPractice = new Function('X', 'timeHint', `${fn}\nreturn paintPractice;`)(X, () => 'gợi ý');
+  // Chỉ cấp các tên cấp tệp mà hàm được phép dùng (X, timeHint, minutesNow, paintMinutes); biến cục bộ của mount() như get() không có ở đây
+  const paintPractice = new Function('X', 'timeHint', 'minutesNow', 'paintMinutes', `${fn}\nreturn paintPractice;`)(X, () => 'gợi ý', (t) => `${t.minutes} phút`, () => {});
   const exam = { id: 'ex1' };
   assert.doesNotThrow(() => paintPractice(form, exam));
   assert.equal(seen.length, 1);
   assert.equal(seen[0].ex, exam);
-  assert.equal(nodes['[data-time-now]'].textContent, '15 phút');
+  assert.equal(nodes['[data-time-now]'].textContent, '17 phút');
 });
