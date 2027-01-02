@@ -7,6 +7,7 @@
 
   const CORE_SRC = 'data/tu-dien-loi.js';
   const LEARNER_SRC = 'data/tu-dien-hoc-tap.js';
+  const VI_SRC = 'data/tu-dien-vi.js';
   const POS = ['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr'];
   const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -24,8 +25,15 @@
     return c && typeof c === 'object' && c.w && typeof c.w === 'object' ? c : null;
   }
 
+  /** Từ điển Anh–Việt offline (data/tu-dien-vi.js: window.TA_DICT_VI) hoặc null; thiếu tệp thì mọi hàm tra chạy như cũ. */
+  function currentVi() {
+    const c = window.TA_DICT_VI;
+    return c && typeof c === 'object' && c.entries && typeof c.entries === 'object' ? c : null;
+  }
+
   let pending = null;
   let pendingLearner = null;
+  let pendingVi = null;
   /**
    * Nạp lõi một lần → Promise của lõi: chèn <script src="data/tu-dien-loi.js" async> vào trang. Tệp thiếu hoặc hỏng thì
    * Promise bị từ chối (gỡ thẻ; lần gọi sau thử lại). Nạp xong báo TA.bus 'dict:core' để trang đang mở vẽ lại nhãn mức độ.
@@ -90,6 +98,34 @@
       (doc.head || doc.body || doc.documentElement).appendChild(s);
     });
     return pendingLearner;
+  }
+
+  /** Nạp lười từ điển Anh–Việt như ensureLearner; xong thì báo 'dict:vi'. Đã có sẵn nhờ thẻ <script> trong trang thì trả ngay. */
+  function ensureVi({ doc = typeof document === 'undefined' ? null : document, src = VI_SRC } = {}) {
+    const ready = currentVi();
+    if (ready) return Promise.resolve(ready);
+    if (pendingVi) return pendingVi;
+    if (!doc || typeof doc.createElement !== 'function') return Promise.reject(new Error('không có trang để nạp từ điển Anh–Việt'));
+    pendingVi = new Promise((resolve, reject) => {
+      const s = doc.createElement('script');
+      const fail = (msg) => {
+        pendingVi = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error(msg));
+      };
+      s.onload = () => {
+        const c = currentVi();
+        if (!c) { fail('tệp từ điển Anh–Việt không đúng dạng'); return; }
+        resolve(c);
+        if (TA.bus) TA.bus.emit('dict:vi', c);
+      };
+      s.onerror = () => fail(`không tải được ${src}`);
+      s.async = true;
+      s.src = src;
+      s.setAttribute('data-dict-vi', '1');
+      (doc.head || doc.body || doc.documentElement).appendChild(s);
+    });
+    return pendingVi;
   }
 
   // ---------- Tra lõi (như tools/lib/dict-core.mjs; lõi là tham số cuối, mặc định lõi đã nạp) ----------
@@ -209,8 +245,10 @@
    * Mọi thứ lõi biết về một từ: { word, lemma, via, also?, pos: [...], senses: [{ pos, en }], forms, family, synonyms,
    * antonyms, examples, level, pron: { us, uk, ukw? } } | null. pos (tuỳ chọn): nghĩa của từ loại này lên đầu. pron.ukw:
    * giọng Anh không ghi trọng âm (WikiPron), chỉ có khi không có uk và chỉ để hiển thị.
+   * Có từ điển Anh–Việt (vi) thì nghĩa Anh khớp có thêm vi, viSource, và kết quả có thêm viSource, looseVi, viExamples (xem
+   * lookupVi); không có thì kết quả y như trước. vi: null để tắt (vd. khi đã có bảng dịch Wiktionary trực tuyến).
    */
-  function lookupCore(word, pos = '', core = current()) {
+  function lookupCore(word, pos = '', core = current(), vi = currentVi()) {
     const hit = entryOf(word, core);
     if (!hit) return null;
     const e = hit.entry;
@@ -218,6 +256,9 @@
     let senses = Object.entries(g).flatMap(([p, list]) => arr(list).map((en) => ({ pos: p, en })));
     if (pos) senses = [...senses.filter((s) => s.pos === pos), ...senses.filter((s) => s.pos !== pos)];
     const ukw = arr(e.pr && e.pr.ukw).map((x) => `/${x}/`);
+    const v = vi ? lookupVi(hit.key, pos, { core, vi }) : null;
+    const merged = v ? attachVi(senses, v) : null;
+    if (merged) senses = merged.senses;
     return {
       word: String(word || '').trim(), lemma: hit.key, via: hit.via, ...(hit.also ? { also: hit.also } : {}),
       pos: arr(e.p), senses,
@@ -226,6 +267,98 @@
       synonyms: arr(e.sy), antonyms: arr(e.an), examples: arr(e.x),
       level: levelOf(hit.key, core),
       pron: { us: lemmaPron(hit, 'us', pos, core), uk: lemmaPron(hit, 'uk', pos, core), ...(ukw.length ? { ukw } : {}) },
+      ...(v ? { viSource: v.viSource, looseVi: merged.looseVi, viExamples: v.examples } : {}),
+    };
+  }
+
+  // ---------- Từ điển Anh–Việt ----------
+  const posFirst = (list, pos) => (pos ? [...list.filter((s) => s.pos === pos), ...list.filter((s) => s.pos !== pos)] : list);
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  /**
+   * Nghĩa Việt và câu song ngữ của một từ trong TA_DICT_VI: { word, lemma, viSource, looseVi, examples } | null.
+   * looseVi: [{ pos, vi, en?, viSource: 'wiktionary', reverse? }]; en: chú nghĩa của bảng dịch; reverse: suy từ mục từ tiếng Việt có
+   * chú nghĩa đúng bằng từ này. examples: [{ en, vi, source: 'tatoeba', license, licenseUrl, credit, url, viUrl }].
+   * viSource là '' khi chỉ có câu ví dụ. Dạng biến đổi dùng mục của lemma.
+   */
+  function lookupVi(word, pos = '', { core = current(), vi = currentVi() } = {}) {
+    if (!vi || !vi.entries) return null;
+    const key = coreKey(word);
+    if (!key) return null;
+    let lemma = hasOwn(vi.entries, key) ? key : '';
+    if (!lemma && core) {
+      const hit = entryOf(word, core);
+      if (hit && hasOwn(vi.entries, hit.key)) lemma = hit.key;
+    }
+    const e = lemma ? vi.entries[lemma] : null;
+    if (!e) return null;
+    const looseVi = [];
+    for (const [p, list] of Object.entries(e.m || {})) for (const [text, en] of arr(list)) looseVi.push({ pos: p, vi: text, ...(en ? { en } : {}), viSource: 'wiktionary' });
+    for (const [p, list] of Object.entries(e.r || {})) for (const text of arr(list)) looseVi.push({ pos: p, vi: text, viSource: 'wiktionary', reverse: true });
+    const meta = arr(vi.sources).find((s) => s && s.id === 'tatoeba') || {};
+    const page = meta.sentenceUrl || 'https://tatoeba.org/en/sentences/show/';
+    const name = (i) => arr(vi.authors)[i] || '';
+    const examples = arr(e.x).map((i) => arr(vi.examples)[i]).filter(Array.isArray).map(([en, text, idEn, idVi, byEn, byVi]) => ({
+      en, vi: text, source: 'tatoeba', license: meta.license || 'CC BY 2.0 FR', licenseUrl: meta.licenseUrl || 'https://creativecommons.org/licenses/by/2.0/fr/',
+      credit: `Tatoeba #${idEn} (${name(byEn)}), #${idVi} (${name(byVi)})`, url: `${page}${idEn}`, viUrl: `${page}${idVi}`,
+    }));
+    return { word: String(word || '').trim(), lemma, viSource: looseVi.length ? 'wiktionary' : '', looseVi: posFirst(looseVi, pos), examples };
+  }
+
+  const GLOSS_STOP = new Set('the and for with that this from someone something somebody one not used which who its his her their being been are was has have into other than'.split(' '));
+  const glossWords = (s) => new Set((String(s || '').toLowerCase().match(/[a-z]{3,}/g) || []).filter((w) => !GLOSS_STOP.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)));
+  /**
+   * Gắn mỗi nghĩa Việt có chú nghĩa vào nghĩa Anh cùng từ loại giống nhất (Jaccard ≥ 0,25; mỗi nghĩa Anh nhận một nhóm). Không đủ giống
+   * thì để ở looseVi: không đặt nghĩa Việt cạnh nghĩa Anh khi chưa chắc.
+   */
+  function attachVi(senses, v) {
+    const out = senses.map((s) => ({ ...s }));
+    const words = out.map((s) => glossWords(s.en));
+    const pairs = [];
+    v.looseVi.forEach((t, i) => {
+      if (!t.en) return;
+      const a = glossWords(t.en);
+      out.forEach((s, j) => {
+        if (s.pos !== t.pos) return;
+        const inter = [...a].filter((w) => words[j].has(w)).length;
+        const score = inter ? inter / (a.size + words[j].size - inter) : 0;
+        if (score >= 0.25) pairs.push({ i, j, score });
+      });
+    });
+    const used = new Set();
+    for (const { i, j } of pairs.sort((a, b) => b.score - a.score || a.i - b.i || a.j - b.j)) {
+      if (used.has(i) || out[j].vi) continue;
+      used.add(i);
+      Object.assign(out[j], { vi: v.looseVi[i].vi, viSource: v.looseVi[i].viSource });
+    }
+    return { senses: out, looseVi: v.looseVi.filter((_, i) => !used.has(i)) };
+  }
+
+  /**
+   * Tra gộp mọi kho offline, nghĩa Việt theo thứ tự ưu tiên kho học tập → từ điển Anh–Việt, rồi nghĩa Anh của lõi. Kho nào chưa nạp thì bỏ.
+   * → { word, lemma, via, viSource, vi: [{ pos, vi, en?, viSource, tag?, explain?, reverse? }], senses, looseVi,
+   *     examples: [{ en, vi, source, license?, licenseUrl?, credit?, url?, viUrl? }], core, learner } | null.
+   * vi: mọi nghĩa Việt (đã bỏ trùng), để hiển thị ngay. senses, looseVi: như lookupCore, để ghép theo nghĩa. viSource: nguồn của vi[0].
+   */
+  function lookup(word, pos = '', { core = current(), learner = currentLearner(), vi = currentVi() } = {}) {
+    const c = core ? lookupCore(word, pos, core, vi) : null;
+    const l = lookupLearner(word, pos, learner, core);
+    const v = lookupVi(word, pos, { core, vi });
+    if (!c && !l && !v) return null;
+    const all = [], seen = new Set();
+    const add = (x) => {
+      const k = `${x.pos}|${x.vi.normalize('NFC').toLowerCase()}`;
+      if (!seen.has(k)) { seen.add(k); all.push(x); }
+    };
+    for (const s of (l && l.senses) || []) add({ pos: s.pos, vi: s.vi, viSource: 'nhip-toeic', ...(s.tag ? { tag: s.tag } : {}), ...(s.explain ? { explain: s.explain } : {}) });
+    for (const s of (v && v.looseVi) || []) add(s);
+    const ranked = posFirst(all, pos);
+    return {
+      word: String(word || '').trim(), lemma: (c || l || v).lemma, via: c ? c.via : 'lemma',
+      viSource: ranked.length ? ranked[0].viSource : '', vi: ranked,
+      senses: c ? c.senses : [], looseVi: c ? c.looseVi || [] : (v && v.looseVi) || [],
+      examples: [...((l && l.senses) || []).flatMap((s) => s.examples.map((x) => ({ ...x, source: 'nhip-toeic' }))), ...((v && v.examples) || [])],
+      core: c, learner: l,
     };
   }
 
@@ -909,8 +1042,8 @@
   }
 
   TA.dict = {
-    CORE_SRC, LEARNER_SRC, ensureCore, isLoaded, current, ensureLearner, currentLearner,
-    coreKey, inflectionIndex, entryOf, lookupCore, lookupLearner, sessionExamples, formsOf, familyOf, levelOf, pronOf, fromCore,
+    CORE_SRC, LEARNER_SRC, VI_SRC, ensureCore, isLoaded, current, ensureLearner, currentLearner, ensureVi, currentVi,
+    coreKey, inflectionIndex, entryOf, lookup, lookupCore, lookupLearner, lookupVi, sessionExamples, formsOf, familyOf, levelOf, pronOf, fromCore,
     scoreExample, rankExamples,
     tokenizeIpa, normalizeIpa, compareIpa, validateIpa, inflectIpa, witnessesFor, crossCheck, checkIpa,
   };
