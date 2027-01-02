@@ -340,7 +340,7 @@
     return html`${d.online === false ? html`<p class="field__hint" role="status"><strong>Tra trực tuyến đang tắt:</strong> nguồn báo tự động chỉ hoạt động khi bạn bật “Tra trực tuyến mỗi lần tra từ điển” hoặc bấm nút tải trực tiếp trong ngăn “Tra nhanh”.</p>` : ''}
     <p class="field__hint">
       <strong>Khoá The Guardian:</strong> ${d.guardianKey ? 'Đã phát hiện (.guardian-key)' : 'Chưa có (tuỳ chọn — đặt tệp .guardian-key trong du-lieu/ để tra thêm Guardian; chỉ xem, không lưu).'}
-    </p>`
+    </p>
     ${srcs.length ? html`<ul class="dict-news-list">${srcs.map((s) => html`<li><span>${s.label}</span> <span class="muted">· ${s.license}${s.needsKey ? (d.guardianKey ? ' · có khoá' : ' · cần khoá') : ''}</span></li>`)}</ul>` : ''}`;
   }
 
