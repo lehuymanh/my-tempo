@@ -37,6 +37,7 @@
     { name: 'Global Voices', url: 'https://globalvoices.org/', license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', use: 'đoạn trích bài báo' },
     { name: 'Wikinews tiếng Anh', url: 'https://en.wikinews.org/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', use: 'đoạn trích bài báo đăng từ 2024-12-16' },
     { name: 'Wikinews tiếng Anh, bài cũ hơn', url: 'https://en.wikinews.org/', license: 'CC BY 2.5', licenseUrl: 'https://creativecommons.org/licenses/by/2.5/', use: 'đoạn trích bài báo đăng trước 2024-12-16' },
+    { name: 'The Guardian Open Platform', url: 'https://open-platform.theguardian.com/', license: 'Powered by the Guardian, khoá API cá nhân', use: 'đoạn trích bài báo, chỉ khi bạn đặt khoá vào du-lieu/.guardian-key; chỉ để xem, Nhịp không lưu hay dịch' },
     { name: 'MyMemory', url: 'https://mymemory.translated.net/', license: 'dịch vụ miễn phí có hạn mức, ghi nguồn', use: 'gợi ý dịch máy Anh–Việt; câu cần dịch được gửi tới dịch vụ này' },
   ];
 

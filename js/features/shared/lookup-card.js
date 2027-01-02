@@ -461,7 +461,7 @@
             ${NEWS_API_SOURCES.map(([id, label]) => html`<option value="${id}"${id === (s.newsApiSrc || 'all') ? ' selected' : ''}>${label}</option>`)}
           </select>
           <button type="button" class="btn btn--sm${s.newsLoading ? ' is-loading' : ''}" data-lk-news-fetch aria-disabled="${!!s.newsLoading}">${s.newsLoading ? 'Đang tải…' : 'Tải câu báo thật'}</button>
-          ${s.newsLoading ? html`<button type="button" class="link-btn" data-lk-news-cancel-fetch>Huỷ</button>` : ''}
+          ${s.newsLoading ? html`<button type="button" class="btn btn--ghost btn--sm" data-lk-news-cancel-fetch>Huỷ</button>` : ''}
         </div>
         ${s.newsLoading ? html`<p class="lk__note" role="status">Đang tải câu báo thật (lần đầu có thể mất tới 15 giây)…</p>` : ''}
         ${s.newsError ? html`<p class="lk__note lk-news-err" role="alert">${s.newsError}</p>` : ''}
@@ -605,7 +605,8 @@
       : null;
     box.innerHTML = String(view(st));
     const target = focusSel || (focus ? '[data-lk-save]' : value || (had ? '[data-lk-save]' : '[data-lk-none]'));
-    const to = box.querySelector(target);
+    // Nút Huỷ biến mất khi tải xong hoặc bị huỷ: tiêu điểm về nút tải bên cạnh, không rơi vào Lưu
+    const to = box.querySelector(target) || (value === '[data-lk-news-cancel-fetch]' ? box.querySelector('[data-lk-news-fetch]') : null);
     const fallback = !to && had ? box.querySelector('[data-lk-save]') || box.querySelector('[data-lk-close]') : null;
     const chosen = to || fallback;
     if (chosen) {
@@ -970,7 +971,7 @@
           st.returnBanner = null;
         }
       }
-      draw();
+      draw({ focusSel: '[data-lk-open-site]' }); // nút “Mở lại” biến mất khi cửa sổ đã mở: không để tiêu điểm rơi vào Lưu
       return;
     }
     if (hit('[data-lk-banner-dismiss]')) {
@@ -1137,12 +1138,12 @@
       st.newsDraft = null;
       st.readerIdx = 0;
       syncWordDraft(st);
-      draw();
+      draw({ focusSel: '[data-lk-reader-back]' });
       toast(card ? 'Đã lưu đoạn báo vào thẻ và ô ví dụ.' : 'Đã thêm đoạn báo để đọc & dùng làm ví dụ (nhãn: nguoi-hoc).');
       return;
     }
-    if (hit('[data-lk-reader-pick]')) { st.readerIdx = Number(hit('[data-lk-reader-pick]').dataset.lkReaderPick); draw(); return; }
-    if (hit('[data-lk-reader-back]')) { st.readerIdx = null; draw(); return; }
+    if (hit('[data-lk-reader-pick]')) { st.readerIdx = Number(hit('[data-lk-reader-pick]').dataset.lkReaderPick); draw({ focusSel: '[data-lk-reader-back]' }); return; }
+    if (hit('[data-lk-reader-back]')) { const from = st.readerIdx; st.readerIdx = null; draw({ focusSel: from == null ? '[data-lk-reader-toggle]' : `[data-lk-reader-pick="${from}"]` }); return; }
     if (hit('[data-lk-news-cancel-fetch]')) {
       if (st.newsNet) { st.newsNet.abort(); st.newsNet = null; }
       st.newsLoading = false;

@@ -1327,3 +1327,36 @@ test('Track B-UI hồi quy: MUST-FIX B dùng aria-disabled (không disabled) đ�
   // Giải phóng request để test kết thúc sạch
   env.TA.lookup.close();
 });
+
+test('Ví dụ thật: mở, đóng đoạn trích, lưu đoạn báo, huỷ tải, mở lại cửa sổ đều không đưa tiêu điểm về nút Lưu', async () => {
+  const env = createInteractiveEnvWithFetch(() => new Promise(() => {}));
+  env.TA.storage.mode = 'server';
+  await env.TA.lookup.openQuick('budget');
+  const drawer = env.document.body.children.at(-1);
+  // DOM giả: tìm theo thuộc tính có thật trong innerHTML vừa vẽ, ghi lại phần tử nhận tiêu điểm
+  let focused = '';
+  const orig = drawer.querySelector.bind(drawer);
+  drawer.querySelector = (sel) => {
+    const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(sel);
+    if (!m || !new RegExp(m[2] === undefined ? `\\s${m[1]}[\\s=>]` : `\\s${m[1]}="${m[2]}"`).test(drawer.innerHTML)) return null;
+    return { ...(orig(sel) || {}), focus() { focused = sel; } };
+  };
+  const press = (attr, extra = {}) => {
+    const el = { hasAttribute: (a) => a === attr, getAttribute: () => Object.values(extra)[0] ?? '' };
+    drawer.contains = (x) => x === el;
+    env.document.activeElement = el;
+    focused = '';
+    env.clickAttr(drawer, attr, extra);
+    return focused;
+  };
+  press('data-lk-reader-toggle');
+  press('data-lk-news-paste-toggle');
+  drawer.dispatch('input', { target: { dataset: { lkNewsField: 'text' }, value: 'The budget was approved today.', hasAttribute: () => false } });
+  assert.equal(press('data-lk-news-save'), '[data-lk-reader-back]');
+  assert.equal(press('data-lk-reader-back'), '[data-lk-reader-pick="0"]');
+  assert.equal(press('data-lk-reader-pick', { lkReaderPick: '0' }), '[data-lk-reader-back]');
+  press('data-lk-news-fetch');
+  assert.match(drawer.innerHTML, /class="btn btn--ghost btn--sm" data-lk-news-cancel-fetch/, 'nút thường: không có lớp chạm ::after thò 6px ra ngoài hàng');
+  assert.equal(press('data-lk-news-cancel-fetch'), '[data-lk-news-fetch]');
+  assert.equal(press('data-lk-reopen-popup'), '[data-lk-open-site]');
+});

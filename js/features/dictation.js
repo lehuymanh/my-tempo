@@ -745,7 +745,6 @@
             ${seg.speaker ? html`<span class="dict-speaker" title="Người nói">${seg.speaker}</span>` : ''}
             <span class="xs muted">${run.mode === 'first' ? 'Chữ cái đầu' : run.mode === 'cloze' ? `Điền khuyết ${pct(run.ratio)}%` : 'Gõ hết'} · <span data-dict-speed>${fmtSpeed(run.speed)}</span></span>
             ${seg.retimed ? html`<span class="chip chip--outline xs">mốc bạn sửa</span>` : ''}
-            <span class="dict-shield" data-shield role="status"></span>
           </div>
           ${isYoutube(rec) ? youtubeBox(ctx.state) : html`<div class="dict-player${isVideo(rec) && st.showVideo ? ' is-visible' : ''}" data-player>
             <span class="dict-player__icon" aria-hidden="true">${TA.icon(isTts(rec) ? 'volume' : 'headphones')}</span>
@@ -775,6 +774,7 @@
               <span class="spacer"></span>
               <button type="button" class="btn btn--ghost" data-action="skip">Bỏ qua</button>
             </div>`}
+          <div class="dict-shield" data-shield role="status"></div>
         </section>
         <p class="dict-keys xs muted">Con trỏ ở ô gõ: <kbd>Tab</kbd> nghe lại · <kbd>Shift</kbd> <kbd>Tab</kbd> nghe chậm · <kbd>Enter</kbd> ${run.checked ? 'câu tiếp' : 'kiểm tra'} · <kbd>Shift</kbd> <kbd>Enter</kbd> xuống dòng · <kbd>Esc</kbd> ra khỏi ô gõ · ngoài ô gõ: <kbd>A</kbd> câu trước, <kbd>S</kbd> nghe lại, <kbd>D</kbd> câu sau, <kbd>Q</kbd> xem chữ</p>
         ${focusTip(rec, { keep: true })}

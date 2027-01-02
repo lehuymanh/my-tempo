@@ -359,7 +359,8 @@
 .dict-card:not(.is-checked) :is(.dict-mask, .dict-hint) { -webkit-user-select: none; user-select: none; }
 .dict-focus { scroll-margin-top: var(--sp-4); }
 .dict-focus__cmd { display: block; margin-top: var(--sp-1); overflow-wrap: anywhere; user-select: all; }
-.dict-shield { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; color: var(--warn); font-size: var(--fs-xs); }
+/* Thông báo tiện ích nằm cuối thẻ: dò ra muộn cũng không đẩy khung video, ô gõ và các nút */
+.dict-shield { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; color: var(--warn); font-size: var(--fs-xs); }
 .dict-shield:empty { display: none; }
 .dict-shield__text { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .dict-shield svg { flex-shrink: 0; width: 14px; height: 14px; }

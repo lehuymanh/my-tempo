@@ -207,7 +207,8 @@ test('Thông báo tiện ích: hiện tên khi tiện ích chèn muộn, "Cách 
   doc.querySelector = (sel) => (sel.split(',').some((s) => present.includes(s.trim())) ? fakeEl() : null);
   const m = mount(T, T.registry.pages().find((p) => p.id === 'dictation'), A.st(), { params: { id: rec.id }, query: { i: '0' } });
   assert.match(m.out(), /<details class="dict-offset dict-focus" hidden>/, 'mẹo đã ẩn vẫn có sẵn để mở lại');
-  const shield = fakeEl('span', { innerHTML: '' }), calls = [];
+  assert.ok(m.out().indexOf('data-shield') > m.out().indexOf('data-action="skip"'), 'nằm dưới khung phát, ô gõ và các nút: hiện muộn không đẩy chúng xuống');
+  const shield = fakeEl('div', { innerHTML: '' }), calls = [];
   const tip = fakeEl('details', { hidden: true, open: false, scrollIntoView() { calls.push('cuộn'); }, querySelector: () => ({ focus: () => calls.push('tiêu điểm') }) });
   withEls(m, { '[data-shield]': shield, '.dict-focus': tip });
   m.fire('click', '[data-tip-off]');   // vẽ lại với các phần tử trên
