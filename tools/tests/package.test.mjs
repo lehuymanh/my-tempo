@@ -26,7 +26,7 @@ test('Gói: danh sách cho phép; dữ liệu học, bài học, tài liệu l�
   try {
     for (const f of ['index.html', 'Nhip.cmd', 'package.json', 'js/app.js', 'tools/content.mjs', 'content/schema/session.schema.json',
       'content/sessions/README.md', 'tai-lieu/README.md', 'docs/agent/them-bai-hoc.md', '.claude/settings.json',
-      'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'tools/tests/fixtures/ipa-gold.private.json', 'data/khac.json',
+      'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'data/tu-dien-vi.js', 'data/tu-dien-vi.NOTICE.md', 'tools/tests/fixtures/ipa-gold.private.json', 'data/khac.json',
       'engine/pyproject.toml', 'engine/uv.lock', 'engine/src/toeic_grader/__init__.py']) put(root, f);
     // Riêng tư: phải bị bỏ
     for (const f of ['du-lieu/nhip.db', 'content/sessions/2026-10-01-cua-toi/session.json', 'content/_inbox/2026-10-01/de.pdf',
@@ -39,7 +39,7 @@ test('Gói: danh sách cho phép; dữ liệu học, bài học, tài liệu l�
       '.claude/settings.local.json', 'docs/thu-nghiem/x.md', 'data/content.js', '.git/config', 'dist/old.zip',
       'engine/.venv/Scripts/python.exe', 'engine/src/toeic_grader/__pycache__/x.pyc', 'engine/.pytest_cache/README.md']) assert.ok(!names.includes(bad), bad);
     for (const ok of ['index.html', 'js/app.js', 'content/sessions/README.md', 'tai-lieu/README.md', '.claude/settings.json',
-      'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'engine/pyproject.toml', 'engine/uv.lock', 'engine/src/toeic_grader/__init__.py']) assert.ok(names.includes(ok), ok);
+      'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'data/tu-dien-vi.js', 'data/tu-dien-vi.NOTICE.md', 'engine/pyproject.toml', 'engine/uv.lock', 'engine/src/toeic_grader/__init__.py']) assert.ok(names.includes(ok), ok);
     assert.ok(!names.includes('tools/tests/fixtures/ipa-gold.private.json'), 'bộ vàng phiên âm riêng không vào gói');
     assert.ok(!names.includes('data/khac.json'), 'data/ chỉ có tệp được phép');
     for (const bad of ['.claude/autoharness/intents/interactive.jsonl', '.claude/autoharness/requests.lock', '.claude/skills/tu-hoc/SKILL.md']) assert.ok(!names.includes(bad), `trạng thái riêng của công cụ AI trên máy đóng gói không vào gói: ${bad}`);
@@ -102,6 +102,7 @@ test('Gói: zip có trình cài (CRLF), data/content.js rỗng, không có tệp
     assert.match(z.get('Nhip/data/content.js').toString(), /"sessions": \[\]/);
     assert.ok(z.has('Nhip/tools/install.mjs') && z.has('Nhip/assets/nhip.ico') && z.has('Nhip/huong-dan.html'));
     assert.ok(z.has('Nhip/data/tu-dien-loi.js') && z.has('Nhip/data/tu-dien-loi.NOTICE.md'), 'lõi từ điển offline kèm NOTICE');
+    assert.ok(z.has('Nhip/data/tu-dien-vi.js') && z.has('Nhip/data/tu-dien-vi.NOTICE.md'), 'từ điển Anh–Việt offline kèm NOTICE');
     // Bản sao eval (tools/evals/grade.mjs setup) cố ý bỏ engine/ (kịch bản nội dung không dùng); dự án thật luôn phải kèm engine/.
     if (fs.existsSync(path.join(ROOT, 'engine')) || !fs.existsSync(path.join(ROOT, COPY_MARKER))) {
       assert.ok(z.has('Nhip/engine/pyproject.toml') && z.has('Nhip/engine/uv.lock') && z.has('Nhip/engine/src/toeic_grader/__init__.py'), 'gói kèm mã nguồn bộ máy Nói & Viết');
