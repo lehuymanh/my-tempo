@@ -326,7 +326,7 @@ async function main() {
       const r = runInstaller();
       fs.writeFileSync(path.join(results, 'cai-dat.txt'), r.out);
       if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`trình cài không báo "Xong." (mã ${r.code}): ${tail(r.out, 8)}`);
-      const need = ['index.html', 'tools/server.mjs', 'tools/launch.mjs', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'data/content.js', 'data/tu-dien-loi.js', 'engine/pyproject.toml',
+      const need = ['index.html', 'tools/server.mjs', 'tools/launch.mjs', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'tools/lib/news-press.mjs', 'data/content.js', 'data/tu-dien-loi.js', 'data/tu-dien-vi.js', 'engine/pyproject.toml',
         install.MARKER, 'du-lieu/noi-viet/toeic.sqlite3', ...(isWin ? ['Go-cai-dat-Nhip.cmd', 'runtime/node.exe'] : []), ...(isMac ? ['Go-cai-dat-Nhip.command', 'runtime/node'] : [])];
       const miss = need.filter((f) => !exists(target, f));
       if (miss.length) throw new Error(`thiếu sau khi cài: ${miss.join(', ')}`);

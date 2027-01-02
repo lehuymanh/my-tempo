@@ -183,10 +183,11 @@ function Test-Recyclable([string]$Stage) {
     foreach ($u in $UserData) {
       $from = Join-Path $Target $u
       if (-not [IO.Directory]::Exists($from)) { continue }
-      foreach ($f in [IO.Directory]::EnumerateFiles($from, '*', [IO.SearchOption]::AllDirectories)) {
+      # Liet ke ca thu muc: .NET Framework lang le bo qua thu muc con qua dai, chi liet ke tep thi khong thay no
+      foreach ($f in [IO.Directory]::EnumerateFileSystemEntries($from, '*', [IO.SearchOption]::AllDirectories)) {
         $rel = $u + $f.Substring($from.Length)
         if (($Stage.Length + 1 + $rel.Length) -ge 248 -or ($binBase + $rel.Length) -ge 248) { return "duong dan qua dai, khong an toan de chuyen vao Thung rac: $rel" }
-        $size += ([IO.FileInfo]$f).Length
+        if ([IO.File]::Exists($f)) { $size += ([IO.FileInfo]$f).Length }
       }
     }
   } catch [System.IO.PathTooLongException] {

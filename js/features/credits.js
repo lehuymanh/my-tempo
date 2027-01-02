@@ -26,6 +26,20 @@
     { name: 'Datamuse API', url: 'https://www.datamuse.com/api/', license: 'dịch vụ miễn phí, ghi nguồn', use: 'từ đồng nghĩa, cụm từ đã lưu trên thẻ trước đây; lệnh dòng lệnh có khoá riêng' },
   ];
 
+  // Từ điển Anh–Việt trên máy, cùng nguồn với data/tu-dien-vi.NOTICE.md (tools/dict-vi-build.mjs)
+  const DICT_VI = [
+    { name: 'Wiktionary tiếng Anh (bản trích của kaikki.org)', url: 'https://kaikki.org/dictionary/', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'nghĩa tiếng Việt, đã lọc và rút gọn' },
+    { name: 'Tatoeba', url: 'https://tatoeba.org/', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', use: 'câu ví dụ Anh–Việt; tác giả từng câu ghi trong tệp dữ liệu' },
+  ];
+  // Câu trích báo và gợi ý dịch, cùng nguồn với tools/lib/news-press.mjs
+  const NEWS = [
+    { name: 'VOA Learning English', url: 'https://learningenglish.voanews.com/', license: 'Public Domain', use: 'đoạn trích bài báo tiếng Anh dễ đọc' },
+    { name: 'Global Voices', url: 'https://globalvoices.org/', license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', use: 'đoạn trích bài báo' },
+    { name: 'Wikinews tiếng Anh', url: 'https://en.wikinews.org/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', use: 'đoạn trích bài báo đăng từ 2024-12-16' },
+    { name: 'Wikinews tiếng Anh, bài cũ hơn', url: 'https://en.wikinews.org/', license: 'CC BY 2.5', licenseUrl: 'https://creativecommons.org/licenses/by/2.5/', use: 'đoạn trích bài báo đăng trước 2024-12-16' },
+    { name: 'MyMemory', url: 'https://mymemory.translated.net/', license: 'dịch vụ miễn phí có hạn mức, ghi nguồn', use: 'gợi ý dịch máy Anh–Việt; câu cần dịch được gửi tới dịch vụ này' },
+  ];
+
   // Ba nguồn phiên âm tự lấy, mỗi nguồn một giấy phép
   const IPA_FROM = [
     ['wiktionary', 'Wiktionary', 'https://en.wiktionary.org/', 'CC BY-SA 4.0 (người đóng góp Wiktionary)', 'https://creativecommons.org/licenses/by-sa/4.0/'],
@@ -97,8 +111,12 @@
             <p class="small">Từ điển trên máy (tệp <code>data/tu-dien-loi.js</code>, phân phối theo <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; thông báo bản quyền đầy đủ trong <code>data/tu-dien-loi.NOTICE.md</code>) dựng từ:</p>
             ${sourceList(DICT_CORE)}
             <p class="small" style="margin-top:var(--sp-3)"><strong>Từ điển học tập TOEIC có cấu trúc</strong> (tệp <code>data/tu-dien-hoc-tap.js</code>, thông báo trong <code>data/tu-dien-hoc-tap.NOTICE.md</code>): giải thích dễ hiểu, ví dụ song ngữ chuẩn GDEX, cụm từ và lưu ý sử dụng do dự án Nhịp biên soạn mới nguyên bản dựa trên danh sách từ công khai TSL / BSL / NGSL và kiểm định tự động — không sao chép nội dung từ các từ điển thương mại.</p>
+            <p class="small" style="margin-top:var(--sp-3)"><strong>Từ điển Anh–Việt trên máy</strong> (tệp <code>data/tu-dien-vi.js</code>, thông báo bản quyền đầy đủ trong <code>data/tu-dien-vi.NOTICE.md</code>) dựng từ:</p>
+            ${sourceList(DICT_VI)}
             <p class="small" style="margin-top:var(--sp-3)">Khi tra trực tuyến (chỉ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>, bạn bấm “Tra trực tuyến” hoặc bật trong Cài đặt → Từ điển):</p>
             ${sourceList(DICT_ONLINE)}
+            <p class="small" style="margin-top:var(--sp-3)">Trích báo và gợi ý dịch (chỉ khi bạn cho phép ra mạng; mỗi đoạn trích ghi nguồn, tác giả, giấy phép và liên kết bài gốc):</p>
+            ${sourceList(NEWS)}
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Nhịp TOEIC…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
           <section class="span-12 card" id="chinh-ta">
