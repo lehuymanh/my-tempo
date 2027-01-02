@@ -44,7 +44,7 @@
     ['Grammarly', 'grammarly-desktop-integration, [data-grammarly-shadow-root]'],
     ['LanguageTool', 'lt-mirror, lt-highlighter'],
     ['Google Dịch', '.translated-ltr, .translated-rtl, .goog-te-banner-frame, #goog-te-banner-frame, #google_translate_element'],
-    ['eJOY', '[class*="ejoy" i], [id*="ejoy" i]'],
+    ['eJOY', '[id^="ejoy" i], [class^="ejoy" i], [class*=" ejoy" i]'],   // tên bắt đầu bằng "ejoy", không nhận chuỗi con giữa từ
     ['Language Reactor', '.lln-subs-wrap'],
     ['Immersive Translate', '[data-immersive-translate-walked]'],
   ];
@@ -1064,7 +1064,7 @@
           <li><strong>Chặn tiện ích ở trang Nhịp${isYoutube(rec) ? ' và YouTube' : ''}:</strong> gõ <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) vào thanh địa chỉ, vào Chi tiết của tiện ích, mục Quyền truy cập trang web, chọn “Khi nhấp vào”. Muốn tiện ích vẫn tự chạy ở trang khác thì chọn “Trên các trang web cụ thể” và đừng thêm ${server ? html`<code>127.0.0.1</code>` : 'trang Nhịp'}${isYoutube(rec) ? html`, <code>youtube-nocookie.com</code>` : ''}. Xong thì tải lại trang.</li>
           <li><strong>Tắt Live Caption:</strong> Chrome, Edge: Cài đặt → Hỗ trợ tiếp cận → Phụ đề trực tiếp. Windows 11: nhấn <kbd>Win</kbd> <kbd>Ctrl</kbd> <kbd>L</kbd>.</li>
           <li><strong>Cửa sổ ẩn danh:</strong> ${server ? 'dán địa chỉ trang này vào cửa sổ ẩn danh. Tiện ích mặc định không chạy ở đó, tiến độ vẫn lưu như thường.' : 'tiện ích mặc định không chạy ở đó, nhưng bạn đang mở bằng index.html nên cửa sổ ẩn danh không thấy bài và tiến độ. Hãy mở Nhịp bằng biểu tượng Nhịp TOEIC trước.'}</li>
-          ${server ? html`<li><strong>Hồ sơ trình duyệt riêng để học:</strong> bấm ảnh hồ sơ ở góc trình duyệt, thêm hồ sơ mới, không cài tiện ích và không bật đồng bộ, rồi mở địa chỉ trang này ở đó. Muốn cửa sổ riêng như ứng dụng: nhấn <kbd>Win</kbd> <kbd>R</kbd>, dán lệnh sau (Chrome thì thay <code>msedge</code> bằng <code>chrome</code>):
+          ${server ? html`<li><strong>Hồ sơ trình duyệt riêng để học:</strong> bấm ảnh hồ sơ ở góc trình duyệt, thêm hồ sơ mới, không cài tiện ích và không bật đồng bộ, rồi mở địa chỉ trang này ở đó. Muốn cửa sổ riêng như ứng dụng (Windows): nhấn <kbd>Win</kbd> <kbd>R</kbd>, dán lệnh sau (Chrome thì thay <code>msedge</code> bằng <code>chrome</code>):
             <code class="dict-focus__cmd">msedge --user-data-dir="%LOCALAPPDATA%\\Nhip-tap-trung" --app=${location.origin}</code></li>` : ''}
         </ul>
         <div class="row-wrap"><button type="button" class="btn btn--sm btn--ghost" data-tip-off>Đã hiểu, ẩn mẹo này</button></div>

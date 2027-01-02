@@ -171,6 +171,7 @@ test('CSS: dải che nằm ở đáy khung, không chặn bấm, chừa nút ph�
   assert.ok(Math.max(200 * pc / 100, Number(px)) <= 76, 'nút phát YouTube cao 48px ở giữa khung 200px');
   assert.match(css, /\.dict-yt__frame \{ position: relative;/);
   assert.match(css, /\.dict-shield__btn \{[^}]*min-width: 24px; min-height: 24px/);
+  assert.match(css, /@media \(pointer: coarse\) \{ \.dict-shield__btn \{ min-width: 44px; min-height: 44px; \} \}/);
 });
 
 // ---------- Dò tiện ích ----------
@@ -187,7 +188,7 @@ test('detectInterference: nhận từng dấu vết, nhiều tiện ích cùng l
     Grammarly: ['grammarly-desktop-integration', '[data-grammarly-shadow-root]'],
     LanguageTool: ['lt-mirror', 'lt-highlighter'],
     'Google Dịch': ['.translated-ltr', '.translated-rtl', '.goog-te-banner-frame', '#google_translate_element'],
-    eJOY: ['[class*="ejoy" i]', '[id*="ejoy" i]'],
+    eJOY: ['[id^="ejoy" i]', '[class^="ejoy" i]', '[class*=" ejoy" i]'],
     'Language Reactor': ['.lln-subs-wrap'],
     'Immersive Translate': ['[data-immersive-translate-walked]'],
   };
@@ -231,6 +232,6 @@ test('Mẹo tập trung ở Nhip.cmd: trang quản lý tiện ích, không thêm
   A.T.storage.mode = 'server';
   const rec = lesson(A.T, A.st());
   const out = mount(A.T, A.T.registry.pages().find((p) => p.id === 'dictation'), A.st(), { params: { id: rec.id } }).out();
-  assert.match(text(out), /chrome:\/\/extensions.*edge:\/\/extensions.*Trên các trang web cụ thể.*127\.0\.0\.1.*Cửa sổ ẩn danh.*Hồ sơ trình duyệt riêng/);
+  assert.match(text(out), /chrome:\/\/extensions.*edge:\/\/extensions.*Trên các trang web cụ thể.*127\.0\.0\.1.*Cửa sổ ẩn danh.*Hồ sơ trình duyệt riêng.*\(Windows\): nhấn Win R/);
   assert.match(text(out).replace(/&quot;/g, '"'), /msedge --user-data-dir="%LOCALAPPDATA%\\Nhip-tap-trung" --app=http:\/\/127\.0\.0\.1:5180/);
 });
