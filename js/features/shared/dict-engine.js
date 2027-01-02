@@ -113,7 +113,7 @@
   /** true khi view trực tuyến đã có nghĩa tiếng Việt từ Wiktionary (để không lặp với bản Anh–Việt offline). */
   function hasOnlineWiktVi(view) {
     if (!view || typeof view !== 'object') return false;
-    return arr(view.senses).some((s) => s && s.vi && s.viSource === 'wiktionary')
+    return arr(view.senses).some((s) => s && s.vi && (s.viSource === 'wiktionary' || s.viSource === 'vi-wiktionary'))
       || arr(view.looseVi).some((s) => s && s.vi && (s.source === 'wiktionary' || s.source === 'vi-wiktionary'));
   }
 
@@ -159,6 +159,22 @@
       const names = [...new Set([s.vi && s.viSource, s.en && s.enSource].filter(Boolean).map(srcName))];
       push(web, { ...s, label: names.join(' · '), src: 'view' });
     }
+    const leftoverCoreVi = [];
+    if (!hasWebVi && view && core) {
+      for (const cs of arr(core.senses)) {
+        const cvi = clean(cs && cs.vi);
+        if (!cvi) continue;
+        const csrc = cs.viSource || 'wiktionary';
+        const match = web.find((o) => !o.vi && (!o.pos || !cs.pos || o.pos === cs.pos) && o.en && cs.en && sameText(o.en, cs.en));
+        if (match) {
+          match.vi = cvi;
+          match.viSource = csrc;
+          match.label = [...new Set([csrc, match.enSource].filter(Boolean).map(srcName))].join(' · ');
+        } else {
+          leftoverCoreVi.push({ pos: cs.pos || '', vi: cvi, source: csrc });
+        }
+      }
+    }
     // Thẻ không ghi từ loại, hoặc nghĩa không rõ từ loại, coi như đã có (luật sameWord)
     const open = [...local, ...web].filter((s) => !mine.some((m) => TA.vocab.sameWord({ word: head, pos: m.pos }, { word: head, pos: s.pos })));
     const hasVi = (s) => open.some((o) => o.vi && (!o.pos || !s.pos || TA.vocab.normPos(o.pos) === TA.vocab.normPos(s.pos)));
@@ -167,11 +183,11 @@
 
     const revKeys = new Set(arr(core && core.looseVi).filter((x) => x && x.reverse).map((x) => `${x.pos || ''}|${U.fold(clean(x.vi))}`));
     const loosePool = [...arr(v && v.looseVi)];
-    if (!hasWebVi && view && core && arr(core.looseVi).length) {
-      for (const l of core.looseVi) {
+    if (!hasWebVi && view && core && (leftoverCoreVi.length || arr(core.looseVi).length)) {
+      for (const l of [...leftoverCoreVi, ...arr(core.looseVi)]) {
         if (!l || !l.vi) continue;
         if (!loosePool.some((o) => sameText(o.vi, l.vi) && (!o.pos || !l.pos || o.pos === l.pos))) {
-          loosePool.push({ pos: l.pos || '', vi: l.vi, source: l.viSource || 'wiktionary', ...(l.reverse ? { reverse: true } : {}) });
+          loosePool.push({ pos: l.pos || '', vi: l.vi, source: l.source || l.viSource || 'wiktionary', ...(l.reverse ? { reverse: true } : {}) });
         }
       }
     }

@@ -413,7 +413,7 @@
             <input class="input input--sm" data-lk-draft="meaning" autocomplete="off" value="${qv.meaning}" placeholder="${qv.enDef ? 'Để trống → lưu nghĩa tiếng Anh' : 'Nghĩa tiếng Việt ngắn gọn'}">
           </label>
           ${serverMode() && !locked() ? html`<div class="lk-mt-actions">
-            <button type="button" class="btn btn--ghost btn--sm" data-lk-mt-fetch${attr('disabled', s.mtLoading)} title="Gửi từ đang tra tới MyMemory khi bạn bấm">${s.mtLoading ? 'Đang dịch…' : 'Dịch nhanh (gợi ý máy)'}</button>
+            <button type="button" class="btn btn--ghost btn--sm${s.mtLoading ? ' is-loading' : ''}" data-lk-mt-fetch aria-disabled="${!!s.mtLoading}" title="Gửi từ đang tra tới MyMemory khi bạn bấm">${s.mtLoading ? 'Đang dịch…' : 'Dịch nhanh (gợi ý máy)'}</button>
           </div>` : ''}
         </div>
         ${serverMode() && !locked() && s.mtError ? html`<p class="lk__note lk-mt-err" role="alert">${s.mtError}</p>` : ''}
@@ -460,7 +460,7 @@
           <select class="input input--sm lk-news-select" id="lk-news-api-src" data-lk-news-api-src title="Nguồn câu báo thật">
             ${NEWS_API_SOURCES.map(([id, label]) => html`<option value="${id}"${id === (s.newsApiSrc || 'all') ? ' selected' : ''}>${label}</option>`)}
           </select>
-          <button type="button" class="btn btn--sm" data-lk-news-fetch${attr('disabled', s.newsLoading)}>${s.newsLoading ? 'Đang tải…' : 'Tải câu báo thật'}</button>
+          <button type="button" class="btn btn--sm${s.newsLoading ? ' is-loading' : ''}" data-lk-news-fetch aria-disabled="${!!s.newsLoading}">${s.newsLoading ? 'Đang tải…' : 'Tải câu báo thật'}</button>
           ${s.newsLoading ? html`<button type="button" class="link-btn" data-lk-news-cancel-fetch>Huỷ</button>` : ''}
         </div>
         ${s.newsLoading ? html`<p class="lk__note" role="status">Đang tải câu báo thật (lần đầu có thể mất tới 15 giây)…</p>` : ''}

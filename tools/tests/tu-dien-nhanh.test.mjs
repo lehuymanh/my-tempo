@@ -1239,3 +1239,91 @@ function createInteractiveEnvWithFetch(fetchImpl) {
   const tick = () => new Promise((r) => setTimeout(r, 0));
   return { TA, state, toasts, document, clickAttr, tick };
 }
+test('Track B-UI hồi quy: MUST-FIX A giữ nghĩa Việt offline trên core.senses[].vi khi online không có VI; nhận diện vi-wiktionary', async () => {
+  const env = createInteractiveEnv();
+  // hasOnlineWiktVi nhận diện cả wiktionary lẫn vi-wiktionary
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', vi: 'hạn chót', viSource: 'vi-wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', vi: 'hạn chót', viSource: 'wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ looseVi: [{ pos: 'n', vi: 'hạn chót', source: 'vi-wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', en: 'time limit', enSource: 'wiktionary', vi: '' }] }), false);
+
+  // Ca khớp đúng gloss: attachVi đã chuyển "hạn chót" từ looseVi vào core.senses[0].vi → phải gắn lên sense online tương ứng
+  const coreDeadline = {
+    word: 'deadline', lemma: 'deadline', pos: ['n'],
+    senses: [{ pos: 'n', en: 'the point in time at which something must be completed', vi: 'hạn chót', viSource: 'wiktionary' }],
+    looseVi: [], forms: null, family: [], synonyms: [], antonyms: [], examples: [], level: {}, pron: { us: [], uk: [] },
+  };
+  const onlineSameGloss = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'the point in time at which something must be completed', enSource: 'wiktionary', vi: '', viSource: '' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m1 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineSameGloss });
+  assert.equal(m1.senses.some((x) => x.vi === 'hạn chót'), true, 'deadline phải giữ được nghĩa Việt khi khớp gloss');
+
+  // Ca khác gloss: không ghép nhầm cạnh nghĩa Anh khác, đưa xuống loose để không bao giờ mất
+  const onlineDiffGloss = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'a strict final date for a task or project', enSource: 'wiktionary', vi: '', viSource: '' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m2 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineDiffGloss });
+  assert.equal(m2.loose.some((x) => x.vi === 'hạn chót'), true, 'deadline khác gloss vẫn giữ nghĩa Việt ở looseVi');
+
+  // Khi online ĐÃ có vi-wiktionary → không chèn thêm core.senses[].vi hay core.looseVi offline
+  const onlineHasViWikt = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'a strict final date', enSource: 'wiktionary', vi: 'thời hạn', viSource: 'vi-wiktionary' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m3 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineHasViWikt });
+  assert.equal(m3.loose.some((x) => x.vi === 'hạn chót'), false, 'online đã có vi-wiktionary thì không lặp offline');
+});
+
+test('Track B-UI hồi quy: MUST-FIX B dùng aria-disabled (không disabled) để giữ focus khi đang tải; abort khi đóng hoặc đổi từ', async () => {
+  const pending = [];
+  const fetchMock = (url, init = {}) => new Promise((resolve, reject) => {
+    pending.push({ url: String(url), signal: init.signal, resolve, reject });
+    if (init.signal) init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+  });
+  const env = createInteractiveEnvWithFetch(fetchMock);
+  env.TA.storage.mode = 'server';
+  await env.TA.lookup.openQuick('deadline');
+  const drawer = env.document.body.children.at(-1);
+
+  // Mở Ví dụ thật & bấm tải báo
+  env.clickAttr(drawer, 'data-lk-reader-toggle');
+  env.clickAttr(drawer, 'data-lk-news-fetch');
+  assert.equal(pending.length, 1);
+  assert.match(drawer.innerHTML, /data-lk-news-fetch[^>]*aria-disabled="true"/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-news-fetch[^>]*\sdisabled\b/);
+  assert.match(drawer.innerHTML, /is-loading/);
+
+  // Bấm dịch máy khi đang chờ
+  env.clickAttr(drawer, 'data-lk-mt-fetch');
+  assert.equal(pending.length, 2);
+  assert.match(drawer.innerHTML, /data-lk-mt-fetch[^>]*aria-disabled="true"/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-mt-fetch[^>]*\sdisabled\b/);
+
+  // Đóng ngăn → cả hai AbortSignal đều bị abort
+  const sigNews = pending[0].signal;
+  const sigMt = pending[1].signal;
+  assert.equal(sigNews.aborted, false);
+  assert.equal(sigMt.aborted, false);
+  env.TA.lookup.close();
+  assert.equal(sigNews.aborted, true, 'đóng ngăn phải abort /api/news');
+  assert.equal(sigMt.aborted, true, 'đóng ngăn phải abort /api/translate');
+  await env.tick();
+
+  // Đổi từ → request của từ cũ bị abort
+  pending.length = 0;
+  await env.TA.lookup.openQuick('meeting');
+  const d2 = env.document.body.children.at(-1);
+  env.clickAttr(d2, 'data-lk-mt-fetch');
+  assert.equal(pending.length, 1);
+  const sigOld = pending[0].signal;
+  await env.TA.lookup.openQuick('refund');
+  assert.equal(sigOld.aborted, true, 'đổi từ phải abort request cũ');
+  // Giải phóng request để test kết thúc sạch
+  env.TA.lookup.close();
+});
