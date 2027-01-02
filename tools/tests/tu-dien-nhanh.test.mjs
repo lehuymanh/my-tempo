@@ -483,3 +483,290 @@ test('Hồi quy Wave 3 #40: SELECT không kích hoạt phím tắt, meaningLang 
   TA.mw.sync();
   assert.equal(TA.mw.hasPopup(), false);
 });
+
+// Helper DOM tương tác đầy đủ cho kiểm thử Track A2 (banner dán 1 chạm, nháp sessionStorage, popup mất handle)
+function createInteractiveEnv({ sessionStore = null, clipboard = null, openPopup = true, brokenSession = false } = {}) {
+  const ssMap = sessionStore || new Map();
+  const sessionStorage = {
+    getItem(k) { if (brokenSession) throw new Error('blocked'); return ssMap.has(k) ? ssMap.get(k) : null; },
+    setItem(k, v) { if (brokenSession) throw new Error('quota'); ssMap.set(k, String(v)); },
+    removeItem(k) { if (brokenSession) throw new Error('blocked'); ssMap.delete(k); },
+  };
+  const winListeners = {};
+  const docListeners = {};
+  const makeNode = (tag) => {
+    const node = {
+      tagName: tag.toUpperCase(),
+      style: { setProperty() {}, removeProperty() {} },
+      classList: {
+        _set: new Set(),
+        add(...xs) { xs.forEach((x) => this._set.add(x)); },
+        remove(...xs) { xs.forEach((x) => this._set.delete(x)); },
+        contains(x) { return this._set.has(x); },
+      },
+      attrs: {}, dataset: {}, children: [], textContent: '', innerHTML: '', className: '', hidden: false, value: '',
+      handlers: {},
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+      appendChild(c) { this.children.push(c); return c; },
+      remove() {
+        this.removed = true;
+        if (document.body.children) document.body.children = document.body.children.filter((x) => x !== this);
+      },
+      addEventListener(ev, fn) { (this.handlers[ev] ||= []).push(fn); },
+      dispatch(ev, payload = {}) { for (const fn of this.handlers[ev] || []) fn({ type: ev, preventDefault() {}, stopPropagation() {}, ...payload }); },
+      click() { this.clicks = (this.clicks || 0) + 1; },
+      focus() {}, select() {}, contains: () => false,
+      matches() { return false; },
+      closest() { return null; },
+      querySelector(sel) {
+        if (sel === '[data-lk-site-select]') return { value: 'cambridge' };
+        if (sel === '[data-lk-news-select]') return { value: 'voa' };
+        return null;
+      },
+      querySelectorAll() { return []; },
+    };
+    return node;
+  };
+  const document = {
+    visibilityState: 'visible',
+    body: {
+      children: [],
+      classList: { add() {}, remove() {} },
+      appendChild(el) { this.children.push(el); return el; },
+      removeChild(el) { this.children = this.children.filter((x) => x !== el); },
+      querySelectorAll() { return []; },
+    },
+    activeElement: null,
+    addEventListener(ev, fn) { (docListeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+    querySelector() { return null; },
+    getElementById() { return null; },
+    createElement: makeNode,
+  };
+  const opened = [];
+  const window = {
+    document,
+    screenX: 0, screenY: 0, outerWidth: 1200, innerWidth: 1200, innerHeight: 800,
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1080 },
+    location: { hash: '#/vocab' },
+    addEventListener(ev, fn) { (winListeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+    open(url, name, features) {
+      opened.push({ url, name, features });
+      if (!openPopup) return null;
+      return { url, name, features, closed: false, focus() {}, close() { this.closed = true; } };
+    },
+    TA_CONTENT: null,
+  };
+  const navigator = { onLine: true, ...(clipboard ? { clipboard } : {}) };
+  const lsMap = new Map();
+  const localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k),
+  };
+  const ctx = vm.createContext({
+    window, document, localStorage, sessionStorage, navigator, location: window.location,
+    console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+  });
+  for (const f of FEATURE_FILES) vm.runInContext(read(f), ctx, { filename: f });
+  const TA = window.TA;
+  const state = TA.store.defaults();
+  TA.store.get = () => state;
+  TA.store.update = (fn) => fn(state);
+  const toasts = [];
+  TA.ui = { toast: (msg, opts) => { toasts.push({ msg, opts }); return () => {}; }, canSpeak: () => false, announce() {} };
+  TA.dict.ensureCore = () => Promise.resolve();
+  TA.dict.ensureLearner = () => Promise.resolve();
+  TA.dict.lookupCore = () => null;
+  TA.dict.lookupLearner = () => null;
+  const fireWin = (ev) => { for (const fn of winListeners[ev] || []) fn({ type: ev }); };
+  const fireDoc = (ev) => { for (const fn of docListeners[ev] || []) fn({ type: ev }); };
+  const clickAttr = (drawer, attr, extra = {}) => {
+    const btn = { dataset: { extWord: 'reimburse', newsWord: 'reimburse', ...extra } };
+    const hit = (sel) => (sel === `[${attr}]` ? btn : null);
+    drawer.dispatch('click', { detail: 1, target: { closest: hit } });
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  return { TA, state, toasts, ssMap, opened, document, fireWin, fireDoc, clickAttr, tick };
+}
+
+test('Track A2 #1: banner 1 chạm khi quay lại từ popup từ điển/báo, KHÔNG tự đọc clipboard, fallback file:// khi bị từ chối', async () => {
+  let clipReads = 0;
+  let clipText = 'reimburse\nverb\nUK /ˌriː.ɪmˈbɜːs/\nhoàn trả chi phí\nWe will reimburse your trip.';
+  let clipReject = false;
+  const clipboard = {
+    readText() {
+      clipReads += 1;
+      return clipReject ? Promise.reject(new Error('denied')) : Promise.resolve(clipText);
+    },
+    writeText() { return Promise.resolve(); },
+  };
+  const env = createInteractiveEnv({ clipboard });
+  await env.TA.lookup.openQuick('reimburse');
+  const drawer = env.document.body.children.at(-1);
+
+  // Mở popup từ điển Cambridge
+  env.clickAttr(drawer, 'data-lk-open-site');
+  assert.equal(env.opened.length, 1);
+  assert.equal(env.opened[0].name, 'nhip-dict');
+  assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
+
+  // Quay lại cửa sổ Nhịp → hiện banner gợi ý, TUYỆT ĐỐI KHÔNG đọc clipboard khi chưa bấm
+  env.fireWin('focus');
+  assert.equal(clipReads, 0, 'không được đọc clipboard âm thầm khi window focus');
+  assert.match(drawer.innerHTML, /lk-return-banner/);
+  assert.match(drawer.innerHTML, /Cambridge Anh–Việt/);
+  assert.match(drawer.innerHTML, /Dán &amp; điền ngay/);
+
+  // Bấm "Dán & điền ngay" → đọc clipboard theo thao tác người dùng, tách nghĩa & mở phần nháp
+  env.clickAttr(drawer, 'data-lk-banner-paste');
+  await env.tick();
+  assert.equal(clipReads, 1);
+  assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
+  assert.match(drawer.innerHTML, /data-lk-draft-details open/);
+  assert.match(drawer.innerHTML, /hoàn trả chi phí/);
+  assert.match(drawer.innerHTML, /\/ˌriː\.ɪmˈbɜːs\//);
+
+  // Mở nguồn báo VOA → quay lại qua visibilitychange → banner hiện nguồn VOA → bấm Dán mở khung dán báo
+  clipText = 'The company promised to reimburse travel costs promptly.';
+  env.clickAttr(drawer, 'data-lk-open-news');
+  env.document.visibilityState = 'visible';
+  env.fireDoc('visibilitychange');
+  assert.equal(clipReads, 1, 'không được đọc clipboard âm thầm khi visibilitychange');
+  assert.match(drawer.innerHTML, /VOA Learning English/);
+  env.clickAttr(drawer, 'data-lk-banner-paste');
+  await env.tick();
+  assert.equal(clipReads, 2);
+  assert.match(drawer.innerHTML, /lk-news-paste/);
+  assert.match(drawer.innerHTML, /The company promised to reimburse travel costs promptly\./);
+
+  // Từ chối quyền clipboard (hoặc file://) → mở textarea fallback kèm thông báo rõ ràng
+  clipReject = true;
+  env.clickAttr(drawer, 'data-lk-open-site');
+  env.fireWin('focus');
+  assert.match(drawer.innerHTML, /lk-return-banner/);
+  env.clickAttr(drawer, 'data-lk-banner-paste');
+  await env.tick();
+  assert.match(drawer.innerHTML, /lk-paste-box/);
+  assert.ok(env.toasts.some((t) => /Ctrl\+V/.test(t.msg)));
+
+  // Nút Ẩn tắt banner và không hiện lại ngay khi focus lại
+  env.clickAttr(drawer, 'data-lk-open-site');
+  env.fireWin('focus');
+  assert.match(drawer.innerHTML, /lk-return-banner/);
+  env.clickAttr(drawer, 'data-lk-banner-dismiss');
+  assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
+  env.fireWin('focus');
+  assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
+
+  // Đang Thi thật: không hiện banner
+  env.clickAttr(drawer, 'data-lk-open-site');
+  env.TA.router.isExamLocked = () => true;
+  env.fireWin('focus');
+  assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
+});
+
+test('Track A2 #2: lưu nháp theo từ trong sessionStorage, khôi phục sau F5, giới hạn LRU 20 từ, xoá khi Lưu/Thêm/Xoá nháp, chịu lỗi quota', async () => {
+  const ss = new Map();
+  const env1 = createInteractiveEnv({ sessionStore: ss });
+  await env1.TA.lookup.openQuick('Agenda');
+  const d1 = env1.document.body.children.at(-1);
+
+  // Gõ nghĩa & ví dụ nháp
+  d1.dispatch('input', { target: { dataset: { lkDraft: 'meaning' }, value: 'chương trình họp', hasAttribute: () => false } });
+  d1.dispatch('input', { target: { dataset: { lkDraft: 'example' }, value: 'We checked the agenda.', hasAttribute: () => false } });
+  env1.TA.lookup.close();
+
+  // Kiểm tra đã lưu vào sessionStorage với key chuẩn hoá chữ thường
+  const savedMap = JSON.parse(ss.get('nhip-toeic:lk-drafts'));
+  assert.equal(savedMap.agenda.draft.meaning, 'chương trình họp');
+
+  // Giả lập F5: context mới dùng chung sessionStorage
+  const env2 = createInteractiveEnv({ sessionStore: ss });
+  await env2.TA.lookup.openQuick('agenda');
+  const d2 = env2.document.body.children.at(-1);
+  assert.match(d2.innerHTML, /data-lk-draft-details open/);
+  assert.match(d2.innerHTML, /Đã khôi phục nháp/);
+  assert.match(d2.innerHTML, /chương trình họp/);
+  assert.match(d2.innerHTML, /We checked the agenda\./);
+  assert.match(d2.innerHTML, /data-lk-draft-clear/);
+
+  // Bấm "Xoá nháp" → xoá ngay khỏi UI và sessionStorage
+  env2.clickAttr(d2, 'data-lk-draft-clear');
+  assert.equal(ss.has('nhip-toeic:lk-drafts'), false);
+  assert.doesNotMatch(d2.innerHTML, /Đã khôi phục nháp/);
+
+  // Lưu rồi bấm Save thẻ → xoá nháp của từ đó
+  d2.dispatch('input', { target: { dataset: { lkDraft: 'meaning' }, value: 'lịch trình', hasAttribute: () => false } });
+  assert.equal(JSON.parse(ss.get('nhip-toeic:lk-drafts')).agenda.draft.meaning, 'lịch trình');
+  env2.clickAttr(d2, 'data-lk-save');
+  assert.equal(ss.has('nhip-toeic:lk-drafts'), false);
+
+  // Thêm vào thẻ đã có (doAppend) cũng xoá nháp
+  await env2.TA.lookup.openQuick('agenda');
+  const d3 = env2.document.body.children.at(-1);
+  d3.dispatch('input', { target: { dataset: { lkDraft: 'example' }, value: 'Added example sentence.', hasAttribute: () => false } });
+  assert.equal(Boolean(JSON.parse(ss.get('nhip-toeic:lk-drafts')).agenda), true);
+  env2.clickAttr(d3, 'data-lk-append');
+  assert.equal(ss.has('nhip-toeic:lk-drafts'), false);
+
+  // Giới hạn LRU 20 từ: lưu 25 từ → chỉ giữ 20; truy cập lại w1 trước khi lưu w21 → w1 được giữ, w2 bị đẩy ra
+  const D = env2.TA.lookup.drafts;
+  for (let i = 1; i <= 20; i += 1) D.save(`word${i}`, { draft: { meaning: `m${i}`, dirty: true } });
+  assert.equal(Object.keys(JSON.parse(ss.get('nhip-toeic:lk-drafts'))).length, 20);
+  // Chạm lại word1 để đưa lên mới nhất
+  assert.equal(D.load('word1').draft.meaning, 'm1');
+  D.save('word21', { draft: { meaning: 'm21', dirty: true } });
+  const afterCap = JSON.parse(ss.get('nhip-toeic:lk-drafts'));
+  assert.equal(Object.keys(afterCap).length, 20);
+  assert.ok(afterCap.word1, 'word1 mới chạm lại phải được giữ');
+  assert.equal(afterCap.word2, undefined, 'word2 cũ nhất phải bị loại theo LRU');
+  assert.ok(afterCap.word21, 'word21 mới lưu phải được giữ');
+
+  // sessionStorage lỗi/bị chặn (file:// hoặc quota) không làm vỡ app
+  const broken = createInteractiveEnv({ brokenSession: true });
+  await assert.doesNotReject(() => broken.TA.lookup.openQuick('budget'));
+  assert.equal(broken.TA.lookup.drafts.save('budget', { draft: { meaning: 'ngân sách', dirty: true } }), true);
+  assert.equal(broken.TA.lookup.drafts.load('budget').draft.meaning, 'ngân sách');
+});
+
+test('Track A2 #3: UX mất handle popup sau F5 — hiện Chép nhanh + Mở lại, không hiện nút đóng gây hiểu lầm', async () => {
+  const ss = new Map();
+  const clipboard = { writeText: () => Promise.resolve(), readText: () => Promise.resolve('') };
+  const env1 = createInteractiveEnv({ sessionStore: ss, clipboard });
+  await env1.TA.lookup.openQuick('budget');
+  const d1 = env1.document.body.children.at(-1);
+
+  // Khi popup đang sống → hiện "Chép nhanh & đóng", không hiện "Mở lại"
+  env1.clickAttr(d1, 'data-lk-open-site');
+  assert.equal(env1.TA.mw.hasLivePopup(), true);
+  assert.match(d1.innerHTML, /Chép nhanh &amp; đóng|Chép nhanh & đóng/);
+  assert.doesNotMatch(d1.innerHTML, /data-lk-reopen-popup/);
+
+  // Giả lập F5: mất handle popupWin nhưng vẫn còn sessionStorage
+  const env2 = createInteractiveEnv({ sessionStore: ss, clipboard });
+  await env2.TA.lookup.openQuick('budget');
+  const d2 = env2.document.body.children.at(-1);
+  assert.equal(env2.TA.mw.hasLivePopup(), false);
+  assert.match(d2.innerHTML, /<span>Chép nhanh<\/span>/);
+  assert.doesNotMatch(d2.innerHTML, /Chép nhanh &amp; đóng|Chép nhanh & đóng/);
+  assert.match(d2.innerHTML, /data-lk-reopen-popup/);
+
+  // Bấm "Chép nhanh" khi mất handle → chép sạch, KHÔNG hiện toast lỗi "Không còn liên kết..."
+  env2.toasts.length = 0;
+  env2.clickAttr(d2, 'data-lk-copy-close');
+  await env2.tick();
+  assert.ok(env2.toasts.some((t) => /Đã chép nhanh vào bảng nhớ tạm/.test(t.msg)));
+  assert.ok(!env2.toasts.some((t) => /Không còn liên kết/.test(t.msg)));
+
+  // Bấm "Mở lại" → mở lại đúng site đã lưu trong nhip-dict và nút trở lại "Chép nhanh & đóng"
+  env2.clickAttr(d2, 'data-lk-reopen-popup');
+  assert.equal(env2.opened.length, 1);
+  assert.equal(env2.opened[0].name, 'nhip-dict');
+  assert.match(env2.opened[0].url, /cambridge\.org/);
+  assert.match(d2.innerHTML, /Chép nhanh &amp; đóng|Chép nhanh & đóng/);
+});
