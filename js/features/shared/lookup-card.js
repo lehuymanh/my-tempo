@@ -618,6 +618,9 @@
     const savedKeyWord = (s.picked && s.picked.word) || data.head;
     s.saved = rec;
     s.savedSnapshot = savedSnap;
+    s.draftRestored = false;
+    s.pasteBox = false;
+    s.newsPasteOpen = false;
     // Chỉ xoá sessionStorage ngay khi lưu; giữ s.draft trong bộ nhớ để Hoàn tác / Enter-bỏ-lưu khôi phục đủ IPA, ví dụ
     clearWordDraft(data.head);
     clearWordDraft(s.picked && s.picked.word);
@@ -942,14 +945,14 @@
         }).catch(() => {
           if (st !== mine) return;
           if (b.kind === 'news') {
-            finishNews((mine.newsDraft && mine.newsDraft.text) || '');
+            finishNews('');
             toast('Không đọc tự động được bảng nhớ tạm — hãy bấm Ctrl+V vào ô đoạn báo.', { type: 'info' });
           } else {
             finishDictFallback();
           }
         });
       } else if (b.kind === 'news') {
-        finishNews((mine.newsDraft && mine.newsDraft.text) || '');
+        finishNews('');
         toast('Không đọc tự động được bảng nhớ tạm — hãy bấm Ctrl+V vào ô đoạn báo.', { type: 'info' });
       } else {
         finishDictFallback();

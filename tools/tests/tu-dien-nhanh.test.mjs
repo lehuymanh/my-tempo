@@ -715,6 +715,36 @@ test('Hồi quy cross-review #48 (M1, M2, M3, M4, S1–S5): parseDictPaste 0 tr�
   assert.match(d.innerHTML, /VOA Learning/, 'S1: cập nhật outlet theo nguồn banner mới');
   assert.doesNotMatch(d.innerHTML, /https:\/\/bbc\.co\.uk\/old/, 'S1: xoá url cũ khi dán đoạn báo mới từ nguồn khác');
 
+  // M2 fallback (clipboard bị từ chối & không có navigator.clipboard trên file://): giữ nguyên text, outlet, url đang gõ
+  const rejEnv = createInteractiveEnv({
+    clipboard: { readText: () => Promise.reject(new Error('denied')), writeText: () => Promise.resolve() },
+  });
+  await rejEnv.TA.lookup.openQuick('agenda');
+  const dr = rejEnv.document.body.children.at(-1);
+  dr.dispatch('input', { target: { dataset: { lkNewsField: 'text' }, value: 'Keep   this exact text.', hasAttribute: () => false } });
+  dr.dispatch('input', { target: { dataset: { lkNewsField: 'outlet' }, value: 'Guardian Custom', hasAttribute: () => false } });
+  dr.dispatch('input', { target: { dataset: { lkNewsField: 'url' }, value: 'https://www.theguardian.com/keep', hasAttribute: () => false } });
+  rejEnv.clickAttr(dr, 'data-lk-open-news');
+  rejEnv.fireWin('focus');
+  rejEnv.clickAttr(dr, 'data-lk-banner-paste');
+  await rejEnv.tick();
+  assert.match(dr.innerHTML, /Keep   this exact text\./, 'M2 catch: không nén/sửa text đang gõ');
+  assert.match(dr.innerHTML, /Guardian Custom/, 'M2 catch: giữ nguyên outlet đang gõ');
+  assert.match(dr.innerHTML, /https:\/\/www\.theguardian\.com\/keep/, 'M2 catch: giữ nguyên url đang gõ');
+
+  const noClipEnv = createInteractiveEnv({ clipboard: null });
+  await noClipEnv.TA.lookup.openQuick('agenda');
+  const dn = noClipEnv.document.body.children.at(-1);
+  dn.dispatch('input', { target: { dataset: { lkNewsField: 'text' }, value: 'File mode   draft.', hasAttribute: () => false } });
+  dn.dispatch('input', { target: { dataset: { lkNewsField: 'outlet' }, value: 'BBC News', hasAttribute: () => false } });
+  dn.dispatch('input', { target: { dataset: { lkNewsField: 'url' }, value: 'https://bbc.co.uk/file', hasAttribute: () => false } });
+  noClipEnv.clickAttr(dn, 'data-lk-open-news');
+  noClipEnv.fireWin('focus');
+  noClipEnv.clickAttr(dn, 'data-lk-banner-paste');
+  assert.match(dn.innerHTML, /File mode   draft\./, 'M2 no-clipboard: không nén/sửa text đang gõ');
+  assert.match(dn.innerHTML, /BBC News/, 'M2 no-clipboard: giữ nguyên outlet đang gõ');
+  assert.match(dn.innerHTML, /https:\/\/bbc\.co\.uk\/file/, 'M2 no-clipboard: giữ nguyên url đang gõ');
+
   // M3: từ chia dạng (picked='reimbursed', model.head='reimburse') vẫn khôi phục được nháp khi mở lại 'reimbursed'
   const ssInf = new Map();
   const infEnv1 = createInteractiveEnv({ sessionStore: ssInf });
