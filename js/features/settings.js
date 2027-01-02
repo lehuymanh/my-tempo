@@ -329,6 +329,20 @@
    * Cài đặt → Từ điển: settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
    * Nhip.cmd (máy chủ gọi Wiktionary, Datamuse); tự tra chỉ dùng lõi trên máy, trừ khi bật cả tra trực tuyến.
    */
+  let newsStatusState = { loaded: false, loading: false, data: null, error: '' };
+
+  function newsStatusBody() {
+    if (newsStatusState.loading && !newsStatusState.loaded) return html`<p class="field__hint">Đang kiểm tra trạng thái nguồn báo…</p>`;
+    if (newsStatusState.error) return html`<p class="field__hint" role="status">${newsStatusState.error}</p>`;
+    const d = newsStatusState.data;
+    if (!d) return '';
+    const srcs = Array.isArray(d.sources) ? d.sources : [];
+    return html`<p class="field__hint">
+      <strong>Khoá The Guardian:</strong> ${d.guardianKey ? 'Đã phát hiện (.guardian-key)' : 'Chưa có (tuỳ chọn — đặt tệp .guardian-key trong du-lieu/ để tra thêm Guardian; chỉ xem, không lưu).'}
+    </p>
+    ${srcs.length ? html`<ul class="dict-news-list">${srcs.map((s) => html`<li><span>${s.label}</span> <span class="muted">· ${s.license}${s.needsKey ? (d.guardianKey ? ' · có khoá' : ' · cần khoá') : ''}</span></li>`)}</ul>` : ''}`;
+  }
+
   function dictSection(state) {
     const di = state.settings.dict || {};
     return html`<section class="settings-section" id="tu-dien">
@@ -347,6 +361,10 @@
           <label class="check"><input type="checkbox" data-dict-opt="online" aria-describedby="dict-online-note"${attr('checked', di.online)}> Tra trực tuyến mỗi lần tra từ điển</label>
           <p class="field__hint" id="dict-online-note">Thêm nghĩa, ví dụ, phiên âm và cụm từ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, câu trích từ văn bản chính phủ Anh (GOV.UK). Cần có mạng; chỉ từ tiếng Anh đang tra được gửi đi, kết quả lưu trên máy 180 ngày. Tắt thì vẫn bấm được “Tra trực tuyến” cho từng từ.</p>
         </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, GOV.UK) chỉ có khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`}
+        ${TA.storage.mode === 'server' ? html`<div class="dict-news-status" data-news-status>
+          <span class="field__label">Nguồn báo chí &amp; dịch nhanh trong ngăn “Tra nhanh”</span>
+          <div data-news-status-body>${newsStatusBody()}</div>
+        </div>` : ''}
       </div>
     </section>`;
   }
@@ -1093,7 +1111,29 @@
         cloudSync.loaded = true;
         redrawCloud();
       };
-      if (TA.storage.mode === 'server') loadCloudSync();
+      const newsStatusBodyEl = root.querySelector('[data-news-status-body]');
+      const loadNewsStatus = async () => {
+        if (!newsStatusBodyEl) return;
+        newsStatusState.loading = true;
+        newsStatusState.error = '';
+        if (newsStatusBodyEl.isConnected) newsStatusBodyEl.innerHTML = String(newsStatusBody());
+        try {
+          const r = await fetch('/api/news/status', { credentials: 'same-origin' });
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && typeof j === 'object') {
+            newsStatusState.data = j;
+            newsStatusState.loaded = true;
+          } else {
+            newsStatusState.error = 'Không đọc được trạng thái nguồn báo.';
+          }
+        } catch {
+          newsStatusState.error = 'Không kết nối được máy chủ để kiểm tra nguồn báo.';
+        } finally {
+          newsStatusState.loading = false;
+          if (newsStatusBodyEl.isConnected) newsStatusBodyEl.innerHTML = String(newsStatusBody());
+        }
+      };
+      if (TA.storage.mode === 'server') { loadCloudSync(); loadNewsStatus(); }
 
       ctx.on('input', '[data-cloud-dir]', (e, el) => { cloudSync.dirDraft = el.value; });
       ctx.on('change', '[data-cloud-auto]', (e, el) => { cloudSync.autoDraft = el.checked; });

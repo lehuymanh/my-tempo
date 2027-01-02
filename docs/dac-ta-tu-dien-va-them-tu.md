@@ -726,6 +726,21 @@ Các mục đánh dấu `[CHỐT THÊM]`: thời điểm tính và đệm IPA (2
 
 ---
 
+## 9. Bổ sung Track B: Từ điển Anh–Việt offline, `/api/news`, `/api/translate`
+
+- **`data/tu-dien-vi.js`** (nạp lười qua `TA.dict.ensureVi()`, phục vụ trong `PUBLIC` của `tools/lib/public.mjs`, không nhúng tĩnh trong `index.html`):
+  - Nguồn nghĩa Việt: Wiktionary tiếng Anh qua kaikki.org (**CC BY-SA 4.0**); nguồn câu song ngữ: **Tatoeba (CC BY 2.0 FR)** kèm `credit` và `url` từng câu.
+  - Khi giao diện nhận được `dict:vi` trên `TA.bus`, ô tra tự vẽ lại để hiện nghĩa Việt và câu Tatoeba (chạy cả `file://` lẫn chế độ máy chủ; thiếu tệp thì bỏ qua gọn).
+  - Khi kết quả trực tuyến Wiktionary đã có nghĩa tiếng Việt thì truyền `vi = null` vào `TA.dict.lookupCore(...)` để tránh lặp. Khi chỉ có bản offline thì truyền `{ looseVi: core.looseVi }` vào `TA.dictRank.buildView(...)`.
+  - Nghĩa suy ngược (`reverse: true`) mang nhãn nhẹ `suy ngược`. Câu Tatoeba trùng nguyên văn với ví dụ biên soạn `nhip-toeic` được loại bỏ.
+- **`/api/news` & `/api/news/status`** (chỉ chế độ máy chủ, không gọi nền, không hiện trên `file://` hay khi Thi thật):
+  - Nút **“Tải câu báo thật”** trong tab **Ví dụ thật** kèm bộ chọn nguồn (`Tất cả | VOA | Global Voices | Wikinews | Guardian`). Chỉ gọi `GET /api/news?w=<từ>&src=<nguồn>&online=1` khi người học bấm.
+  - Khoá cá nhân The Guardian đặt tại `du-lieu/.guardian-key` (hoặc `.guardian-key.txt`); trạng thái hiển thị chỉ đọc ở **Cài đặt → Từ điển** qua `GET /api/news/status`.
+  - Với mục có `ephemeral: true` (The Guardian): **ẩn** nút *“Dùng làm ví dụ”* và mọi nút dịch — chỉ hiển thị đọc tại chỗ kèm liên kết gốc (`TA.util.safeUrl`).
+- **`/api/translate`** (MyMemory, chỉ chế độ máy chủ, chỉ gọi khi bấm, ≤ 500 byte UTF-8):
+  - Nút **“Dịch nhanh (gợi ý máy)”** trong ô nháp nghĩa của ngăn **Tra nhanh**. Kết quả luôn mang nhãn **“Gợi ý dịch máy (MyMemory)”** kèm nút **“Điền vào ô nghĩa”** (không tự lưu, không gắn nhãn nội dung lớp).
+  - Báo rõ bằng tiếng Việt khi gặp `429` (hết lượt miễn phí hôm nay), `403 online-off` hoặc lỗi mạng.
+
 ## Phụ lục A. Tệp nghiên cứu đã dùng
 
 Nằm trong `.tmp/nghien-cuu-tu-dien/` (bị `clean` xoá): `01` từ điển Anh uy tín, `02` nguồn mở Anh–Việt, `03` ví dụ báo và lọc câu, `04` thiết kế lại UX, `05` bản chốt kiến trúc. Muốn giữ lâu dài thì chuyển vào `docs/luu-tru/` khi người học đồng ý.

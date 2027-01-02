@@ -113,7 +113,7 @@
   /** Một nghĩa trong danh sách: nghĩa chỉ có tiếng Anh mang nhãn "tiếng Anh" (cạnh nguồn, để không nhầm với nghĩa tiếng Việt). */
   function senseLine(s) {
     const { text, en } = senseOf(s);
-    return html`${en ? html`<span class="dict-lang">tiếng Anh</span> ` : ''}<span lang="${en ? 'en' : 'vi'}">${text}</span> ${srcTag(s.source)}`;
+    return html`${en ? html`<span class="dict-lang">tiếng Anh</span> ` : ''}<span lang="${en ? 'en' : 'vi'}">${text}</span>${s.reverse ? html` <span class="dict-lang dict-lang--soft" title="Suy ngược từ mục từ tiếng Việt có chú nghĩa đúng bằng từ này">suy ngược</span>` : ''} ${srcTag(s.source)}`;
   }
 
   /** "records (số nhiều) · recorded (quá khứ) …" của khối dict.forms. */
@@ -137,7 +137,10 @@
       })}</ul>`));
     }
     if (d.examples) {
-      rows.push(row('Ví dụ', html`<ul class="dict-list">${d.examples.map((x) => html`<li><span lang="en">${x.en}</span>${x.vi ? html` <span class="muted">${x.vi}</span>` : ''} ${srcTag(x.source)}</li>`)}</ul>`));
+      rows.push(row('Ví dụ', html`<ul class="dict-list">${d.examples.map((x) => {
+        const safe = x.url ? U.safeUrl(x.url) : '#';
+        return html`<li><span lang="en">${x.en}</span>${x.vi ? html` <span class="muted">${x.vi}</span>` : ''} ${srcTag(x.source)}${x.credit ? html` <span class="dict-aside">${x.credit}${x.license ? ` · ${x.license}` : ''}</span>` : ''}${x.url && safe !== '#' ? html` <a class="xs" href="${safe}" target="_blank" rel="noopener noreferrer">Nguồn</a>` : ''}</li>`;
+      })}</ul>`));
     }
     if (d.level && V.levelText(d.level)) rows.push(row('Mức độ', html`${V.levelTitle(d.level)}`));
     return rows.length ? html`<dl class="dict-facts">${rows}</dl>` : '';

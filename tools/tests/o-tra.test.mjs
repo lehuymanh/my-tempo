@@ -41,7 +41,7 @@ function fakeDoc() {
     };
   };
   return {
-    body, activeElement: null, createElement: element,
+    head: { children: [], appendChild(el) { this.children.push(el); } }, body, activeElement: null, createElement: element,
     documentElement: { setAttribute() {}, removeAttribute() {}, classList: { remove() {}, contains: () => false } },
     querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
     addEventListener() {}, removeEventListener() {},
