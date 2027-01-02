@@ -18,9 +18,9 @@ export const TYPES = {
 };
 
 // Chỉ các phần này của dự án được phục vụ (không lộ du-lieu/, tools/, content/sessions/, .git/, .claude/…)
-// data/tu-dien-loi.js: lõi từ điển offline, trang chèn <script> khi mở panel từ lần đầu (TA.dict.ensureCore)
+// data/tu-dien-loi.js, data/tu-dien-vi.js: lõi từ điển Anh–Anh và Anh–Việt offline, trang chèn <script> khi cần (TA.dict.ensureCore / ensureVi)
 // docs/mau/de-thi.csv|xlsx: bảng mẫu để tải về soạn đề (trang Tạo đề thi thử, bước 2); không có tệp nào khác của docs/mau/
-export const PUBLIC = [/^index\.html$/, /^assets\//, /^huong-dan\.html$/, /^css\//, /^js\//, /^data\/content\.js$/, /^data\/tu-dien-loi\.js$/, /^data\/tu-dien-hoc-tap\.js$/, /^tai-lieu\//, /^content\/examples\//, /^docs\/[^/]+\.html$/, /^docs\/mau\/de-thi\.(?:csv|xlsx)$/, /^favicon\.ico$/];
+export const PUBLIC = [/^index\.html$/, /^assets\//, /^huong-dan\.html$/, /^css\//, /^js\//, /^data\/content\.js$/, /^data\/tu-dien-loi\.js$/, /^data\/tu-dien-vi\.js$/, /^data\/tu-dien-hoc-tap\.js$/, /^tai-lieu\//, /^content\/examples\//, /^docs\/[^/]+\.html$/, /^docs\/mau\/de-thi\.(?:csv|xlsx)$/, /^favicon\.ico$/];
 
 /** Kiểm đường dẫn tương đối đã giải mã %; chặn "..", ".", tệp ẩn, "\", ":" (NTFS ADS/ổ đĩa), \0. */
 export function isPublicPath(rel) {

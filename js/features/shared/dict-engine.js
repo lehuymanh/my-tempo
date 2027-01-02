@@ -110,6 +110,13 @@
 
   const sameText = (a, b) => U.fold(clean(a)) === U.fold(clean(b));
 
+  /** true khi view trực tuyến đã có nghĩa tiếng Việt từ Wiktionary (để không lặp với bản Anh–Việt offline). */
+  function hasOnlineWiktVi(view) {
+    if (!view || typeof view !== 'object') return false;
+    return arr(view.senses).some((s) => s && s.vi && (s.viSource === 'wiktionary' || s.viSource === 'vi-wiktionary'))
+      || arr(view.looseVi).some((s) => s && s.vi && (s.source === 'wiktionary' || s.source === 'vi-wiktionary'));
+  }
+
   /**
    * Gom mọi nguồn thành mô hình hiển thị: thẻ đã có → bài học → Nhịp TOEIC → Từ điển Hình ảnh → view từ điển.
    * senses: nghĩa mặc định; rest: nghĩa chỉ có tiếng Anh của từ loại đã có nghĩa Việt (mở bằng "Xem thêm").
@@ -117,7 +124,9 @@
   function build(state, word, { sessionId = null, pos = '', core = null, learner = null, vd = null, content = null, view = null, sessionEx = null } = {}) {
     const head = headOf(word, core || (view && view.lemma && view.lemma !== word.toLowerCase() ? { via: 'form', lemma: view.lemma } : null));
     const card = state ? TA.vocab.findDuplicate(state, word) || (head !== word ? TA.vocab.findDuplicate(state, head) : null) : null;
-    const v = view || (core ? rank().buildView({ core, word: head, pos, online: 'none' }) : null);
+    const hasWebVi = hasOnlineWiktVi(view);
+    const offlineVi = !hasWebVi && core && arr(core.looseVi).length ? { looseVi: core.looseVi } : null;
+    const v = view || (core ? rank().buildView({ core, vi: offlineVi, word: head, pos, online: 'none' }) : null);
     const mine = [], local = [], web = [];
     const make = (x) => ({ pos: '', tag: '', labels: [], en: '', enSource: '', viSource: '', example: null, ipa: '', ...x, vi: clean(x.vi), en: clean(x.en) });
     const push = (list, x) => {
@@ -150,13 +159,42 @@
       const names = [...new Set([s.vi && s.viSource, s.en && s.enSource].filter(Boolean).map(srcName))];
       push(web, { ...s, label: names.join(' · '), src: 'view' });
     }
+    const leftoverCoreVi = [];
+    if (!hasWebVi && view && core) {
+      for (const cs of arr(core.senses)) {
+        const cvi = clean(cs && cs.vi);
+        if (!cvi) continue;
+        const csrc = cs.viSource || 'wiktionary';
+        const match = web.find((o) => !o.vi && (!o.pos || !cs.pos || o.pos === cs.pos) && o.en && cs.en && sameText(o.en, cs.en));
+        if (match) {
+          match.vi = cvi;
+          match.viSource = csrc;
+          match.label = [...new Set([csrc, match.enSource].filter(Boolean).map(srcName))].join(' · ');
+        } else {
+          leftoverCoreVi.push({ pos: cs.pos || '', vi: cvi, source: csrc });
+        }
+      }
+    }
     // Thẻ không ghi từ loại, hoặc nghĩa không rõ từ loại, coi như đã có (luật sameWord)
     const open = [...local, ...web].filter((s) => !mine.some((m) => TA.vocab.sameWord({ word: head, pos: m.pos }, { word: head, pos: s.pos })));
     const hasVi = (s) => open.some((o) => o.vi && (!o.pos || !s.pos || TA.vocab.normPos(o.pos) === TA.vocab.normPos(s.pos)));
     const senses = [...mine, ...open.filter((s) => s.vi || !hasVi(s))];
     const rest = open.filter((s) => !s.vi && hasVi(s));
 
-    const loose = arr(v && v.looseVi).filter((l) => ![...senses, ...rest].some((s) => sameText(s.vi, l.vi))).slice(0, limits().sensesMax);
+    const revKeys = new Set(arr(core && core.looseVi).filter((x) => x && x.reverse).map((x) => `${x.pos || ''}|${U.fold(clean(x.vi))}`));
+    const loosePool = [...arr(v && v.looseVi)];
+    if (!hasWebVi && view && core && (leftoverCoreVi.length || arr(core.looseVi).length)) {
+      for (const l of [...leftoverCoreVi, ...arr(core.looseVi)]) {
+        if (!l || !l.vi) continue;
+        if (!loosePool.some((o) => sameText(o.vi, l.vi) && (!o.pos || !l.pos || o.pos === l.pos))) {
+          loosePool.push({ pos: l.pos || '', vi: l.vi, source: l.source || l.viSource || 'wiktionary', ...(l.reverse ? { reverse: true } : {}) });
+        }
+      }
+    }
+    const loose = loosePool
+      .filter((l) => ![...senses, ...rest].some((s) => sameText(s.vi, l.vi)))
+      .slice(0, limits().sensesMax)
+      .map((l) => (l.reverse || revKeys.has(`${l.pos || ''}|${U.fold(clean(l.vi))}`) ? { ...l, reverse: true } : l));
     const tabs = [...new Set([pos, ...[...senses, ...rest, ...loose].map((s) => s.pos)].filter(Boolean))]
       .filter((p) => [...senses, ...rest, ...loose].some((s) => s.pos === p)).slice(0, limits().tabsMax);
 
@@ -396,7 +434,7 @@
         ${rest > 0 ? html`<button type="button" class="link-btn" data-de-more>Xem thêm (${rest} nghĩa)</button>` : ''}
         ${loose.length ? html`<div class="de-loose"><p class="de-label">Nghĩa Việt chưa khớp</p><ul>${loose.map((l) => {
           const i = model.loose.indexOf(l);
-          return html`<li><span lang="vi">${l.vi}</span> <span class="dict-src">${srcName(l.source)}</span> <button type="button" class="link-btn" data-de-loose="${i}" aria-pressed="${ui.loose === i}">Dùng</button></li>`;
+          return html`<li><span lang="vi">${l.vi}</span>${l.reverse ? html` <span class="dict-lang dict-lang--soft" title="Suy ngược từ mục từ tiếng Việt có chú nghĩa đúng bằng từ này">suy ngược</span>` : ''} <span class="dict-src">${srcName(l.source)}</span> <button type="button" class="link-btn" data-de-loose="${i}" aria-pressed="${ui.loose === i}">Dùng</button></li>`;
         })}</ul></div>` : ''}`;
     }
 
@@ -633,6 +671,6 @@
 
   TA.dictEngine = {
     UKW_LABEL, GOV_LABEL, GOV_CREDIT, MW_POS,
-    planFill, applyFill, undoFill, planSave, build, cardDict, ipaFor, accent, headOf, outletOf, pasteProblem, panel, entry,
+    hasOnlineWiktVi, planFill, applyFill, undoFill, planSave, build, cardDict, ipaFor, accent, headOf, outletOf, pasteProblem, panel, entry,
   };
 })(window.TA);

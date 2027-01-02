@@ -2,7 +2,7 @@
 (function (TA) {
   'use strict';
 
-  const { html } = TA.h;
+  const { html, attr } = TA.h;
   const E = TA.dictEngine;
   const UNDO_MS = 8000;
   const DRAFT_KEY = 'nhip-toeic:lk-drafts';
@@ -18,7 +18,26 @@
   const nextDraftAt = () => { const now = Date.now(); lastDraftAt = now > lastDraftAt ? now : lastDraftAt + 1; return lastDraftAt; };
 
   const locked = () => !!((TA.router && TA.router.isExamLocked && TA.router.isExamLocked()) || (TA.mw && TA.mw.locked && TA.mw.locked()));
+  const serverMode = () => !!(TA.storage && TA.storage.mode === 'server');
+  const NEWS_API_TIMEOUT_MS = 20000;
+  const MT_TIMEOUT_MS = 15000;
+  const MT_MAX_BYTES = 500;
+  const NEWS_API_SOURCES = [
+    ['all', 'Tất cả'],
+    ['voa', 'VOA'],
+    ['globalvoices', 'Global Voices'],
+    ['wikinews', 'Wikinews'],
+    ['guardian', 'Guardian'],
+  ];
+  const NEWS_SRC_NAMES = { voa: 'VOA', globalvoices: 'Global Voices', wikinews: 'Wikinews', guardian: 'The Guardian' };
   const clean = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  function utf8Bytes(str) {
+    const s = String(str || '');
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(s).length;
+    let n = 0;
+    for (const ch of s) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
+    return n;
+  }
   const draftKey = (word) => clean(word).toLowerCase();
 
   // ---------- Lưu nháp theo từ (sessionStorage, LRU tối đa 20 từ) ----------
@@ -249,6 +268,22 @@
     for (const s of (learner && learner.senses) || []) {
       for (const ex of s.examples || []) push({ en: ex.en, vi: ex.vi || '', outlet: 'Nhịp TOEIC (song ngữ)', license: 'Biên soạn gốc', kind: 'learner', url: '' });
     }
+    const viEx = data && data.core && Array.isArray(data.core.viExamples)
+      ? data.core.viExamples
+      : (TA.dict && TA.dict.lookupVi ? ((TA.dict.lookupVi(data.head) || {}).examples || []) : []);
+    for (const ex of viEx) {
+      push({
+        en: ex.en,
+        vi: ex.vi || '',
+        outlet: 'Tatoeba (song ngữ)',
+        license: ex.license || 'CC BY 2.0 FR',
+        licenseUrl: ex.licenseUrl || '',
+        credit: ex.credit || '',
+        url: ex.url || '',
+        viUrl: ex.viUrl || '',
+        kind: 'tatoeba',
+      });
+    }
     for (const c of (data.card && Array.isArray(data.card.contexts) ? data.card.contexts : [])) {
       const src = c.source || {};
       push({ en: c.sentence, vi: c.translation || '', outlet: src.outlet || (src.kind === 'press' ? 'Bài báo (bạn dán)' : 'Ngữ cảnh đã lưu'), date: src.published || c.at || '', license: src.license || (src.origin === 'pasted' ? 'Người học dán' : ''), kind: src.kind || 'context', url: src.url || '' });
@@ -260,7 +295,25 @@
         push({ en: hit.text, vi: '', outlet: hit.exTitle || 'Bài tập đã làm', date: hit.part ? `Part ${hit.part}` : '', license: 'Bài tập trong sổ', kind: 'exercise', url: '' });
       }
     }
-    return out.slice(0, 8);
+    return out.slice(0, 12);
+  }
+
+  /** Gộp ví dụ tự dán, câu báo từ /api/news và ví dụ offline (giữ thứ tự, lọc câu trùng hệt). */
+  function allExcerpts(s, state, data) {
+    const out = [];
+    const seen = new Set();
+    const push = (it) => {
+      const en = clean(it && it.en);
+      if (!en) return;
+      const k = en.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ ...it, en });
+    };
+    for (const it of (s && s.localExcerpts) || []) push(it);
+    for (const it of (s && s.newsItems) || []) push(it);
+    for (const it of gatherExcerpts(state, data)) push(it);
+    return out.slice(0, 20);
   }
 
   /** Giá trị đang chọn/sửa để Lưu, Thêm vào thẻ đã có, hoặc Chép nhanh. KHÔNG đổ sense.en vào ô nghĩa Việt. */
@@ -355,9 +408,20 @@
             <input class="input input--sm" data-lk-draft="ipa" lang="en" autocomplete="off" value="${qv.ipa}" placeholder="/…/">
           </label>
         </div>
-        <label class="lk__field"><span>Nghĩa (Việt)</span>
-          <input class="input input--sm" data-lk-draft="meaning" autocomplete="off" value="${qv.meaning}" placeholder="${qv.enDef ? 'Để trống → lưu nghĩa tiếng Anh' : 'Nghĩa tiếng Việt ngắn gọn'}">
-        </label>
+        <div class="lk-mt-head">
+          <label class="lk__field"><span>Nghĩa (Việt)</span>
+            <input class="input input--sm" data-lk-draft="meaning" autocomplete="off" value="${qv.meaning}" placeholder="${qv.enDef ? 'Để trống → lưu nghĩa tiếng Anh' : 'Nghĩa tiếng Việt ngắn gọn'}">
+          </label>
+          ${serverMode() && !locked() ? html`<div class="lk-mt-actions">
+            <button type="button" class="btn btn--ghost btn--sm${s.mtLoading ? ' is-loading' : ''}" data-lk-mt-fetch aria-disabled="${!!s.mtLoading}" title="Gửi từ đang tra tới MyMemory khi bạn bấm">${s.mtLoading ? 'Đang dịch…' : 'Dịch nhanh (gợi ý máy)'}</button>
+          </div>` : ''}
+        </div>
+        ${serverMode() && !locked() && s.mtError ? html`<p class="lk__note lk-mt-err" role="alert">${s.mtError}</p>` : ''}
+        ${serverMode() && !locked() && s.mtResult ? html`<div class="lk-mt-box" role="status">
+          <span class="chip chip--outline lk-mt-badge">${s.mtResult.label || 'Gợi ý dịch máy (MyMemory)'}</span>
+          <span class="lk-mt-text" lang="vi">${s.mtResult.vi}</span>
+          <button type="button" class="btn btn--sm" data-lk-mt-apply>Điền vào ô nghĩa</button>
+        </div>` : ''}
         ${!qv.meaning && qv.enDef ? html`<p class="lk__note" lang="en">Định nghĩa tiếng Anh (<code>meaningLang: en</code>): ${qv.enDef}</p>` : ''}
         <label class="lk__field"><span>Ví dụ</span>
           <textarea class="input input--sm" rows="2" data-lk-draft="example" lang="en" placeholder="Câu ví dụ chứa từ">${qv.example}</textarea>
@@ -390,6 +454,21 @@
         <button type="button" class="btn btn--sm" data-lk-open-news data-news-word="${head}" title="Chỉ mở đúng 1 cửa sổ nhỏ cạnh app (nhip-dict) để tìm “${head}” trên ${curInfo.name || 'báo'}">${TA.icon('link', { size: 14 })}<span>Mở</span></button>
         <button type="button" class="btn btn--ghost btn--sm" data-lk-news-paste-toggle aria-expanded="${!!s.newsPasteOpen}" title="Dán đoạn báo hay bạn vừa chép để đọc &amp; lưu làm ví dụ (nhãn: nguoi-hoc)">${TA.icon('clipboard', { size: 14 })}<span>Dán đoạn báo</span></button>
       </div>
+      ${serverMode() && !locked() ? html`<div class="lk-news-api" role="group" aria-label="Tải câu báo thật qua máy chủ">
+        <div class="lk-news-bar__row">
+          <label class="sr-only" for="lk-news-api-src">Chọn nguồn tải câu báo</label>
+          <select class="input input--sm lk-news-select" id="lk-news-api-src" data-lk-news-api-src title="Nguồn câu báo thật">
+            ${NEWS_API_SOURCES.map(([id, label]) => html`<option value="${id}"${id === (s.newsApiSrc || 'all') ? ' selected' : ''}>${label}</option>`)}
+          </select>
+          <button type="button" class="btn btn--sm${s.newsLoading ? ' is-loading' : ''}" data-lk-news-fetch aria-disabled="${!!s.newsLoading}">${s.newsLoading ? 'Đang tải…' : 'Tải câu báo thật'}</button>
+          ${s.newsLoading ? html`<button type="button" class="link-btn" data-lk-news-cancel-fetch>Huỷ</button>` : ''}
+        </div>
+        ${s.newsLoading ? html`<p class="lk__note" role="status">Đang tải câu báo thật (lần đầu có thể mất tới 15 giây)…</p>` : ''}
+        ${s.newsError ? html`<p class="lk__note lk-news-err" role="alert">${s.newsError}</p>` : ''}
+        ${s.newsNoKey ? html`<p class="lk__note" role="status">Chưa có khoá Guardian: đặt tệp <code>.guardian-key</code> (hoặc <code>.guardian-key.txt</code>) vào thư mục <code>du-lieu/</code> nếu muốn tra thêm The Guardian.</p>` : ''}
+        ${s.newsPartialErr ? html`<p class="lk__note" role="status">${s.newsPartialErr}</p>` : ''}
+        ${s.newsFetchedEmpty ? html`<p class="lk__note" role="status">Không tìm thấy câu báo thật nào cho “${head}” từ nguồn đã chọn.</p>` : ''}
+      </div>` : ''}
       ${s.newsPasteOpen ? html`<div class="lk-news-paste">
         <label class="lk__field"><span>Đoạn báo (≤ 1.200 ký tự)</span>
           <textarea class="input input--sm" rows="3" maxlength="1200" lang="en" data-lk-news-field="text" placeholder="Dán câu hoặc đoạn báo chứa “${head}”…">${(s.newsDraft && s.newsDraft.text) || ''}</textarea>
@@ -411,35 +490,41 @@
   }
 
   function renderReader(s, state, data) {
-    const localEx = (s.localExcerpts || []).filter((x) => x && x.en);
-    const list = [...localEx, ...gatherExcerpts(state, data)].slice(0, 12);
+    const list = allExcerpts(s, state, data);
     const newsBar = renderNewsBar(s, data.head);
     if (!list.length) return html`<div class="lk-reader">${newsBar}<p class="lk__note">Chưa có ví dụ thật offline cho “${data.head}”. Chọn nguồn báo ở trên để tìm, rồi bấm “Dán đoạn báo” để lưu lại.</p></div>`;
     const active = s.readerIdx != null && list[s.readerIdx] ? list[s.readerIdx] : null;
     if (active) {
       const safe = TA.util.safeUrl(active.url || '');
-      return html`<article class="lk-reader lk-reader--card" aria-label="Đoạn trích ví dụ">
+      const safeLic = active.licenseUrl ? TA.util.safeUrl(active.licenseUrl) : '#';
+      const ephemeral = !!active.ephemeral;
+      return html`<article class="lk-reader lk-reader--card"${attr('data-lk-ephemeral', ephemeral)} aria-label="Đoạn trích ví dụ">
         ${newsBar}
         <div class="lk-reader__head">
           <span class="lk-reader__outlet">${active.outlet}${active.date ? ` · ${active.date}` : ''}</span>
           <button type="button" class="link-btn" data-lk-reader-back>Danh sách</button>
         </div>
+        ${active.title ? html`<p class="lk-reader__title">${active.title}</p>` : ''}
+        ${active.author ? html`<p class="lk__dim lk-reader__author">Tác giả: ${active.author}</p>` : ''}
         <p class="lk-reader__text" lang="en">${highlightWord(active.en, data.head)}</p>
         ${active.vi ? html`<p class="lk-reader__vi">${active.vi}</p>` : ''}
+        ${active.credit ? html`<p class="lk__dim lk-reader__credit">${active.credit}</p>` : ''}
         <div class="lk-reader__meta">
-          ${active.license ? html`<span class="chip chip--outline">${active.license}</span>` : ''}
+          ${active.license ? (safeLic !== '#' ? html`<a class="chip chip--outline" href="${safeLic}" target="_blank" rel="noopener noreferrer">${active.license}</a>` : html`<span class="chip chip--outline">${active.license}</span>`) : ''}
+          ${ephemeral ? html`<span class="chip chip--outline">Chỉ xem · không lưu</span>` : ''}
           ${active.url && safe !== '#' ? html`<a class="link-btn" href="${safe}" target="_blank" rel="noopener noreferrer">Mở nguồn</a>` : ''}
-          <button type="button" class="btn btn--ghost btn--sm" data-lk-reader-use="${s.readerIdx}">Dùng làm ví dụ</button>
+          ${ephemeral ? '' : html`<button type="button" class="btn btn--ghost btn--sm" data-lk-reader-use="${s.readerIdx}">Dùng làm ví dụ</button>`}
         </div>
       </article>`;
     }
-    return html`<div class="lk-reader" aria-label="Ví dụ thật offline">
+    return html`<div class="lk-reader" aria-label="Ví dụ thật">
       ${newsBar}
       <p class="de-label">Ví dụ thật (${list.length})</p>
       <ul class="lk-reader__list">${list.map((it, i) => html`<li>
         <button type="button" class="lk-reader__item" data-lk-reader-pick="${i}">
+          ${it.title ? html`<span class="lk-reader__item-title">${it.title}</span>` : ''}
           <span class="lk-reader__snippet" lang="en">${it.en.length > 120 ? `${it.en.slice(0, 117)}…` : it.en}</span>
-          <span class="lk__dim">${it.outlet}${it.date ? ` · ${it.date}` : ''}${it.license ? ` · ${it.license}` : ''}</span>
+          <span class="lk__dim">${it.outlet}${it.date ? ` · ${it.date}` : ''}${it.license ? ` · ${it.license}` : ''}${it.ephemeral ? ' · chỉ xem' : ''}${it.credit ? ` · ${it.credit}` : ''}</span>
         </button>
       </li>`)}</ul>
     </div>`;
@@ -499,7 +584,7 @@
       <p class="lk__keys">${!s.saved && (panel.visible().length > 1 || panel.ui.pick < 0) ? '1–3 chọn nghĩa · ' : ''}R nghe · Esc đóng</p>`;
   }
 
-  const MARKS = ['data-lk-save', 'data-lk-append', 'data-lk-known', 'data-lk-vi', 'data-lk-search-input', 'data-lk-draft', 'data-lk-draft-clear', 'data-lk-paste-input', 'data-lk-paste-clip', 'data-lk-banner-paste', 'data-lk-banner-dismiss', 'data-lk-reopen-popup', 'data-lk-reader-toggle', 'data-lk-reader-pick', 'data-lk-reader-back', 'data-lk-news-paste-toggle', 'data-lk-news-select', 'data-lk-news-field', 'data-lk-site-select', 'data-lk-open-site', 'data-lk-open-news', 'data-lk-copy-close', 'data-lk-online', 'data-lk-sense', 'data-lk-close', 'data-de-tab', 'data-de-more', 'data-de-fill', 'data-de-source', 'data-de-paste', 'data-de-field', 'data-de-quotes'];
+  const MARKS = ['data-lk-save', 'data-lk-append', 'data-lk-known', 'data-lk-vi', 'data-lk-search-input', 'data-lk-draft', 'data-lk-draft-clear', 'data-lk-mt-fetch', 'data-lk-mt-apply', 'data-lk-paste-input', 'data-lk-paste-clip', 'data-lk-banner-paste', 'data-lk-banner-dismiss', 'data-lk-reopen-popup', 'data-lk-reader-toggle', 'data-lk-reader-pick', 'data-lk-reader-back', 'data-lk-news-paste-toggle', 'data-lk-news-select', 'data-lk-news-api-src', 'data-lk-news-fetch', 'data-lk-news-cancel-fetch', 'data-lk-news-field', 'data-lk-site-select', 'data-lk-open-site', 'data-lk-open-news', 'data-lk-copy-close', 'data-lk-online', 'data-lk-sense', 'data-lk-close', 'data-de-tab', 'data-de-more', 'data-de-fill', 'data-de-source', 'data-de-paste', 'data-de-field', 'data-de-quotes'];
   /** Bộ chọn để trả tiêu điểm về đúng điều khiển sau khi vẽ lại. */
   function markOf(el) {
     const a = el && el.hasAttribute && MARKS.find((m) => el.hasAttribute(m));
@@ -1058,11 +1143,46 @@
     }
     if (hit('[data-lk-reader-pick]')) { st.readerIdx = Number(hit('[data-lk-reader-pick]').dataset.lkReaderPick); draw(); return; }
     if (hit('[data-lk-reader-back]')) { st.readerIdx = null; draw(); return; }
+    if (hit('[data-lk-news-cancel-fetch]')) {
+      if (st.newsNet) { st.newsNet.abort(); st.newsNet = null; }
+      st.newsLoading = false;
+      draw();
+      return;
+    }
+    if (hit('[data-lk-news-fetch]')) {
+      if (!st.loading && !st.newsLoading && serverMode() && !locked()) {
+        const sel = box && box.querySelector('[data-lk-news-api-src]');
+        const src = (sel && sel.value) || st.newsApiSrc || 'all';
+        st.newsApiSrc = src;
+        fetchNewsApi(st, src);
+      }
+      return;
+    }
+    if (hit('[data-lk-mt-fetch]')) {
+      if (!st.loading && !st.mtLoading && serverMode() && !locked()) fetchTranslateApi(st);
+      return;
+    }
+    if (hit('[data-lk-mt-apply]')) {
+      const mt = st.mtResult;
+      if (mt && clean(mt.vi)) {
+        const vi = clean(mt.vi);
+        const d = (st.draft ||= {});
+        d.meaning = vi;
+        d.meaningLang = '';
+        d.dirty = true;
+        st.userVi = vi;
+        st.draftOpen = true;
+        syncWordDraft(st);
+        draw({ focusSel: '[data-lk-draft="meaning"]' });
+        toast('Đã điền gợi ý dịch máy vào ô nghĩa — kiểm tra trước khi lưu.', { type: 'info' });
+      }
+      return;
+    }
     if (hit('[data-lk-reader-use]')) {
       const head = (st.panel.model() && st.panel.model().head) || st.picked.word;
-      const list = [...(st.localExcerpts || []), ...gatherExcerpts(TA.store.get(), st.panel.model())];
+      const list = allExcerpts(st, TA.store.get(), st.panel.model());
       const item = list[Number(hit('[data-lk-reader-use]').dataset.lkReaderUse)];
-      if (item) { (st.draft ||= {}).example = bestSentenceFor(item.en, head); st.draft.dirty = true; st.readerOpen = false; st.readerIdx = null; syncWordDraft(st); draw(); toast('Đã đưa câu vào ô ví dụ'); }
+      if (item && !item.ephemeral) { (st.draft ||= {}).example = bestSentenceFor(item.en, head); st.draft.dirty = true; st.readerOpen = false; st.readerIdx = null; syncWordDraft(st); draw(); toast('Đã đưa câu vào ô ví dụ'); }
       return;
     }
     if (hit('[data-lk-also]')) { open({ ...st.picked, word: hit('[data-lk-also]').dataset.lkAlso, returnFocus: st.returnFocus, returnKey: st.returnKey }); return; }
@@ -1115,6 +1235,11 @@
   function close({ restore = false } = {}) {
     if (!box) return;
     if (st && st.quick && !st.empty && !st.saved && hasUnsavedDraft(st)) syncWordDraft(st);
+    if (st) {
+      if (st.net && st.net.abort) st.net.abort();
+      if (st.newsNet && st.newsNet.abort) st.newsNet.abort();
+      if (st.mtNet && st.mtNet.abort) st.mtNet.abort();
+    }
     const back = restore && st ? focusTarget(st) : null;
     st = null;
     if (watcher) { watcher.disconnect(); watcher = null; }
@@ -1133,8 +1258,11 @@
   }
 
   function lookupAll(word, state, sessionId, remote) {
+    const hasWebVi = E.hasOnlineWiktVi ? E.hasOnlineWiktVi(remote) : false;
+    const vi = !hasWebVi ? (TA.dict && TA.dict.currentVi ? TA.dict.currentVi() : undefined) : null;
+    const core = TA.dict && TA.dict.lookupCore ? TA.dict.lookupCore(word, '', TA.dict.current ? TA.dict.current() : undefined, vi) : null;
     return gather(state, word, {
-      sessionId, core: TA.dict.lookupCore(word), view: remote, learner: TA.dict.lookupLearner(word),
+      sessionId, core, view: remote, learner: TA.dict.lookupLearner(word),
       vd: TA.visualDict && TA.visualDict.isLoaded() ? TA.visualDict.findWord(word) : null,
       content: window.TA_CONTENT,
     });
@@ -1145,6 +1273,128 @@
     if (!st) return;
     st.panel.set(lookupAll(st.picked.word, TA.store.get(), st.sessionId, st.remote));
     draw();
+  }
+
+  /** Tải câu báo thật qua /api/news (chỉ khi người học bấm nút trong chế độ máy chủ). */
+  async function fetchNewsApi(s, src = 'all') {
+    if (!serverMode() || locked() || typeof fetch !== 'function') return;
+    if (s.newsNet && s.newsNet.abort) s.newsNet.abort();
+    const ctl = typeof AbortController === 'function' ? new AbortController() : { abort() {}, signal: undefined };
+    const word = clean((s.panel.model() && s.panel.model().head) || s.picked.word);
+    if (!word) return;
+    s.newsNet = ctl;
+    s.newsLoading = true;
+    s.newsError = '';
+    s.newsNoKey = false;
+    s.newsPartialErr = '';
+    s.newsFetchedEmpty = false;
+    s.readerIdx = null;
+    draw();
+    let timer = null;
+    if (ctl.signal && typeof setTimeout === 'function') {
+      timer = setTimeout(() => { try { ctl.abort(); } catch { /* noop */ } }, NEWS_API_TIMEOUT_MS);
+    }
+    try {
+      const url = `/api/news?${new URLSearchParams({ w: word, src, online: '1' })}`;
+      const r = await fetch(url, { credentials: 'same-origin', ...(ctl.signal ? { signal: ctl.signal } : {}) });
+      const j = await r.json().catch(() => ({}));
+      if (st !== s || s.newsNet !== ctl) return;
+      if (!r.ok) {
+        if (r.status === 403 && j.code === 'online-off') s.newsError = j.error || 'Tra trực tuyến đang tắt. Bật trong Cài đặt → Từ điển.';
+        else s.newsError = j.error || `Không tải được câu báo thật (HTTP ${r.status}).`;
+        return;
+      }
+      const srcs = Array.isArray(j.sources) ? j.sources : [];
+      s.newsNoKey = srcs.some((x) => x && x.id === 'guardian' && x.status === 'no-key');
+      const errs = srcs.filter((x) => x && x.status === 'error');
+      if (errs.length) {
+        s.newsPartialErr = `Chưa tải được từ: ${errs.map((x) => NEWS_SRC_NAMES[x.id] || x.id).join(', ')}.`;
+      }
+      const items = Array.isArray(j.items) ? j.items : [];
+      s.newsItems = items.map((it) => ({
+        en: clean(it.excerpt || it.en || ''),
+        vi: '',
+        title: clean(it.title || ''),
+        outlet: clean(it.outlet || NEWS_SRC_NAMES[it.source] || it.source || 'Báo chí'),
+        date: clean(it.date || ''),
+        author: clean(it.author || ''),
+        license: clean(it.license || ''),
+        url: clean(it.url || ''),
+        source: clean(it.source || ''),
+        ephemeral: !!it.ephemeral,
+        kind: 'news-api',
+      })).filter((it) => it.en);
+      s.newsFetchedEmpty = s.newsItems.length === 0;
+    } catch (e) {
+      if (st !== s || s.newsNet !== ctl) return;
+      if (e && e.name === 'AbortError') s.newsError = 'Đã dừng hoặc quá thời gian chờ nguồn báo (20 giây).';
+      else s.newsError = 'Không kết nối được nguồn báo thật. Kiểm tra mạng rồi thử lại.';
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (st === s && s.newsNet === ctl) {
+        s.newsNet = null;
+        s.newsLoading = false;
+        draw();
+      }
+    }
+  }
+
+  /** Dịch nhanh một từ qua /api/translate (MyMemory, chỉ khi người học bấm nút trong chế độ máy chủ). */
+  async function fetchTranslateApi(s) {
+    if (!serverMode() || locked() || typeof fetch !== 'function') return;
+    const q = clean((s.panel.model() && s.panel.model().head) || s.picked.word);
+    if (!q) return;
+    if (utf8Bytes(q) > MT_MAX_BYTES) {
+      s.mtError = `Từ/cụm từ quá dài (tối đa ${MT_MAX_BYTES} byte UTF-8).`;
+      s.mtResult = null;
+      draw();
+      return;
+    }
+    if (s.mtNet && s.mtNet.abort) s.mtNet.abort();
+    const ctl = typeof AbortController === 'function' ? new AbortController() : { abort() {}, signal: undefined };
+    s.mtNet = ctl;
+    s.mtLoading = true;
+    s.mtError = '';
+    s.mtResult = null;
+    draw();
+    let timer = null;
+    if (ctl.signal && typeof setTimeout === 'function') {
+      timer = setTimeout(() => { try { ctl.abort(); } catch { /* noop */ } }, MT_TIMEOUT_MS);
+    }
+    try {
+      const url = `/api/translate?${new URLSearchParams({ q, online: '1' })}`;
+      const r = await fetch(url, { credentials: 'same-origin', ...(ctl.signal ? { signal: ctl.signal } : {}) });
+      const j = await r.json().catch(() => ({}));
+      if (st !== s || s.mtNet !== ctl) return;
+      if (!r.ok) {
+        if (r.status === 429) s.mtError = j.error || 'MyMemory đã hết lượt dịch miễn phí hôm nay.';
+        else if (r.status === 403 && j.code === 'online-off') s.mtError = j.error || 'Tra trực tuyến đang tắt. Bật trong Cài đặt → Từ điển.';
+        else s.mtError = j.error || `Không dịch được qua MyMemory (HTTP ${r.status}).`;
+        return;
+      }
+      if (!clean(j.vi)) {
+        s.mtError = 'MyMemory không trả bản dịch.';
+        return;
+      }
+      s.mtResult = {
+        q,
+        vi: clean(j.vi),
+        machineHint: true,
+        source: j.source || 'MyMemory',
+        label: j.label || 'Gợi ý dịch máy (MyMemory)',
+      };
+    } catch (e) {
+      if (st !== s || s.mtNet !== ctl) return;
+      if (e && e.name === 'AbortError') s.mtError = 'Quá thời gian chờ MyMemory, thử lại sau.';
+      else s.mtError = 'Không kết nối được dịch máy. Kiểm tra mạng rồi thử lại.';
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (st === s && s.mtNet === ctl) {
+        s.mtNet = null;
+        s.mtLoading = false;
+        draw();
+      }
+    }
   }
 
   /** Tra trực tuyến cho ô đang mở; huỷ hoặc mất mạng thì giữ nghĩa trên máy. */
@@ -1221,6 +1471,10 @@
         if (TA.mw && TA.mw.setPreferredNewsSite) TA.mw.setPreferredNewsSite(e.target.value);
         return;
       }
+      if (e.target.hasAttribute && e.target.hasAttribute('data-lk-news-api-src')) {
+        st.newsApiSrc = e.target.value;
+        return;
+      }
       if (!e.target.dataset || !e.target.dataset.lkDraft) return;
       const d = (st.draft ||= {});
       d[e.target.dataset.lkDraft] = e.target.value;
@@ -1250,6 +1504,8 @@
       newsPasteOpen: !!(restoredNews && clean(restoredNews.text)), newsDraft: restoredNews,
       awaitingPopup: null, returnBanner: null, seenPopupAt: lastPopAt, dismissedPopupAt: 0,
       localExcerpts: [],
+      newsApiSrc: 'all', newsItems: [], newsLoading: false, newsNet: null, newsError: '', newsNoKey: false, newsPartialErr: '', newsFetchedEmpty: false,
+      mtLoading: false, mtNet: null, mtResult: null, mtError: '',
       userVi: (restoredDraft && restoredDraft.meaning) || '', saved: null, loading: true, remote: null, net: null, online: false, colloc: [],
       panel: E.panel({ mode: 'lookup', redraw: () => { if (st === mine) draw(); } }),
     };
@@ -1259,6 +1515,7 @@
       watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
     }
     draw({ focus: true });
+    if (TA.dict.ensureVi) Promise.resolve(TA.dict.ensureVi()).catch(() => null);
     await Promise.all([TA.dict.ensureCore(), TA.dict.ensureLearner()].map((p) => Promise.resolve(p).catch(() => null)));
     if (st !== mine) return;
     mine.panel.set(lookupAll(word, TA.store.get(), mine.sessionId, null));
@@ -1320,7 +1577,10 @@
     });
   }
   // Router phát route:change sau MỌI lần vẽ (kể cả vẽ lại vì vừa lưu từ): chỉ đóng khi sang địa chỉ khác hoặc vào phòng thi
-  if (TA.bus && TA.bus.on) TA.bus.on('route:change', () => { if (st && (location.hash !== st.hash || locked())) close(); });
+  if (TA.bus && TA.bus.on) {
+    TA.bus.on('route:change', () => { if (st && (location.hash !== st.hash || locked())) close(); });
+    TA.bus.on('dict:vi', () => { if (st && !st.empty && !st.loading && st.panel) refresh(); });
+  }
 
   async function openQuick(word, opts = {}) {
     const picked = clean(word) || (TA.mw && TA.mw.pickWord ? TA.mw.pickWord() : '') || '';

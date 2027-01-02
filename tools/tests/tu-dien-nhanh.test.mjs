@@ -532,6 +532,7 @@ function createInteractiveEnv({ sessionStore = null, clipboard = null, openPopup
   };
   const document = {
     visibilityState: 'visible',
+    head: { children: [], appendChild(el) { this.children.push(el); return el; } },
     body: {
       children: [],
       classList: { add() {}, remove() {} },
@@ -942,4 +943,387 @@ test('Track A2 #3: UX mất handle popup sau F5 — hiện Chép nhanh + Mở l�
   assert.equal(env2.opened[0].name, 'nhip-dict');
   assert.match(env2.opened[0].url, /cambridge\.org/);
   assert.match(d2.innerHTML, /Chép nhanh &amp; đóng|Chép nhanh & đóng/);
+});
+
+test('Track B-UI: data/tu-dien-vi.js nằm trong PUBLIC; ensureVi nạp lười, dict:vi vẽ lại, nhãn suy ngược, tránh lặp khi có Wiktionary trực tuyến', async () => {
+  const { isPublicPath } = await import('../lib/public.mjs');
+  assert.equal(isPublicPath('data/tu-dien-vi.js'), true);
+
+  const CORE = {
+    v: 1,
+    w: {
+      invoice: { p: ['n'], g: { n: ['an itemized statement of money owed for goods shipped'] } },
+      postpone: { p: ['v'], g: { v: ['hold back to a later time'] } },
+    },
+  };
+  const VI = {
+    v: 1,
+    sources: [{ id: 'tatoeba', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', sentenceUrl: 'https://tatoeba.org/en/sentences/show/' }],
+    authors: ['kim', 'lan'],
+    examples: [
+      ['Please send the invoice to our office.', 'Vui lòng gửi hóa đơn đến văn phòng chúng tôi.', 11, 1, 0, 1],
+      ['We had to postpone the meeting.', 'Chúng tôi phải hoãn cuộc họp.', 12, 2, 0, 1],
+    ],
+    entries: {
+      invoice: { m: { n: [['hóa đơn', 'itemized statement of money owed']] }, x: [0] },
+      postpone: { r: { v: ['hoãn lại'] }, x: [1] },
+    },
+  };
+
+  // Không chặn mở khi ensureVi lỗi (thiếu tệp)
+  const miss = createInteractiveEnv();
+  miss.TA.dict.ensureVi = () => Promise.reject(new Error('missing'));
+  await assert.doesNotReject(() => miss.TA.lookup.openQuick('invoice'));
+
+  // Kiểm thử nạp lười + phát dict:vi vẽ lại sau khi đã mở
+  const env = createInteractiveEnv();
+  let loadedVi = null;
+  let ensureViCalls = 0;
+  env.TA.dict.current = () => CORE;
+  env.TA.dict.currentVi = () => loadedVi;
+  env.TA.dict.ensureCore = () => Promise.resolve(CORE);
+  env.TA.dict.ensureVi = () => { ensureViCalls += 1; return Promise.resolve(null); };
+  env.TA.dict.lookupCore = (w, pos, c, v) => {
+    const fn = env.TA.dict;
+    return fn.lookupVi && c ? {
+      word: w, lemma: w, pos: c.w[w] ? c.w[w].p : [],
+      senses: (c.w[w] ? c.w[w].p : []).flatMap((p) => (c.w[w].g[p] || []).map((en) => ({ pos: p, en }))),
+      forms: null, family: [], synonyms: [], antonyms: [], examples: [], level: {}, pron: { us: [], uk: [] },
+      ...(v ? (() => { const lv = fn.lookupVi(w, pos, { core: c, vi: v }); return lv ? { viSource: lv.viSource, looseVi: lv.looseVi, viExamples: lv.examples } : {}; })() : {}),
+    } : null;
+  };
+
+  // Ban đầu chưa có VI → chưa có nghĩa Việt
+  await env.TA.lookup.openQuick('postpone');
+  assert.equal(ensureViCalls, 1);
+  const drawer = env.document.body.children.at(-1);
+  assert.doesNotMatch(drawer.innerHTML, /hoãn lại/);
+
+  // Tệp VI nạp xong và phát 'dict:vi' → ô tra tự vẽ lại, hiện nghĩa suy ngược với nhãn "suy ngược"
+  loadedVi = VI;
+  env.TA.bus.emit('dict:vi', VI);
+  assert.match(drawer.innerHTML, /hoãn lại/);
+  assert.match(drawer.innerHTML, /suy ngược/);
+
+  // Trực tuyến đã có nghĩa Việt từ Wiktionary → hasOnlineWiktVi trả true, KHÔNG lặp offline looseVi
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', vi: 'hóa đơn', viSource: 'wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', en: 'bill', enSource: 'wiktionary', vi: '' }] }), false);
+  const dedup = env.TA.dictEngine.build(env.state, 'postpone', {
+    core: env.TA.dict.lookupCore('postpone', '', CORE, VI),
+    view: { word: 'postpone', lemma: 'postpone', tabs: ['v'], senses: [{ pos: 'v', vi: 'hoãn', viSource: 'wiktionary', en: 'delay', enSource: 'wiktionary' }], looseVi: [], status: { online: 'network', missing: [] } },
+  });
+  assert.equal(dedup.loose.some((l) => l.vi === 'hoãn lại'), false, 'đã có Wiktionary trực tuyến thì không chèn thêm looseVi offline');
+  const offline = env.TA.dictEngine.build(env.state, 'postpone', {
+    core: env.TA.dict.lookupCore('postpone', '', CORE, VI),
+    view: null,
+  });
+  assert.equal(offline.loose.some((l) => l.vi === 'hoãn lại' && l.reverse === true), true, 'offline giữ reverse: true trên looseVi');
+});
+
+test('Track B-UI: Tatoeba song ngữ hiện credit + URL + CC BY 2.0 FR và loại câu trùng với nhip-toeic', async () => {
+  const env = createInteractiveEnv();
+  const shared = 'Please send the invoice to our office.';
+  env.TA.dict.lookupLearner = () => ({
+    word: 'invoice',
+    senses: [{ pos: 'n', vi: 'hóa đơn', examples: [{ en: shared, vi: 'Bản biên soạn Nhịp TOEIC' }] }],
+  });
+  env.TA.dict.lookupVi = () => ({
+    word: 'invoice', lemma: 'invoice', viSource: '', looseVi: [],
+    examples: [
+      { en: shared, vi: 'Bản Tatoeba trùng', source: 'tatoeba', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', credit: 'Tatoeba #11 (kim), #1 (lan)', url: 'https://tatoeba.org/en/sentences/show/11' },
+      { en: 'The invoice is due next Monday.', vi: 'Hóa đơn đến hạn thứ Hai tới.', source: 'tatoeba', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', credit: 'Tatoeba #99 (alex), #9 (mai)', url: 'https://tatoeba.org/en/sentences/show/99' },
+    ],
+  });
+  const list = env.TA.lookup.gatherExcerpts(env.state, { head: 'invoice', core: null, card: null, examples: [] });
+  assert.equal(list.filter((x) => x.en === shared).length, 1, 'không lặp câu trùng');
+  assert.equal(list.find((x) => x.en === shared).outlet, 'Nhịp TOEIC (song ngữ)', 'ưu tiên ví dụ biên soạn');
+  const tat = list.find((x) => x.kind === 'tatoeba');
+  assert.ok(tat);
+  assert.equal(tat.credit, 'Tatoeba #99 (alex), #9 (mai)');
+  assert.equal(tat.license, 'CC BY 2.0 FR');
+  assert.equal(tat.url, 'https://tatoeba.org/en/sentences/show/99');
+
+  await env.TA.lookup.openQuick('invoice');
+  const drawer = env.document.body.children.at(-1);
+  env.clickAttr(drawer, 'data-lk-reader-toggle');
+  const idx = list.findIndex((x) => x.kind === 'tatoeba');
+  env.clickAttr(drawer, 'data-lk-reader-pick', { lkReaderPick: String(idx) });
+  assert.match(drawer.innerHTML, /Tatoeba #99 \(alex\), #9 \(mai\)/);
+  assert.match(drawer.innerHTML, /CC BY 2\.0 FR/);
+  assert.match(drawer.innerHTML, /https:\/\/tatoeba\.org\/en\/sentences\/show\/99/);
+});
+
+test('Track B-UI: /api/news chỉ gọi khi bấm, ẩn Dùng làm ví dụ với Guardian ephemeral:true, báo thiếu .guardian-key, ẩn trên file://', async () => {
+  // file:// ẩn hoàn toàn nút tải báo API và nút dịch máy
+  const localEnv = createInteractiveEnv();
+  localEnv.TA.storage.mode = 'local';
+  await localEnv.TA.lookup.openQuick('budget');
+  const localDrawer = localEnv.document.body.children.at(-1);
+  localEnv.clickAttr(localDrawer, 'data-lk-reader-toggle');
+  assert.doesNotMatch(localDrawer.innerHTML, /data-lk-news-fetch/);
+  assert.doesNotMatch(localDrawer.innerHTML, /data-lk-mt-fetch/);
+
+  // Server mode
+  const calls = [];
+  const fetchMock = async (url) => {
+    calls.push(String(url));
+    return {
+      ok: true, status: 200,
+      async json() {
+        return {
+          word: 'budget', src: 'all', cached: false,
+          sources: [
+            { id: 'voa', status: 'ok', count: 1 },
+            { id: 'guardian', status: 'no-key', count: 0 },
+          ],
+          items: [
+            {
+              source: 'voa', title: 'City budget plan', outlet: 'VOA Learning English', date: '2026-12-01', author: 'VOA Staff',
+              license: 'Public Domain (VOA Learning English)', url: 'https://learningenglish.voanews.com/a/123',
+              excerpt: 'The city approved a new <script>alert(1)</script> budget today.',
+            },
+            {
+              source: 'guardian', ephemeral: true, title: 'UK budget analysis', outlet: 'The Guardian', date: '2026-12-02', author: 'Jane Doe',
+              license: 'Powered by the Guardian (API cá nhân)', url: 'https://www.theguardian.com/uk/budget',
+              excerpt: 'Lawmakers debated the annual budget in London.',
+            },
+          ],
+        };
+      },
+    };
+  };
+  const drawerEnv = createInteractiveEnvWithFetch(fetchMock);
+  drawerEnv.TA.storage.mode = 'server';
+  await drawerEnv.TA.lookup.openQuick('budget');
+  const drawer = drawerEnv.document.body.children.at(-1);
+  drawerEnv.clickAttr(drawer, 'data-lk-reader-toggle');
+  assert.equal(calls.length, 0, 'KHÔNG được tự gọi /api/news khi mở tab Ví dụ thật');
+  assert.match(drawer.innerHTML, /data-lk-news-fetch/);
+
+  // Bấm "Tải câu báo thật"
+  drawerEnv.clickAttr(drawer, 'data-lk-news-fetch');
+  await drawerEnv.tick();
+  await drawerEnv.tick();
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\/api\/news\?w=budget&src=all&online=1$/);
+  assert.match(drawer.innerHTML, /\.guardian-key/);
+  assert.match(drawer.innerHTML, /du-lieu\//);
+  assert.match(drawer.innerHTML, /City budget plan/);
+  assert.doesNotMatch(drawer.innerHTML, /<script>alert\(1\)<\/script>/, 'phải escape HTML');
+
+  // Mở mục VOA (index 0) → CÓ nút "Dùng làm ví dụ"
+  drawerEnv.clickAttr(drawer, 'data-lk-reader-pick', { lkReaderPick: '0' });
+  assert.match(drawer.innerHTML, /data-lk-reader-use="0"/);
+  assert.match(drawer.innerHTML, /VOA Staff/);
+  assert.match(drawer.innerHTML, /Public Domain/);
+
+  // Mở mục Guardian (index 1, ephemeral: true) → ẨN nút "Dùng làm ví dụ" và ẩn nút dịch
+  drawerEnv.clickAttr(drawer, 'data-lk-reader-pick', { lkReaderPick: '1' });
+  assert.match(drawer.innerHTML, /data-lk-ephemeral\b/);
+  assert.match(drawer.innerHTML, /Chỉ xem · không lưu/);
+  assert.match(drawer.innerHTML, /https:\/\/www\.theguardian\.com\/uk\/budget/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-reader-use/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-translate-excerpt/);
+  // Phòng thủ chiều sâu: giả lập bấm data-lk-reader-use lên mục ephemeral vẫn KHÔNG ghi vào draft
+  drawerEnv.clickAttr(drawer, 'data-lk-reader-use', { lkReaderUse: '1' });
+  assert.equal(drawerEnv.TA.lookup.hasUnsavedDraft({ quick: true, draft: {} }), false);
+});
+
+test('Track B-UI: /api/translate hiện nhãn Gợi ý dịch máy (MyMemory), không tự lưu, xử lý 429 hết lượt', async () => {
+  const calls = [];
+  let mode = 'ok';
+  const fetchMock = async (url) => {
+    calls.push(String(url));
+    if (mode === '429') {
+      return { ok: false, status: 429, async json() { return { error: 'MyMemory đã hết lượt dịch miễn phí hôm nay' }; } };
+    }
+    if (mode === '403') {
+      return { ok: false, status: 403, async json() { return { code: 'online-off', error: 'Tra trực tuyến đang tắt.' }; } };
+    }
+    return {
+      ok: true, status: 200,
+      async json() { return { q: 'invoice', vi: 'hóa đơn thanh toán', machineHint: true, source: 'MyMemory', label: 'Gợi ý dịch máy (MyMemory)' }; },
+    };
+  };
+  const env = createInteractiveEnvWithFetch(fetchMock);
+  env.TA.storage.mode = 'server';
+  await env.TA.lookup.openQuick('invoice');
+  const drawer = env.document.body.children.at(-1);
+  assert.equal(calls.length, 0, 'KHÔNG tự gọi /api/translate');
+  assert.match(drawer.innerHTML, /data-lk-mt-fetch/);
+
+  env.clickAttr(drawer, 'data-lk-mt-fetch');
+  await env.tick();
+  await env.tick();
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\/api\/translate\?q=invoice&online=1$/);
+  assert.match(drawer.innerHTML, /Gợi ý dịch máy \(MyMemory\)/);
+  assert.match(drawer.innerHTML, /hóa đơn thanh toán/);
+  assert.match(drawer.innerHTML, /data-lk-mt-apply/);
+  assert.equal(env.state.vocab.length, 0, 'KHÔNG tự lưu vào sổ khi chưa bấm');
+
+  // Bấm "Điền vào ô nghĩa" → chỉ điền vào nháp, vẫn không tự lưu
+  env.clickAttr(drawer, 'data-lk-mt-apply');
+  assert.equal(env.state.vocab.length, 0);
+  assert.equal(env.TA.lookup.drafts.load('invoice').draft.meaning, 'hóa đơn thanh toán');
+
+  // Lỗi 429 hết lượt → thông báo tiếng Việt rõ ràng
+  mode = '429';
+  env.clickAttr(drawer, 'data-lk-mt-fetch');
+  await env.tick();
+  await env.tick();
+  assert.match(drawer.innerHTML, /hết lượt dịch miễn phí/);
+
+  // Lỗi 403 online-off → thông báo rõ ràng
+  mode = '403';
+  env.clickAttr(drawer, 'data-lk-mt-fetch');
+  await env.tick();
+  await env.tick();
+  assert.match(drawer.innerHTML, /Tra trực tuyến đang tắt/);
+});
+
+function createInteractiveEnvWithFetch(fetchImpl) {
+  const ssMap = new Map();
+  const sessionStorage = {
+    getItem: (k) => (ssMap.has(k) ? ssMap.get(k) : null),
+    setItem: (k, v) => ssMap.set(k, String(v)),
+    removeItem: (k) => ssMap.delete(k),
+  };
+  const makeNode = (tag) => ({
+    tagName: tag.toUpperCase(),
+    style: { setProperty() {}, removeProperty() {} },
+    classList: { _s: new Set(), add(...xs) { xs.forEach((x) => this._s.add(x)); }, remove(...xs) { xs.forEach((x) => this._s.delete(x)); }, contains(x) { return this._s.has(x); } },
+    attrs: {}, dataset: {}, children: [], textContent: '', innerHTML: '', className: '', hidden: false, value: '', handlers: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+    appendChild(c) { this.children.push(c); return c; },
+    remove() { this.removed = true; document.body.children = document.body.children.filter((x) => x !== this); },
+    addEventListener(ev, fn) { (this.handlers[ev] ||= []).push(fn); },
+    dispatch(ev, payload = {}) { for (const fn of this.handlers[ev] || []) fn({ type: ev, preventDefault() {}, stopPropagation() {}, ...payload }); },
+    focus() {}, select() {}, contains: () => false, matches: () => false, closest: () => null,
+    querySelector(sel) { if (sel === '[data-lk-news-api-src]') return { value: 'all' }; return null; },
+    querySelectorAll: () => [],
+  });
+  const document = {
+    visibilityState: 'visible',
+    head: { children: [], appendChild(el) { this.children.push(el); return el; } },
+    body: { children: [], classList: { add() {}, remove() {} }, appendChild(el) { this.children.push(el); return el; }, removeChild() {}, querySelectorAll: () => [] },
+    activeElement: null, addEventListener() {}, removeEventListener() {}, querySelector: () => null, getElementById: () => null, createElement: makeNode,
+  };
+  const window = { document, location: { hash: '#/vocab' }, addEventListener() {}, removeEventListener() {}, TA_CONTENT: null, innerWidth: 1200, innerHeight: 800 };
+  const lsMap = new Map();
+  const localStorage = { getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null), setItem: (k, v) => lsMap.set(k, String(v)), removeItem: (k) => lsMap.delete(k) };
+  const ctx = vm.createContext({
+    window, document, localStorage, sessionStorage, navigator: { onLine: true }, location: window.location,
+    fetch: fetchImpl, AbortController, TextEncoder,
+    console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+  });
+  for (const f of FEATURE_FILES) vm.runInContext(read(f), ctx, { filename: f });
+  const TA = window.TA;
+  const state = TA.store.defaults();
+  TA.store.get = () => state;
+  TA.store.update = (fn) => fn(state);
+  const toasts = [];
+  TA.ui = { toast: (msg, opts) => { toasts.push({ msg, opts }); return () => {}; }, canSpeak: () => false, announce() {} };
+  TA.dict.ensureCore = () => Promise.resolve();
+  TA.dict.ensureLearner = () => Promise.resolve();
+  TA.dict.ensureVi = () => Promise.resolve();
+  TA.dict.lookupCore = () => null;
+  TA.dict.lookupLearner = () => null;
+  const clickAttr = (drawer, attr, extra = {}) => {
+    const btn = { dataset: { ...extra } };
+    drawer.dispatch('click', { detail: 1, target: { closest: (sel) => (sel === '[' + attr + ']' ? btn : null) } });
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  return { TA, state, toasts, document, clickAttr, tick };
+}
+test('Track B-UI hồi quy: MUST-FIX A giữ nghĩa Việt offline trên core.senses[].vi khi online không có VI; nhận diện vi-wiktionary', async () => {
+  const env = createInteractiveEnv();
+  // hasOnlineWiktVi nhận diện cả wiktionary lẫn vi-wiktionary
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', vi: 'hạn chót', viSource: 'vi-wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', vi: 'hạn chót', viSource: 'wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ looseVi: [{ pos: 'n', vi: 'hạn chót', source: 'vi-wiktionary' }] }), true);
+  assert.equal(env.TA.dictEngine.hasOnlineWiktVi({ senses: [{ pos: 'n', en: 'time limit', enSource: 'wiktionary', vi: '' }] }), false);
+
+  // Ca khớp đúng gloss: attachVi đã chuyển "hạn chót" từ looseVi vào core.senses[0].vi → phải gắn lên sense online tương ứng
+  const coreDeadline = {
+    word: 'deadline', lemma: 'deadline', pos: ['n'],
+    senses: [{ pos: 'n', en: 'the point in time at which something must be completed', vi: 'hạn chót', viSource: 'wiktionary' }],
+    looseVi: [], forms: null, family: [], synonyms: [], antonyms: [], examples: [], level: {}, pron: { us: [], uk: [] },
+  };
+  const onlineSameGloss = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'the point in time at which something must be completed', enSource: 'wiktionary', vi: '', viSource: '' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m1 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineSameGloss });
+  assert.equal(m1.senses.some((x) => x.vi === 'hạn chót'), true, 'deadline phải giữ được nghĩa Việt khi khớp gloss');
+
+  // Ca khác gloss: không ghép nhầm cạnh nghĩa Anh khác, đưa xuống loose để không bao giờ mất
+  const onlineDiffGloss = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'a strict final date for a task or project', enSource: 'wiktionary', vi: '', viSource: '' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m2 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineDiffGloss });
+  assert.equal(m2.loose.some((x) => x.vi === 'hạn chót'), true, 'deadline khác gloss vẫn giữ nghĩa Việt ở looseVi');
+
+  // Khi online ĐÃ có vi-wiktionary → không chèn thêm core.senses[].vi hay core.looseVi offline
+  const onlineHasViWikt = {
+    word: 'deadline', lemma: 'deadline', tabs: ['n'],
+    senses: [{ pos: 'n', en: 'a strict final date', enSource: 'wiktionary', vi: 'thời hạn', viSource: 'vi-wiktionary' }],
+    looseVi: [], status: { online: 'network', missing: [] },
+  };
+  const m3 = env.TA.dictEngine.build(env.state, 'deadline', { core: coreDeadline, view: onlineHasViWikt });
+  assert.equal(m3.loose.some((x) => x.vi === 'hạn chót'), false, 'online đã có vi-wiktionary thì không lặp offline');
+});
+
+test('Track B-UI hồi quy: MUST-FIX B dùng aria-disabled (không disabled) để giữ focus khi đang tải; abort khi đóng hoặc đổi từ', async () => {
+  const pending = [];
+  const fetchMock = (url, init = {}) => new Promise((resolve, reject) => {
+    pending.push({ url: String(url), signal: init.signal, resolve, reject });
+    if (init.signal) init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+  });
+  const env = createInteractiveEnvWithFetch(fetchMock);
+  env.TA.storage.mode = 'server';
+  await env.TA.lookup.openQuick('deadline');
+  const drawer = env.document.body.children.at(-1);
+
+  // Mở Ví dụ thật & bấm tải báo
+  env.clickAttr(drawer, 'data-lk-reader-toggle');
+  env.clickAttr(drawer, 'data-lk-news-fetch');
+  assert.equal(pending.length, 1);
+  assert.match(drawer.innerHTML, /data-lk-news-fetch[^>]*aria-disabled="true"/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-news-fetch[^>]*\sdisabled\b/);
+  assert.match(drawer.innerHTML, /is-loading/);
+
+  // Bấm dịch máy khi đang chờ
+  env.clickAttr(drawer, 'data-lk-mt-fetch');
+  assert.equal(pending.length, 2);
+  assert.match(drawer.innerHTML, /data-lk-mt-fetch[^>]*aria-disabled="true"/);
+  assert.doesNotMatch(drawer.innerHTML, /data-lk-mt-fetch[^>]*\sdisabled\b/);
+
+  // Đóng ngăn → cả hai AbortSignal đều bị abort
+  const sigNews = pending[0].signal;
+  const sigMt = pending[1].signal;
+  assert.equal(sigNews.aborted, false);
+  assert.equal(sigMt.aborted, false);
+  env.TA.lookup.close();
+  assert.equal(sigNews.aborted, true, 'đóng ngăn phải abort /api/news');
+  assert.equal(sigMt.aborted, true, 'đóng ngăn phải abort /api/translate');
+  await env.tick();
+
+  // Đổi từ → request của từ cũ bị abort
+  pending.length = 0;
+  await env.TA.lookup.openQuick('meeting');
+  const d2 = env.document.body.children.at(-1);
+  env.clickAttr(d2, 'data-lk-mt-fetch');
+  assert.equal(pending.length, 1);
+  const sigOld = pending[0].signal;
+  await env.TA.lookup.openQuick('refund');
+  assert.equal(sigOld.aborted, true, 'đổi từ phải abort request cũ');
+  // Giải phóng request để test kết thúc sạch
+  env.TA.lookup.close();
 });
