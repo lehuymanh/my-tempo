@@ -136,7 +136,7 @@
     const listeners = new Set();
     const timeFns = new Set();
     if (typeof opts.onEvent === 'function') listeners.add(opts.onEvent);
-    let wrap = null, frame = null, iframe = null, statusEl = null;
+    let wrap = null, frame = null, iframe = null, statusEl = null, maskEl = null, masked = false;
     let listenTimer = 0, readyTimer = 0, stopTimer = 0, startTimer = 0, slowTimer = 0, ccTimer = 0, ticker = 0;
     let seg = null, started = false, pending = null, destroyed = false, fresh = true;
     let last = null;           // lệnh phát gần nhất: Thử lại lúc đang kẹt thì phát tiếp lệnh này
@@ -454,6 +454,23 @@
       readyTimer = env.setTimeout(stopHandshake, READY_TIMEOUT);
     }
 
+    /** Dải che phụ đề: lớp phủ trên khung (pointer-events: none), không đụng vào iframe hay trình phát. */
+    function paintMask(doc) {
+      if (!frame) return;
+      if (!masked) { if (maskEl) frame.removeChild(maskEl); maskEl = null; return; }
+      if (maskEl || !doc || typeof doc.createElement !== 'function') return;
+      maskEl = doc.createElement('div');
+      maskEl.className = 'dict-yt-cc-mask';
+      maskEl.setAttribute('aria-hidden', 'true');
+      maskEl.textContent = 'Đang che phụ đề';
+      frame.appendChild(maskEl);
+    }
+    /** Bật, tắt dải che đáy khung; giữ qua các lần vẽ lại và Thử lại (gọi trước attach() cũng được). */
+    ctl.setMask = function setMask(on) {
+      masked = !!on && !destroyed;
+      paintMask(env.doc());
+    };
+
     function build(doc) {
       wrap = doc.createElement('div');
       wrap.className = 'dict-yt';
@@ -468,6 +485,7 @@
       iframe.setAttribute('src', embedUrl(videoId, env.origin()));
       iframe.addEventListener('load', onLoad);
       frame.appendChild(iframe);
+      paintMask(doc);
       statusEl = doc.createElement('div');
       statusEl.className = 'dict-yt__status';
       statusEl.setAttribute('role', 'status');
@@ -613,7 +631,7 @@
       win.removeEventListener('online', onOnline);
       if (iframe) iframe.removeEventListener('load', onLoad);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
-      wrap = frame = iframe = statusEl = null;
+      wrap = frame = iframe = statusEl = maskEl = null;
       listeners.clear();
       timeFns.clear();
       ctl.playing = false;

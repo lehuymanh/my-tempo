@@ -1269,3 +1269,26 @@ test('Phụ đề YouTube: tắt thêm một lần 1,5 giây sau lần phát đ�
   assert.equal(off(), second, 'chỉ kiểm lại một lần mỗi trang nhúng');
   y.destroy();
 });
+
+test('Trình phát YouTube: setMask phủ dải che lên khung, không tải lại iframe; giữ qua park/attach và Thử lại; tắt thì gỡ; huỷ rồi gọi không lỗi', () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.setMask(true);   // trước khi có khung
+  y.attach(A.doc.box());
+  const frame = y.wrap.children[0], fr = A.player();
+  const masks = () => frame.children.filter((e) => e.className === 'dict-yt-cc-mask');
+  assert.equal(frame.children[0], fr);
+  assert.equal(masks().length, 1);
+  assert.equal(masks()[0].attrs['aria-hidden'], 'true');
+  y.setMask(true);
+  y.park();
+  y.attach(A.doc.box());
+  y.retry();
+  assert.equal(masks().length, 1, 'không nhân đôi');
+  y.setMask(false);
+  assert.equal(masks().length, 0);
+  assert.equal(A.iframes().length, 1);
+  assert.equal(fr.parentNode, frame);
+  y.destroy();
+  assert.doesNotThrow(() => y.setMask(true));
+});

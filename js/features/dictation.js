@@ -26,10 +26,41 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* bộ nhớ trình duyệt bị chặn */ } },
   };
   const AUTO_KEY = 'nhip-toeic:dictation-auto-next', TIP_KEY = 'nhip-toeic:dictation-focus-tip', SUGGEST_KEY = 'nhip-toeic:dictation-suggest-off';
+  const MASK_KEY = 'nhip-toeic:dictation-cc-mask';
   const AUTO_WAIT = 3000;   // ms: đếm ngược trước khi tự sang bài tiếp trong cụm
 
   /** Lượt chép đang mở (một bài một lúc); null ở màn giới thiệu. */
   let run = null;
+
+  // ---------- Dải che phụ đề YouTube, dò tiện ích ----------
+  let maskChoice = null;   // lựa chọn trong phiên: localStorage bị chặn thì nút vẫn bật, tắt được
+  const maskWanted = () => maskChoice ?? local.get(MASK_KEY) === '1';
+  /** Chỉ che khi đang chép một câu YouTube chưa kiểm tra. */
+  const maskActive = (rec) => !!(run && run.id === rec.id && run.phase === 'seg' && !run.checked && isYoutube(rec) && maskWanted());
+  const syncMask = (rec) => { if (player.yt) player.yt.setMask(maskActive(rec)); };
+
+  /** Dấu vết các tiện ích hay gặp để lại trong trang. Tiện ích không để lại dấu vết thì không dò được. */
+  const MARKERS = [
+    ['Grammarly', 'grammarly-desktop-integration, [data-grammarly-shadow-root]'],
+    ['LanguageTool', 'lt-mirror, lt-highlighter'],
+    ['Google Dịch', '.translated-ltr, .translated-rtl, .goog-te-banner-frame, #goog-te-banner-frame, #google_translate_element'],
+    ['eJOY', '[id^="ejoy" i], [class^="ejoy" i], [class*=" ejoy" i]'],   // tên bắt đầu bằng "ejoy", không nhận chuỗi con giữa từ
+    ['Language Reactor', '.lln-subs-wrap'],
+    ['Immersive Translate', '[data-immersive-translate-walked]'],
+  ];
+  /** Tên các tiện ích có dấu vết trong tài liệu. Chỉ đọc, không gỡ hay sửa gì của tiện ích. */
+  function detectInterference(doc = document) {
+    if (!doc || typeof doc.querySelector !== 'function') return [];
+    return MARKERS.filter(([, sel]) => { try { return !!doc.querySelector(sel); } catch { return false; } }).map(([name]) => name);
+  }
+  const DETECT_LATE = 1500;      // ms: tiện ích thường chèn sau khi trang vẽ xong
+  const quieted = new Set();     // tên đã bấm ẩn trong phiên này; tiện ích khác xuất hiện thì vẫn báo
+  function interferenceBadge(names) {
+    if (!names.length) return '';
+    return html`<span class="dict-shield__text">${TA.icon('alert')}<span>Tiện ích đang chạy: ${names.join(', ')}</span></span>
+      <button type="button" class="link-btn dict-shield__btn" data-shield-tip>Cách tắt</button>
+      <button type="button" class="link-btn dict-shield__btn" data-shield-off aria-label="Ẩn thông báo tiện ích">${TA.icon('x')}</button>`;
+  }
 
   // ---------- Cài đặt (settings.dictation) và tỉ lệ điền khuyết (máy này) ----------
   const RATIO_KEY = 'nhip-toeic:dictation-ratio';
@@ -714,6 +745,7 @@
             ${seg.speaker ? html`<span class="dict-speaker" title="Người nói">${seg.speaker}</span>` : ''}
             <span class="xs muted">${run.mode === 'first' ? 'Chữ cái đầu' : run.mode === 'cloze' ? `Điền khuyết ${pct(run.ratio)}%` : 'Gõ hết'} · <span data-dict-speed>${fmtSpeed(run.speed)}</span></span>
             ${seg.retimed ? html`<span class="chip chip--outline xs">mốc bạn sửa</span>` : ''}
+            <span class="dict-shield" data-shield role="status"></span>
           </div>
           ${isYoutube(rec) ? youtubeBox(ctx.state) : html`<div class="dict-player${isVideo(rec) && st.showVideo ? ' is-visible' : ''}" data-player>
             <span class="dict-player__icon" aria-hidden="true">${TA.icon(isTts(rec) ? 'volume' : 'headphones')}</span>
@@ -723,6 +755,7 @@
             <button type="button" class="btn" data-action="slow">Chậm ${fmtSpeed(slowNext)} <kbd>Shift Tab</kbd></button>
             ${isTts(rec) ? '' : html`<button type="button" class="btn btn--ghost" data-action="back">${TA.icon('undo')}Lùi 2 giây <kbd>Ctrl ←</kbd></button>`}
             ${isFileVideo(rec) ? html`<button type="button" class="btn btn--ghost" data-action="toggle-video" aria-pressed="${!!st.showVideo}">${TA.icon(st.showVideo ? 'eye-off' : 'eye')}${st.showVideo ? 'Ẩn hình' : 'Hiện hình'}</button>` : ''}
+            ${isYoutube(rec) && youtubeCan(ctx.state).ok ? html`<button type="button" class="btn btn--ghost" data-action="cc-mask" aria-pressed="${maskWanted()}" title="Che đáy khung video tới khi bạn kiểm tra câu. Thanh điều khiển của YouTube cũng bị che: dùng nút Nghe lại.">${TA.icon('eye-off')}Che dải phụ đề</button>` : ''}
           </div>
           ${TA.listenKeys ? TA.listenKeys.bar({ disable: ['s'], prev: run.pos > 0, next: run.checked, peek: !run.checked && !!run.hints }) : ''}
           <p class="listen-peek" data-peek lang="en" aria-live="polite" hidden></p>
@@ -744,6 +777,7 @@
             </div>`}
         </section>
         <p class="dict-keys xs muted">Con trỏ ở ô gõ: <kbd>Tab</kbd> nghe lại · <kbd>Shift</kbd> <kbd>Tab</kbd> nghe chậm · <kbd>Enter</kbd> ${run.checked ? 'câu tiếp' : 'kiểm tra'} · <kbd>Shift</kbd> <kbd>Enter</kbd> xuống dòng · <kbd>Esc</kbd> ra khỏi ô gõ · ngoài ô gõ: <kbd>A</kbd> câu trước, <kbd>S</kbd> nghe lại, <kbd>D</kbd> câu sau, <kbd>Q</kbd> xem chữ</p>
+        ${focusTip(rec, { keep: true })}
       </div>`;
   }
 
@@ -1015,17 +1049,23 @@
   }
 
   // ---------- Mẹo chép tập trung ----------
-  /** Nói thật về giới hạn: Nhịp không tắt được tiện ích hay phụ đề của máy; kèm việc người học tự làm được. */
-  function focusTip(rec) {
-    if (local.get(TIP_KEY) === '1') return '';
+  /**
+   * Nói thật về giới hạn: Nhịp không tắt được tiện ích hay phụ đề của máy; kèm việc người học tự làm được.
+   * keep: mẹo đã ẩn vẫn dựng (hidden) để nút "Cách tắt" của thông báo tiện ích mở lại được.
+   */
+  function focusTip(rec, { keep = false } = {}) {
+    const off = local.get(TIP_KEY) === '1';
+    if (off && !keep) return '';
     const server = !!(TA.storage && TA.storage.mode === 'server');
-    return html`<details class="dict-offset dict-focus"><summary>Phụ đề hoặc bản dịch vẫn hiện khi đang chép?</summary>
+    return html`<details class="dict-offset dict-focus"${attr('hidden', off)}><summary>Phụ đề hoặc bản dịch vẫn hiện khi đang chép?</summary>
       <div class="dict-offset__body small">
         <p>Nhịp tắt phụ đề của ${isYoutube(rec) ? 'trình phát YouTube' : 'video'} và đề nghị các tiện ích đừng dịch, đừng sửa chữ bạn gõ. Nhưng trình duyệt <strong>không cho trang web tắt tiện ích</strong> (eJOY, Language Reactor…) hay Phụ đề trực tiếp (Live Caption) của máy. Nếu chúng còn hiện, bạn tự tắt bằng một trong các cách sau:</p>
         <ul>
-          <li><strong>Chặn tiện ích ở trang Nhịp${isYoutube(rec) ? ' và YouTube' : ''}:</strong> mở trang quản lý tiện ích của trình duyệt, vào Chi tiết của tiện ích, mục Quyền truy cập trang web, chọn “Khi nhấp vào”.</li>
+          <li><strong>Chặn tiện ích ở trang Nhịp${isYoutube(rec) ? ' và YouTube' : ''}:</strong> gõ <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) vào thanh địa chỉ, vào Chi tiết của tiện ích, mục Quyền truy cập trang web, chọn “Khi nhấp vào”. Muốn tiện ích vẫn tự chạy ở trang khác thì chọn “Trên các trang web cụ thể” và đừng thêm ${server ? html`<code>127.0.0.1</code>` : 'trang Nhịp'}${isYoutube(rec) ? html`, <code>youtube-nocookie.com</code>` : ''}. Xong thì tải lại trang.</li>
           <li><strong>Tắt Live Caption:</strong> Chrome, Edge: Cài đặt → Hỗ trợ tiếp cận → Phụ đề trực tiếp. Windows 11: nhấn <kbd>Win</kbd> <kbd>Ctrl</kbd> <kbd>L</kbd>.</li>
           <li><strong>Cửa sổ ẩn danh:</strong> ${server ? 'dán địa chỉ trang này vào cửa sổ ẩn danh. Tiện ích mặc định không chạy ở đó, tiến độ vẫn lưu như thường.' : 'tiện ích mặc định không chạy ở đó, nhưng bạn đang mở bằng index.html nên cửa sổ ẩn danh không thấy bài và tiến độ. Hãy mở Nhịp bằng biểu tượng Nhịp TOEIC trước.'}</li>
+          ${server ? html`<li><strong>Hồ sơ trình duyệt riêng để học:</strong> bấm ảnh hồ sơ ở góc trình duyệt, thêm hồ sơ mới, không cài tiện ích và không bật đồng bộ, rồi mở địa chỉ trang này ở đó. Muốn cửa sổ riêng như ứng dụng (Windows): nhấn <kbd>Win</kbd> <kbd>R</kbd>, dán lệnh sau (Chrome thì thay <code>msedge</code> bằng <code>chrome</code>):
+            <code class="dict-focus__cmd">msedge --user-data-dir="%LOCALAPPDATA%\\Nhip-tap-trung" --app=${location.origin}</code></li>` : ''}
         </ul>
         <div class="row-wrap"><button type="button" class="btn btn--sm btn--ghost" data-tip-off>Đã hiểu, ẩn mẹo này</button></div>
       </div></details>`;
@@ -1602,7 +1642,7 @@
         toast(bad ? `Đã dịch mốc, ${bad} câu không lưu được` : `Đã dịch mọi mốc ${sgn(Number(b.dataset.shiftAll))}`, { type: bad ? 'info' : 'ok' });
         rerender();
       });
-      ctx.on('toggle', '.dict-offset', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
+      ctx.on('toggle', '.dict-offset:not(.dict-focus)', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
       ctx.on('click', '[data-shift-reset]', async () => {
         if (!(await askDropMarks(fresh()))) return;
         TA.store.update((s) => { for (const x of segList(rec)) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
@@ -1625,7 +1665,7 @@
 
       // Trình phát dùng lại: gắn vào khung của lần vẽ này. YouTube: trước lần vẽ sau, iframe được đỗ ngoài vùng trang (không tải lại)
       const box = root.querySelector('[data-player]');
-      if (box && !isTts(rec)) { player.ensure(rec); player.attach(box); }
+      if (box && !isTts(rec)) { player.ensure(rec); syncMask(rec); player.attach(box); }
       ctx.cleanup(() => player.park());
       // YouTube: đồng ý tải trình phát (lưu trong Cài đặt), thử lại khi trình phát báo lỗi
       ctx.on('click', '[data-yt-consent]', () => {
@@ -1732,6 +1772,44 @@
       b.setAttribute('aria-pressed', String(on));
       b.innerHTML = String(html`${TA.icon(on ? 'eye-off' : 'eye')}${on ? 'Ẩn hình' : 'Hiện hình'}`);
     });
+    // Dải che phụ đề YouTube: đổi ngay trên khung, không vẽ lại để câu đang phát không bị ngắt
+    ctx.on('click', '[data-action="cc-mask"]', (e, b) => {
+      maskChoice = !maskWanted();
+      local.set(MASK_KEY, maskChoice ? '1' : '0');
+      b.setAttribute('aria-pressed', String(maskChoice));
+      syncMask(rec);
+    });
+    // Dò tiện ích (chỉ đọc): lúc vẽ, sau đó một nhịp, và khi vào ô gõ (Grammarly, LanguageTool chèn lúc này)
+    const shieldEl = root.querySelector('[data-shield]');
+    if (shieldEl) {
+      let shown = '';
+      const scan = () => {
+        const names = detectInterference().filter((n) => !quieted.has(n));
+        if (names.join() === shown) return;
+        shown = names.join();
+        shieldEl.innerHTML = String(interferenceBadge(names));
+      };
+      let late = 0;
+      const scanLate = () => { clearTimeout(late); late = setTimeout(scan, DETECT_LATE); };
+      scan();
+      scanLate();
+      if (input) input.addEventListener('focus', scanLate);
+      ctx.cleanup(() => clearTimeout(late));
+      ctx.on('click', '[data-shield-off]', () => {
+        for (const n of detectInterference()) quieted.add(n);
+        scan();
+        if (input) input.focus({ preventScroll: true });
+      });
+      ctx.on('click', '[data-shield-tip]', () => {
+        const tip = root.querySelector('.dict-focus');
+        if (!tip) return;
+        tip.hidden = false;
+        tip.open = true;
+        tip.scrollIntoView({ block: 'start' });
+        const head = tip.querySelector('summary');
+        if (head) head.focus({ preventScroll: true });
+      });
+    }
     ctx.on('click', '[data-action="replay-sub"]', () => {
       const box = root.querySelector('[data-player]');
       if (box) box.classList.add('is-visible');
@@ -2539,7 +2617,7 @@
   /** Cho kiểm thử (tools/tests/dictation.test.mjs) và tab buổi học. */
   TA.dictationPage = {
     startLesson, mergeLessons, splitLesson, begin, beginShadow, check, advance, runStats, logMistakes, marksToTimes, unfinished, playable, player, removeRecord, shiftAll, nudge,
-    clusterUi: { cards: clusterCards, suggest: suggestBox, picking, pickButton, pickBar, pickRows, chip: clusterChip, bind: bindClusters, reset: resetPick }, shield,
+    clusterUi: { cards: clusterCards, suggest: suggestBox, picking, pickButton, pickBar, pickRows, chip: clusterChip, bind: bindClusters, reset: resetPick }, shield, detectInterference,
     shadowOpen, revokeRecordings,
     get run() { return run; }, set run(v) { run = v; },
     setTyped(t) { if (run) run.typed = String(t); },
