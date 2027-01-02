@@ -99,3 +99,138 @@ test('Mẹo tập trung: nói rõ trang web không tắt được tiện ích, c
   assert.match(m2.out(), /dict-focus/);
   assert.doesNotThrow(() => m2.fire('click', '[data-tip-off]', {}));
 });
+
+// ---------- Dải che phụ đề YouTube ----------
+const MASK_KEY = 'nhip-toeic:dictation-cc-mask';
+/** Trang chép một bài YouTube với trình phát giả ghi lại setMask(). */
+function youtubeLesson(opts = {}) {
+  const app = loadPage({ clock: true, ...opts });
+  const { T } = app, st = app.st();
+  const masks = [];
+  T.dictationYoutube = {
+    canEmbed: () => ({ ok: true, reason: '' }), gate: () => '',
+    create: (videoId) => ({ videoId, destroyed: () => false, setRange() {}, setMask(on) { masks.push(on); }, attach() {}, park() {}, destroy() {}, halt() {}, play: async () => true }),
+  };
+  const rec = lesson(T, st, { source: { kind: 'youtube' }, media: { kind: 'video', videoId: 'abcDEF12345' } });
+  T.dictationPage.begin(rec, 'all');
+  const open = () => mount(T, T.registry.pages().find((p) => p.id === 'dictation'), st, { params: { id: rec.id }, query: { i: '0' } });
+  return { ...app, rec, masks, open, P: T.dictationPage };
+}
+/** mount() của khung dùng root giả không tìm được gì: cho nó trả về vài phần tử rồi vẽ lại. */
+function withEls(m, els) { m.root.querySelector = (s) => els[s] || null; return m; }
+const maskButton = (out) => /<button[^>]*data-action="cc-mask"[^>]*>/.exec(out)?.[0] || '';
+
+test('Che dải phụ đề: mặc định tắt, bấm thì bật, nhớ ở localStorage; kiểm tra xong thì hết che, câu sau che lại', () => {
+  const A = youtubeLesson();
+  const m = withEls(A.open(), { '[data-player]': fakeEl() });
+  assert.match(maskButton(m.out()), /aria-pressed="false"/);
+  assert.match(text(m.out()), /Che dải phụ đề/);
+  const again = () => { const x = A.open(); withEls(x, { '[data-player]': fakeEl() }); return x; };
+  A.P.player.ensure(A.rec);
+  const b = fakeEl('button');
+  m.fire('click', '[data-action="cc-mask"]', {}, { setAttribute: (k, v) => b.setAttribute(k, v) });
+  assert.equal(b.attrs['aria-pressed'], 'true');
+  assert.equal(A.storage.get(MASK_KEY), '1');
+  assert.equal(A.masks.at(-1), true, 'che ngay, không đợi vẽ lại');
+  A.P.setTyped('hello there everyone');
+  m.fire('click', '[data-action="reveal"]');
+  assert.equal(A.P.run.checked, true);
+  assert.equal(A.masks.at(-1), false, 'kiểm tra xong: bỏ che');
+  m.fire('click', '[data-action="next"]');
+  m.fire('click', '[data-action="cc-mask"]');
+  assert.deepEqual([A.masks.at(-1), A.storage.get(MASK_KEY)], [false, '0']);
+  m.fire('click', '[data-action="cc-mask"]');
+  assert.equal(A.masks.at(-1), true, 'câu mới chưa kiểm tra: che lại');
+  assert.match(maskButton(again().out()), /aria-pressed="true"/);
+});
+
+test('Che dải phụ đề: đọc lựa chọn đã lưu; localStorage bị chặn thì vẫn bật, tắt được trong phiên; bài tệp không có nút', () => {
+  const saved = youtubeLesson({ storage: new Map([[MASK_KEY, '1']]) });
+  assert.match(maskButton(saved.open().out()), /aria-pressed="true"/);
+
+  const no = () => { throw new Error('chặn'); };
+  const A = youtubeLesson({ globals: { localStorage: { getItem: no, setItem: no, removeItem: no } } });
+  const m = A.open();
+  assert.match(maskButton(m.out()), /aria-pressed="false"/);
+  assert.doesNotThrow(() => m.fire('click', '[data-action="cc-mask"]'));
+  assert.match(maskButton(A.open().out()), /aria-pressed="true"/);
+
+  const file = loadPage({ clock: true }), rec = lesson(file.T, file.st());
+  file.T.dictationPage.begin(rec, 'all');
+  const f = mount(file.T, file.T.registry.pages().find((p) => p.id === 'dictation'), file.st(), { params: { id: rec.id }, query: { i: '0' } });
+  assert.equal(maskButton(f.out()), '');
+});
+
+test('CSS: dải che nằm ở đáy khung, không chặn bấm, chừa nút phát ở giữa khung thấp nhất (200px)', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/dictation.css'), 'utf8');
+  const rule = /\.dict-yt-cc-mask \{([^}]*)\}/.exec(css)[1];
+  assert.match(rule, /inset: auto 0 0;/);
+  assert.match(rule, /pointer-events: none/);
+  assert.match(rule, /background: var\(--surface-2\)/);
+  const [, pc, px] = /height: max\((\d+)%, (\d+)px\)/.exec(rule);
+  assert.ok(Math.max(200 * pc / 100, Number(px)) <= 76, 'nút phát YouTube cao 48px ở giữa khung 200px');
+  assert.match(css, /\.dict-yt__frame \{ position: relative;/);
+  assert.match(css, /\.dict-shield__btn \{[^}]*min-width: 24px; min-height: 24px/);
+});
+
+// ---------- Dò tiện ích ----------
+/** Tài liệu giả chỉ có các phần tử khớp những bộ chọn đơn trong `present`; gọi gì ngoài querySelector là lỗi (chỉ được đọc). */
+const docWith = (...present) => new Proxy({}, { get(_, k) {
+  if (k !== 'querySelector') throw new Error(`không được đụng document.${String(k)}`);
+  return (sel) => (sel.split(',').some((s) => present.includes(s.trim())) ? {} : null);
+} });
+
+test('detectInterference: nhận từng dấu vết, nhiều tiện ích cùng lúc; trang sạch hoặc tài liệu hỏng thì rỗng; chỉ đọc', () => {
+  const { T } = loadPage();
+  const find = (...x) => [...T.dictationPage.detectInterference(docWith(...x))];
+  const cases = {
+    Grammarly: ['grammarly-desktop-integration', '[data-grammarly-shadow-root]'],
+    LanguageTool: ['lt-mirror', 'lt-highlighter'],
+    'Google Dịch': ['.translated-ltr', '.translated-rtl', '.goog-te-banner-frame', '#google_translate_element'],
+    eJOY: ['[class*="ejoy" i]', '[id*="ejoy" i]'],
+    'Language Reactor': ['.lln-subs-wrap'],
+    'Immersive Translate': ['[data-immersive-translate-walked]'],
+  };
+  for (const [name, sels] of Object.entries(cases)) for (const s of sels) assert.deepEqual(find(s), [name], s);
+  assert.deepEqual(find('lt-mirror', '.lln-subs-wrap', '[data-grammarly-shadow-root]'), ['Grammarly', 'LanguageTool', 'Language Reactor']);
+  assert.deepEqual(find(), []);
+  assert.deepEqual([...T.dictationPage.detectInterference(null)], []);
+  assert.deepEqual([...T.dictationPage.detectInterference({ querySelector() { throw new Error('bộ chọn lạ'); } })], []);
+});
+
+test('Thông báo tiện ích: hiện tên khi tiện ích chèn muộn, "Cách tắt" mở mẹo đã ẩn, bấm ẩn thì thôi; tiện ích mới thì báo lại', () => {
+  const A = loadPage({ clock: true, storage: new Map([['nhip-toeic:dictation-focus-tip', '1']]) });
+  const { T, doc } = A, rec = lesson(T, A.st());
+  T.dictationPage.begin(rec, 'all');
+  let present = [];
+  doc.querySelector = (sel) => (sel.split(',').some((s) => present.includes(s.trim())) ? fakeEl() : null);
+  const m = mount(T, T.registry.pages().find((p) => p.id === 'dictation'), A.st(), { params: { id: rec.id }, query: { i: '0' } });
+  assert.match(m.out(), /<details class="dict-offset dict-focus" hidden>/, 'mẹo đã ẩn vẫn có sẵn để mở lại');
+  const shield = fakeEl('span', { innerHTML: '' }), calls = [];
+  const tip = fakeEl('details', { hidden: true, open: false, scrollIntoView() { calls.push('cuộn'); }, querySelector: () => ({ focus: () => calls.push('tiêu điểm') }) });
+  withEls(m, { '[data-shield]': shield, '.dict-focus': tip });
+  m.fire('click', '[data-tip-off]');   // vẽ lại với các phần tử trên
+  assert.equal(shield.innerHTML, '');
+  present = ['lt-mirror'];
+  A.clock.advance(1600);
+  assert.match(text(shield.innerHTML), /Tiện ích đang chạy: LanguageTool Cách tắt/);
+  m.fire('click', '[data-shield-tip]');
+  assert.deepEqual([tip.hidden, tip.open, ...calls], [false, true, 'cuộn', 'tiêu điểm']);
+  m.fire('click', '[data-shield-off]');
+  assert.equal(shield.innerHTML, '');
+  m.fire('click', '[data-tip-off]');
+  A.clock.advance(1600);
+  assert.equal(shield.innerHTML, '', 'vẽ lại không hiện lại tiện ích đã ẩn');
+  present.push('.lln-subs-wrap');
+  m.fire('click', '[data-tip-off]');
+  assert.match(text(shield.innerHTML), /Tiện ích đang chạy: Language Reactor Cách tắt/);
+});
+
+test('Mẹo tập trung ở Nhip.cmd: trang quản lý tiện ích, không thêm 127.0.0.1, hồ sơ riêng kèm lệnh cửa sổ --app đúng địa chỉ', () => {
+  const A = loadPage({ globals: { location: { hash: '', protocol: 'http:', origin: 'http://127.0.0.1:5180' } } });
+  A.T.storage.mode = 'server';
+  const rec = lesson(A.T, A.st());
+  const out = mount(A.T, A.T.registry.pages().find((p) => p.id === 'dictation'), A.st(), { params: { id: rec.id } }).out();
+  assert.match(text(out), /chrome:\/\/extensions.*edge:\/\/extensions.*Trên các trang web cụ thể.*127\.0\.0\.1.*Cửa sổ ẩn danh.*Hồ sơ trình duyệt riêng/);
+  assert.match(text(out).replace(/&quot;/g, '"'), /msedge --user-data-dir="%LOCALAPPDATA%\\Nhip-tap-trung" --app=http:\/\/127\.0\.0\.1:5180/);
+});
