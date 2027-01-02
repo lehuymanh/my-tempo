@@ -670,6 +670,149 @@ test('Track A2 #1: banner 1 chạm khi quay lại từ popup từ điển/báo, 
   assert.doesNotMatch(drawer.innerHTML, /lk-return-banner/);
 });
 
+test('Hồi quy cross-review #48 (M1, M2, M3, M4, S1–S5): parseDictPaste 0 trường, giữ nháp báo khi clipboard rỗng, reset outlet khi dán báo mới, từ chia dạng, Hoàn tác giữ IPA/ví dụ, quota setItem, caret, announce', async () => {
+  // M1: chữ clipboard không parse được ("12345") → banner tắt, mở pasteBox điền sẵn "12345", không bị đơ/mất chữ
+  let clipText = '12345';
+  const announced = [];
+  const ss = new Map();
+  const clipboard = {
+    readText: () => Promise.resolve(clipText),
+    writeText: () => Promise.resolve(),
+  };
+  const env = createInteractiveEnv({ sessionStore: ss, clipboard });
+  env.TA.ui.announce = (msg) => announced.push(msg);
+  await env.TA.lookup.openQuick('agenda');
+  const d = env.document.body.children.at(-1);
+
+  env.clickAttr(d, 'data-lk-open-site');
+  env.fireWin('focus');
+  assert.ok(announced.some((m) => /Cambridge Anh–Việt/.test(m)), 'S5: announce khi banner hiện');
+  assert.match(d.innerHTML, /lk-return-banner/);
+  env.clickAttr(d, 'data-lk-banner-paste');
+  await env.tick();
+  assert.doesNotMatch(d.innerHTML, /lk-return-banner/, 'M1: banner phải biến mất');
+  assert.match(d.innerHTML, /lk-paste-box/, 'M1: mở ô dán thủ công khi không parse được');
+  assert.match(d.innerHTML, /12345/, 'M1: giữ nguyên chữ đã dán trong ô dán');
+
+  // M2 + S1: clipboard rỗng giữ nguyên đoạn báo đang gõ; clipboard mới đặt lại outlet/url theo nguồn banner
+  d.dispatch('input', { target: { dataset: { lkNewsField: 'text' }, value: 'Original draft news line.', hasAttribute: () => false } });
+  d.dispatch('input', { target: { dataset: { lkNewsField: 'outlet' }, value: 'BBC News', hasAttribute: () => false } });
+  d.dispatch('input', { target: { dataset: { lkNewsField: 'url' }, value: 'https://bbc.co.uk/old', hasAttribute: () => false } });
+  clipText = '   ';
+  env.clickAttr(d, 'data-lk-open-news');
+  env.fireWin('focus');
+  env.clickAttr(d, 'data-lk-banner-paste');
+  await env.tick();
+  assert.match(d.innerHTML, /Original draft news line\./, 'M2: clipboard rỗng không được xoá nháp đoạn báo');
+  assert.match(d.innerHTML, /https:\/\/bbc\.co\.uk\/old/, 'M2: giữ nguyên url khi clipboard rỗng');
+
+  clipText = 'Brand new VOA learning sentence about trade.';
+  env.clickAttr(d, 'data-lk-open-news');
+  env.fireWin('focus');
+  env.clickAttr(d, 'data-lk-banner-paste');
+  await env.tick();
+  assert.match(d.innerHTML, /Brand new VOA learning sentence about trade\./);
+  assert.match(d.innerHTML, /VOA Learning/, 'S1: cập nhật outlet theo nguồn banner mới');
+  assert.doesNotMatch(d.innerHTML, /https:\/\/bbc\.co\.uk\/old/, 'S1: xoá url cũ khi dán đoạn báo mới từ nguồn khác');
+
+  // M3: từ chia dạng (picked='reimbursed', model.head='reimburse') vẫn khôi phục được nháp khi mở lại 'reimbursed'
+  const ssInf = new Map();
+  const infEnv1 = createInteractiveEnv({ sessionStore: ssInf });
+  infEnv1.TA.dict.lookupCore = () => ({ head: 'reimburse', senses: [{ pos: 'v', vi: 'hoàn trả', en: 'pay back' }], rest: [], loose: [], examples: [], also: [] });
+  await infEnv1.TA.lookup.openQuick('reimbursed');
+  const di1 = infEnv1.document.body.children.at(-1);
+  di1.dispatch('input', { target: { dataset: { lkDraft: 'meaning' }, value: 'đã hoàn trả', hasAttribute: () => false } });
+  infEnv1.TA.lookup.close();
+
+  const infEnv2 = createInteractiveEnv({ sessionStore: ssInf });
+  infEnv2.TA.dict.lookupCore = () => ({ head: 'reimburse', senses: [{ pos: 'v', vi: 'hoàn trả', en: 'pay back' }], rest: [], loose: [], examples: [], also: [] });
+  await infEnv2.TA.lookup.openQuick('reimbursed');
+  const di2 = infEnv2.document.body.children.at(-1);
+  assert.match(di2.innerHTML, /Đã khôi phục nháp/, 'M3: khôi phục nháp cho từ chia dạng');
+  assert.match(di2.innerHTML, /đã hoàn trả/);
+
+  // M4: Lưu rồi bấm Hoàn tác phải khôi phục đủ IPA, ví dụ đã gõ và lưu lại vào sessionStorage
+  di2.dispatch('input', { target: { dataset: { lkDraft: 'ipa' }, value: '/ˌriːɪmˈbɜːrst/', hasAttribute: () => false } });
+  di2.dispatch('input', { target: { dataset: { lkDraft: 'example' }, value: 'She was reimbursed yesterday.', hasAttribute: () => false } });
+  infEnv2.toasts.length = 0;
+  infEnv2.clickAttr(di2, 'data-lk-save');
+  assert.equal(ssInf.has('nhip-toeic:lk-drafts'), false, 'xoá sessionStorage ngay khi lưu');
+  const saveToast = infEnv2.toasts.find((t) => t.opts && t.opts.action && t.opts.action.label === 'Hoàn tác');
+  assert.ok(saveToast);
+  saveToast.opts.action.run();
+  assert.match(di2.innerHTML, /\/ˌriːɪmˈbɜːrst\//, 'M4: Hoàn tác giữ IPA');
+  assert.match(di2.innerHTML, /She was reimbursed yesterday\./, 'M4: Hoàn tác giữ ví dụ');
+  assert.equal(JSON.parse(ssInf.get('nhip-toeic:lk-drafts')).reimbursed.draft.ipa, '/ˌriːɪmˈbɜːrst/', 'M4: ghi lại vào sessionStorage');
+
+  // S2: nhãn nút "Mở lại" trung tính (không đổ thừa "sau khi tải lại trang")
+  const ssPop = new Map([['nhip-toeic:mw-popup', JSON.stringify({ site: 'cambridge', word: 'budget', kind: 'dict', at: Date.now() })]]);
+  const popEnv = createInteractiveEnv({ sessionStore: ssPop });
+  await popEnv.TA.lookup.openQuick('budget');
+  const dp = popEnv.document.body.children.at(-1);
+  assert.match(dp.innerHTML, /data-lk-reopen-popup/);
+  assert.doesNotMatch(dp.innerHTML, /sau khi tải lại trang/, 'S2: nhãn trung tính');
+
+  // S3: chỉ setItem lỗi quota (getItem vẫn trả null/cũ) → readDraftMap vẫn ưu tiên memDrafts
+  const quotaMap = new Map();
+  const qSS = {
+    getItem: (k) => (quotaMap.has(k) ? quotaMap.get(k) : null),
+    setItem: () => { throw new Error('QuotaExceededError'); },
+    removeItem: (k) => quotaMap.delete(k),
+  };
+  const qCtx = vm.createContext({
+    window: {
+      screenX: 0, screenY: 0, outerWidth: 1200, innerWidth: 1200, innerHeight: 800,
+      screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1080 },
+      location: { hash: '#/vocab' },
+      addEventListener() {}, removeEventListener() {}, TA_CONTENT: null,
+    },
+    document: {
+      body: { children: [], classList: { add() {}, remove() {} }, appendChild() {}, querySelectorAll: () => [] },
+      activeElement: null, addEventListener() {}, removeEventListener() {},
+      querySelector: () => null, getElementById: () => null,
+      createElement: () => ({ style: { setProperty() {} }, classList: { add() {}, remove() {}, contains: () => false }, attrs: {}, dataset: {}, setAttribute() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }),
+    },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: qSS,
+    navigator: { onLine: true },
+    location: { hash: '#/vocab' },
+    console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+  });
+  for (const f of FEATURE_FILES) vm.runInContext(read(f), qCtx, { filename: f });
+  const qTA = qCtx.window.TA;
+  qTA.lookup.drafts.save('quota', { draft: { meaning: 'hạn mức', dirty: true } });
+  assert.equal(qTA.lookup.drafts.load('quota').draft.meaning, 'hạn mức', 'S3: đọc được từ memDrafts khi chỉ setItem lỗi quota');
+});
+
+test('Track A2 #1–S4: draw() giữ nguyên vị trí con trỏ textarea khi banner hiện', async () => {
+  const env = createInteractiveEnv({
+    clipboard: { readText: () => Promise.resolve(''), writeText: () => Promise.resolve() },
+  });
+  await env.TA.lookup.openQuick('budget');
+  const drawer = env.document.body.children.at(-1);
+  let restoredRange = null;
+  const fakeTa = {
+    hasAttribute: (a) => a === 'data-lk-draft',
+    getAttribute: (a) => (a === 'data-lk-draft' ? 'example' : null),
+    selectionStart: 9,
+    selectionEnd: 12,
+    selectionDirection: 'forward',
+    scrollTop: 40,
+    focus() {},
+    setSelectionRange(s, e, d) { restoredRange = [s, e, d]; },
+  };
+  drawer.contains = (el) => el === fakeTa;
+  const origQS = drawer.querySelector.bind(drawer);
+  drawer.querySelector = (sel) => (sel === '[data-lk-draft="example"]' ? fakeTa : origQS(sel));
+  env.document.activeElement = fakeTa;
+
+  env.clickAttr(drawer, 'data-lk-open-site');
+  env.fireWin('focus');
+  assert.match(drawer.innerHTML, /lk-return-banner/);
+  assert.deepEqual(restoredRange, [9, 12, 'forward'], 'S4: giữ nguyên con trỏ đang gõ khi banner chèn vào');
+  assert.equal(fakeTa.scrollTop, 40);
+});
+
 test('Track A2 #2: lưu nháp theo từ trong sessionStorage, khôi phục sau F5, giới hạn LRU 20 từ, xoá khi Lưu/Thêm/Xoá nháp, chịu lỗi quota', async () => {
   const ss = new Map();
   const env1 = createInteractiveEnv({ sessionStore: ss });

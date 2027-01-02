@@ -260,14 +260,14 @@
     try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: Date.now() };
+      popupMeta = { site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: nextPopupAt() };
       saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
     popupWin = null;
     popupMeta = null;
-    saveLastPopup({ site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: Date.now() });
+    saveLastPopup({ site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${NEWS_SITES[key].name}).`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
@@ -326,6 +326,8 @@
   let popupWin = null;
   let popupMeta = null;
   let memLastPopup = null;
+  let lastPopupAt = 0;
+  const nextPopupAt = () => { const now = Date.now(); lastPopupAt = now > lastPopupAt ? now : lastPopupAt + 1; return lastPopupAt; };
 
   function normPopupMeta(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -442,14 +444,14 @@
     try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site, word, name: EXT_SITES[site].name, kind: 'dict', at: Date.now() };
+      popupMeta = { site, word, name: EXT_SITES[site].name, kind: 'dict', at: nextPopupAt() };
       saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
     popupWin = null;
     popupMeta = null;
-    saveLastPopup({ site, word, name: EXT_SITES[site].name, kind: 'dict', at: Date.now() });
+    saveLastPopup({ site, word, name: EXT_SITES[site].name, kind: 'dict', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${EXT_SITES[site].name}).`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
@@ -491,14 +493,14 @@
     try { w = window.open(url, WIN_NAME, popupFeatures()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: Date.now() };
+      popupMeta = { site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: nextPopupAt() };
       saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
     popupWin = null;
     popupMeta = null;
-    saveLastPopup({ site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: Date.now() });
+    saveLastPopup({ site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới. Cho phép cửa sổ bật lên cho trang này để dùng cửa sổ nhỏ.`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },

@@ -13,6 +13,7 @@
   let watcher = null;
   let dropToast = null; // gỡ thông báo gần nhất của ô tra
   let memDrafts = null; // bản dự phòng trong bộ nhớ khi sessionStorage bị chặn / đầy
+  let sessionWriteFailed = false; // setItem lỗi quota nhưng getItem vẫn chạy → ưu tiên memDrafts
   let lastDraftAt = 0;  // mốc thời gian đơn điệu cho LRU kể cả khi lưu liên tiếp trong cùng 1 ms
   const nextDraftAt = () => { const now = Date.now(); lastDraftAt = now > lastDraftAt ? now : lastDraftAt + 1; return lastDraftAt; };
 
@@ -22,6 +23,7 @@
 
   // ---------- Lưu nháp theo từ (sessionStorage, LRU tối đa 20 từ) ----------
   function readDraftMap() {
+    if (sessionWriteFailed && memDrafts && typeof memDrafts === 'object') return { ...memDrafts };
     try {
       if (typeof sessionStorage !== 'undefined') {
         const raw = sessionStorage.getItem(DRAFT_KEY);
@@ -47,8 +49,11 @@
       if (typeof sessionStorage !== 'undefined') {
         if (entries.length) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(trimmed));
         else sessionStorage.removeItem(DRAFT_KEY);
+        sessionWriteFailed = false;
       }
-    } catch { /* file:// hoặc hết dung lượng: giữ trong memDrafts */ }
+    } catch {
+      sessionWriteFailed = true; /* file:// hoặc hết dung lượng: ưu tiên memDrafts */
+    }
   }
 
   function sanitizeDraftEntry(raw) {
@@ -123,9 +128,44 @@
 
   function syncWordDraft(s) {
     if (!s || !s.quick || s.empty || s.saved) return;
-    const word = (s.panel && s.panel.model && s.panel.model() && s.panel.model().head) || (s.picked && s.picked.word) || '';
+    // Dùng picked.word thống nhất với lúc nạp lại ở open() (tránh lệch từ chia dạng như reimbursed vs reimburse)
+    const word = (s.picked && s.picked.word) || (s.panel && s.panel.model && s.panel.model() && s.panel.model().head) || '';
     if (!word) return;
     saveWordDraft(word, { draft: s.draft, pasteRaw: s.pasteRaw, pasteSrc: s.pasteSrc, newsDraft: s.newsDraft });
+  }
+
+  function snapshotDraft(s) {
+    if (!s || !s.quick) return null;
+    return {
+      draft: s.draft ? { ...s.draft } : null,
+      pasteRaw: s.pasteRaw || '',
+      pasteSrc: s.pasteSrc || '',
+      pasteBox: !!s.pasteBox,
+      newsDraft: s.newsDraft ? { ...s.newsDraft } : null,
+      newsPasteOpen: !!s.newsPasteOpen,
+      draftOpen: !!s.draftOpen,
+      draftRestored: !!s.draftRestored,
+      userVi: s.userVi || '',
+    };
+  }
+
+  function restoreDraftSnapshot(s, snap, keyWord) {
+    if (!snap) return;
+    if (st === s) {
+      s.draft = snap.draft ? { ...snap.draft } : null;
+      s.pasteRaw = snap.pasteRaw;
+      s.pasteSrc = snap.pasteSrc;
+      s.pasteBox = snap.pasteBox;
+      s.newsDraft = snap.newsDraft ? { ...snap.newsDraft } : null;
+      s.newsPasteOpen = snap.newsPasteOpen;
+      s.draftOpen = snap.draftOpen;
+      s.draftRestored = snap.draftRestored;
+      s.userVi = snap.userVi;
+      s.savedSnapshot = null;
+      syncWordDraft(s);
+    } else if (keyWord) {
+      saveWordDraft(keyWord, { draft: snap.draft, pasteRaw: snap.pasteRaw, pasteSrc: snap.pasteSrc, newsDraft: snap.newsDraft });
+    }
   }
 
   // ---------- Nghĩa ----------
@@ -275,7 +315,7 @@
           ${siteKeys.map((k) => html`<option value="${k}"${k === curSite ? ' selected' : ''}>${(sites[k] && (sites[k].short || sites[k].name)) || k}</option>`)}
         </select>
         <button type="button" class="btn btn--sm" data-lk-open-site data-ext-word="${head}" title="Chỉ mở đúng 1 cửa sổ nhỏ cạnh app cho từ điển đang chọn">${TA.icon('lookup', { size: 14 })}<span>Mở</span></button>
-        ${lastPop ? html`<button type="button" class="btn btn--ghost btn--sm lk-reopen" data-lk-reopen-popup title="Đã mất liên kết cửa sổ ${lastPop.name} sau khi tải lại trang — bấm để mở hoặc đưa lên trước">${TA.icon('link', { size: 14 })}<span>Mở lại</span></button>` : ''}
+        ${lastPop ? html`<button type="button" class="btn btn--ghost btn--sm lk-reopen" data-lk-reopen-popup title="Không còn liên kết tới cửa sổ ${lastPop.name} — bấm để mở lại hoặc đưa lên trước">${TA.icon('link', { size: 14 })}<span>Mở lại</span></button>` : ''}
         <button type="button" class="btn btn--sm lk-copy-close" data-lk-copy-close title="${extOpen ? 'Chép nhanh thông tin từ rồi đóng cửa sổ từ điển nhỏ' : 'Chép nhanh thông tin từ vào bảng nhớ tạm'}">${TA.icon('copy', { size: 14 })}<span>${extOpen ? 'Chép nhanh & đóng' : 'Chép nhanh'}</span></button>
       </div>` : ''}
       <div class="lk-paste-row">
@@ -475,12 +515,23 @@
     const active = typeof document !== 'undefined' ? document.activeElement : null;
     const had = active && active !== box && box.contains(active); // tiêu điểm ở chính ô thì để yên
     const value = had ? markOf(active) : '';
+    const caret = had && typeof active.selectionStart === 'number'
+      ? { start: active.selectionStart, end: typeof active.selectionEnd === 'number' ? active.selectionEnd : active.selectionStart, dir: active.selectionDirection || 'none', scrollTop: active.scrollTop || 0 }
+      : null;
     box.innerHTML = String(view(st));
     const target = focusSel || (focus ? '[data-lk-save]' : value || (had ? '[data-lk-save]' : '[data-lk-none]'));
     const to = box.querySelector(target);
     const fallback = !to && had ? box.querySelector('[data-lk-save]') || box.querySelector('[data-lk-close]') : null;
-    if (to || fallback) (to || fallback).focus({ preventScroll: true });
-    else if (focus && box.focus) box.focus({ preventScroll: true }); // đang tra: giữ phím trong ô
+    const chosen = to || fallback;
+    if (chosen) {
+      chosen.focus({ preventScroll: true });
+      if (caret && !focusSel && chosen === to && typeof chosen.setSelectionRange === 'function') {
+        try {
+          chosen.setSelectionRange(caret.start, caret.end, caret.dir);
+          if (caret.scrollTop) chosen.scrollTop = caret.scrollTop;
+        } catch { /* loại input không hỗ trợ setSelectionRange */ }
+      }
+    } else if (focus && box.focus) box.focus({ preventScroll: true }); // đang tra: giữ phím trong ô
     place();
   }
 
@@ -524,7 +575,13 @@
     if (s.saved) {
       let ok = false;
       TA.store.update((state) => { ok = unsave(state, s.saved); });
-      if (ok) { s.saved = null; refresh(); toast(`Đã bỏ lưu “${data.head}”`, { type: 'info' }); return; }
+      if (ok) {
+        s.saved = null;
+        if (s.savedSnapshot) restoreDraftSnapshot(s, s.savedSnapshot, s.picked && s.picked.word);
+        refresh();
+        toast(`Đã bỏ lưu “${data.head}”`, { type: 'info' });
+        return;
+      }
       toast('Từ này đã có lịch ôn', { type: 'info' });
       openDetail(s.saved.id);
       return;
@@ -557,14 +614,11 @@
     TA.store.update((state) => {
       rec = save(state, { data, sense: senseToSave, userVi, sentence: (qv && qv.example) || s.sentence, sessionId: (qv && qv.sessionId) || s.sessionId, source: s.source, pasted: s.panel.pasted(), collocations: s.colloc, mode: s.panel.fillMode() });
     });
+    const savedSnap = snapshotDraft(s);
+    const savedKeyWord = (s.picked && s.picked.word) || data.head;
     s.saved = rec;
-    s.draft = null;
-    s.pasteRaw = '';
-    s.pasteSrc = '';
-    s.pasteBox = false;
-    s.newsDraft = null;
-    s.newsPasteOpen = false;
-    s.draftRestored = false;
+    s.savedSnapshot = savedSnap;
+    // Chỉ xoá sessionStorage ngay khi lưu; giữ s.draft trong bộ nhớ để Hoàn tác / Enter-bỏ-lưu khôi phục đủ IPA, ví dụ
     clearWordDraft(data.head);
     clearWordDraft(s.picked && s.picked.word);
     draw();
@@ -573,7 +627,13 @@
       let ok = false;
       TA.store.update((state) => { ok = unsave(state, rec); });
       if (!ok) { toast('Từ này đã có lịch ôn, không bỏ lưu được', { type: 'info' }); return; }
-      if (st === s) { s.saved = null; refresh(); }
+      if (st === s) {
+        s.saved = null;
+        restoreDraftSnapshot(s, savedSnap, savedKeyWord);
+        refresh();
+      } else {
+        restoreDraftSnapshot(s, savedSnap, savedKeyWord);
+      }
     } } });
   }
 
@@ -643,12 +703,18 @@
 
   /** Áp dụng kết quả phân tích chữ dán từ Cambridge/Oxford/MW vào ô sửa nhanh. */
   function applyPasteText(rawText) {
-    if (!st || !TA.vocab || !TA.vocab.parseDictPaste) return;
+    if (!st || !TA.vocab || !TA.vocab.parseDictPaste) return false;
     const head = (st.panel.model() && st.panel.model().head) || st.picked.word;
     const parsed = TA.vocab.parseDictPaste(rawText, head);
     if (!parsed.fields.length) {
+      if (clean(rawText)) {
+        st.pasteBox = true;
+        st.pasteRaw = String(rawText || '').slice(0, 4000);
+        syncWordDraft(st);
+        draw({ focusSel: '[data-lk-paste-input]' });
+      }
       toast('Chưa tách được loại từ / IPA / nghĩa / ví dụ. Bạn có thể tự chỉnh trong ô bên dưới.', { type: 'info' });
-      return;
+      return false;
     }
     const d = st.draft || (st.draft = {});
     if (parsed.pos) d.pos = parsed.pos;
@@ -664,6 +730,7 @@
     syncWordDraft(st);
     draw({ focusSel: '[data-lk-draft="meaning"]' });
     toast(`Đã điền (${parsed.fields.join(', ')}) — nguồn: người học dán`);
+    return true;
   }
 
   /** Chép nhanh dòng định dạng vào clipboard rồi đóng cửa sổ từ điển nhỏ cạnh app (nếu đang mở). */
@@ -831,10 +898,21 @@
       const finishNews = (txt) => {
         if (st !== mine) return;
         const outletFallback = (TA.mw && TA.mw.NEWS_SITES && TA.mw.NEWS_SITES[b.site] && TA.mw.NEWS_SITES[b.site].short) || b.name || '';
+        const cleanedTxt = clean(txt).slice(0, 1200);
         mine.readerOpen = true;
         mine.newsPasteOpen = true;
-        mine.newsDraft = { ...(mine.newsDraft || { outlet: outletFallback, url: '' }), text: clean(txt).slice(0, 1200) };
-        if (!mine.newsDraft.outlet) mine.newsDraft.outlet = outletFallback;
+        if (cleanedTxt) {
+          // Dán đoạn báo mới từ banner → cập nhật outlet/url theo đúng nguồn của banner
+          mine.newsDraft = { text: cleanedTxt, outlet: outletFallback, url: '' };
+        } else {
+          // Clipboard rỗng hoặc không đọc được → giữ nguyên nháp đoạn báo đang gõ
+          const prev = mine.newsDraft || {};
+          mine.newsDraft = {
+            text: prev.text || '',
+            outlet: prev.outlet || outletFallback,
+            url: prev.url || '',
+          };
+        }
         mine.returnBanner = null;
         mine.dismissedPopupAt = b.at || Date.now();
         syncWordDraft(mine);
@@ -1226,6 +1304,7 @@
     st.seenPopupAt = info.at;
     st.awaitingPopup = null;
     draw();
+    if (TA.ui && TA.ui.announce) TA.ui.announce(`Vừa sao chép từ ${st.returnBanner.name}? Có thể bấm Dán & điền ngay.`);
   }
 
   if (typeof window !== 'undefined' && window.addEventListener) {
