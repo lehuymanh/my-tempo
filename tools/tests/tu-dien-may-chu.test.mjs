@@ -19,12 +19,13 @@ async function start(fetchFn) {
   fs.mkdirSync(path.join(root, 'data'), { recursive: true });
   fs.writeFileSync(path.join(root, 'index.html'), '<!doctype html><html><head><title>t</title></head><body></body></html>');
   const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const app = await createServer({ root, dataDir, port, log: () => {}, dictNet: { fetch: fetchFn, minIntervalMs: 0 } });
+  const logs = [];
+  const app = await createServer({ root, dataDir, port, log: (...a) => logs.push(a.join(' ')), dictNet: { fetch: fetchFn, minIntervalMs: 0 } });
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   const base = `http://127.0.0.1:${port}`;
   const cookie = ((await fetch(`${base}/`)).headers.get('set-cookie') || '').split(';')[0];
   return {
-    app,
+    app, base, cookie, dataDir, logs,
     get: async (p) => { const res = await fetch(base + p, { headers: { Cookie: cookie } }); return { status: res.status, body: await res.json() }; },
     rows: () => app.db.db.prepare('SELECT word, pos, json, fetched_at FROM dict_cache ORDER BY word, pos').all().map((r) => ({ ...r, data: JSON.parse(r.json) })),
     async close() { await app.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); },
@@ -161,4 +162,70 @@ test('trimView: nhỏ thì giữ nguyên; một từ loại mà vẫn lớn thì
   const cut = trimView(view, 300);
   assert.equal(cut.senses.length, 0);
   assert.equal(view.senses.length, 1, 'không sửa bản gốc');
+});
+
+// ---------- /api/news, /api/news/status, /api/translate ----------
+const SENT = 'The company sent the customer an invoice within thirty days of the delivery.';
+/** fetch giả cho Global Voices và MyMemory; nguồn khác mất mạng. */
+function newsFetch() {
+  const f = async (url) => {
+    const u = new URL(url);
+    f.calls.push(u);
+    if (u.hostname === 'globalvoices.org') return new Response(`<rss><channel><item><title>Bills</title><link>https://globalvoices.org/a</link><pubDate>Mon, 02 Mar 2026 08:00:00 +0000</pubDate><content:encoded><![CDATA[<p>${SENT}</p>]]></content:encoded></item></channel></rss>`);
+    if (u.hostname === 'api.mymemory.translated.net') return new Response(JSON.stringify({ responseData: { translatedText: 'Xin chào' }, responseStatus: 200 }));
+    throw new Error(`ENOTFOUND ${url}`);
+  };
+  f.calls = [];
+  return f;
+}
+const setOnline = (s, online) => s.app.db.db.prepare("INSERT INTO meta (key, value) VALUES ('settings', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify({ dict: { online } }));
+
+test('/api/news, /api/translate: tắt tra trực tuyến → 403 và 0 yêu cầu; online=1 hoặc bật trong Cài đặt thì chạy', { skip }, async () => {
+  const f = newsFetch();
+  const s = await start(f);
+  try {
+    for (const set of [null, false, 'true']) {
+      if (set !== null) setOnline(s, set);
+      for (const p of ['/api/news?w=invoice', '/api/translate?q=hello', '/api/news?w=invoice&online=0', '/api/translate?q=hello&online=true']) {
+        const r = await s.get(p);
+        assert.deepEqual([r.status, r.body.ok, r.body.code], [403, false, 'online-off'], p);
+      }
+    }
+    assert.equal((await s.get('/api/news/status')).body.online, false);
+    assert.equal(f.calls.length, 0);
+    assert.equal((await s.get('/api/translate?q=hello&online=1')).body.vi, 'Xin chào');
+    assert.equal((await s.get('/api/news?w=invoice&src=globalvoices&online=1')).body.items.length, 1);
+    setOnline(s, true);
+    const n = f.calls.length;
+    const r = await s.get('/api/news?w=invoice&src=globalvoices');
+    assert.deepEqual([r.status, r.body.cached, r.body.items[0].license, r.body.items[0].excerpt], [200, true, 'CC BY 3.0 (Global Voices)', SENT]);
+    assert.deepEqual((await s.get('/api/translate?q=hello')).body, { q: 'hello', vi: 'Xin chào', machineHint: true, source: 'MyMemory', label: 'Gợi ý dịch máy (MyMemory)' });
+    assert.equal(f.calls.length, n, 'cả hai trúng đệm SQLite');
+    assert.deepEqual(s.rows().map((x) => x.word).sort(), ['~mt:hello', '~news:globalvoices:invoice']);
+    setOnline(s, false);
+    assert.equal((await s.get('/api/translate?q=hello')).status, 403, 'tắt thì từ chối cả khi có đệm');
+  } finally { await s.close(); }
+});
+
+test('/api/news, /api/translate: tham số sai 400, mất mạng 502, khác GET 405, thiếu cookie 401; khoá Guardian không lộ', { skip }, async () => {
+  const f = newsFetch();
+  const s = await start(f);
+  const key = 'hhhh4444-gia-guardian-khoa';
+  try {
+    setOnline(s, true);
+    for (const p of ['/api/news', '/api/news?w=invoice&src=bbc', '/api/translate', '/api/translate?q=%20', `/api/translate?q=${'x'.repeat(501)}`]) assert.equal((await s.get(p)).status, 400, p);
+    assert.equal(f.calls.length, 0);
+    fs.writeFileSync(path.join(s.dataDir, '.guardian-key'), `guardian=${key}\n`);
+    const st = await s.get('/api/news/status');
+    assert.deepEqual([st.body.online, st.body.guardianKey, st.body.sources.map((x) => x.id)], [true, true, ['voa', 'globalvoices', 'wikinews', 'guardian']]);
+    const one = await s.get('/api/news?w=invoice&src=guardian');
+    const all = await s.get('/api/news?w=invoice');
+    assert.deepEqual([one.status, all.status, all.body.sources.find((x) => x.id === 'guardian').status], [502, 200, 'error']);
+    assert.ok(f.calls.some((u) => u.searchParams.get('api-key') === key));
+    assert.ok(!JSON.stringify([st, one, all, s.rows(), s.logs]).includes(key));
+    for (const p of ['/api/news?w=invoice', '/api/news/status', '/api/translate?q=hello']) {
+      assert.equal((await fetch(s.base + p)).status, 401, p);
+      assert.equal((await fetch(s.base + p, { method: 'POST', headers: { Cookie: s.cookie, 'X-Nhip': '1' } })).status, 405, p);
+    }
+  } finally { await s.close(); }
 });

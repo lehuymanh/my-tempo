@@ -14,6 +14,7 @@ import { loadCore, lookupCore } from './lib/dict-core.mjs';
 import { buildView, trimView, PARSER_VERSION } from './lib/dict.mjs';
 import { onlineClients, lookupOnline, CACHE_DAYS, DEADLINE_MS } from './lib/dict-online.mjs';
 import { lookupMw, mwHasKey, fetchMwAudio, fetchGovUk } from './lib/mw-press.mjs';
+import { fetchNews, newsStatus, translateHint, NEWS_SRC } from './lib/news-press.mjs';
 import { createClient, NetError, wikidataSearch, wikidataEntities, commonsFiles, commonsImageSearch, openverseSearch, openverseImage, fileTitle, imageKind, THUMB_WIDTH, OPENVERSE_ID } from './lib/wikimedia.mjs';
 import { resolveConcept, rankCandidates, autoChoice, cleanImage, assessVisualizability, meaningParts } from './lib/image-pick.mjs';
 import { creditText } from './lib/audio.mjs';
@@ -655,6 +656,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (m !== 'GET') return fail(res, 405, 'chỉ dùng GET');
       return p === '/api/mw' ? apiMw(res, url) : p === '/api/press' ? apiPress(res, url) : apiMwAudio(req, res, url);
     }
+    if (p === '/api/news' || p === '/api/news/status' || p === '/api/translate') {
+      if (m !== 'GET') return fail(res, 405, 'chỉ dùng GET');
+      return p === '/api/news' ? apiNews(res, url) : p === '/api/translate' ? apiTranslate(res, url) : send(res, 200, newsStatus({ dataDir, online: dictOnlineSetting() }));
+    }
     if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
@@ -951,6 +956,35 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       return send(res, 200, await fetchGovUk(w, { db: h.db, ...mwNet }));
     } catch (e) {
       return fail(res, 502, e instanceof NetError ? e.message : 'không tra được GOV.UK');
+    }
+  }
+  // Trích báo và dịch máy: chỉ ra mạng khi Cài đặt bật tra trực tuyến, hoặc trang hỏi rõ online=1 (người học bấm, như /api/dict)
+  const settingsGet = h.db.prepare("SELECT value FROM meta WHERE key = 'settings'");
+  function dictOnlineSetting() {
+    try { return JSON.parse(settingsGet.get().value).dict.online === true; } catch { return false; }
+  }
+  function onlineRefused(res, url) {
+    if (dictOnlineSetting() || url.searchParams.get('online') === '1') return false;
+    send(res, 403, { ok: false, code: 'online-off', error: 'Tra trực tuyến đang tắt. Bật trong Cài đặt → Từ điển.' });
+    return true;
+  }
+  async function apiNews(res, url) {
+    if (onlineRefused(res, url)) return undefined;
+    const w = askedWord(url), src = url.searchParams.get('src') || 'all';
+    if (!w) return fail(res, 400, 'thiếu từ');
+    if (!NEWS_SRC.has(src)) return fail(res, 400, 'nguồn báo không hợp lệ');
+    try {
+      return send(res, 200, await fetchNews(w, { src, db: h.db, dataDir, ...mwNet }));
+    } catch (e) {
+      return fail(res, 502, e instanceof NetError ? e.message : 'không tra được báo');
+    }
+  }
+  async function apiTranslate(res, url) {
+    if (onlineRefused(res, url)) return undefined;
+    try {
+      return send(res, 200, await translateHint(url.searchParams.get('q'), { db: h.db, ...mwNet }));
+    } catch (e) {
+      return fail(res, e instanceof NetError && e.status ? e.status : 502, e instanceof NetError ? e.message : 'không dịch được');
     }
   }
   async function apiDict(res, url) {
