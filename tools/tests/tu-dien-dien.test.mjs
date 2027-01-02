@@ -260,6 +260,7 @@ test('P1-2 hộp Sửa đang xem MW thì cất cả khối chi tiết; về Ngu�
 test('P1-3 ô tra → "Sửa chi tiết" → Thêm từ: giữ câu dán kèm link, cụm đã chọn, nghĩa tiếng Anh và meaningLang', async () => {
   const body = { children: [], appendChild(x) { this.children.push(x); } };
   const document = {
+    head: { children: [], appendChild(x) { this.children.push(x); } },
     body, activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {},
     createElement: () => {
       const handlers = {};
@@ -319,6 +320,7 @@ test('P1-3 ô tra → "Sửa chi tiết" → Thêm từ: giữ câu dán kèm li
 test('P2 ô tra → "Thêm từ này" của MW: mang theo câu đang đọc và cụm, không mang chữ MW; đóng hộp thì hỏi', async () => {
   const body = { children: [], appendChild(x) { this.children.push(x); } };
   const document = {
+    head: { children: [], appendChild(x) { this.children.push(x); } },
     body, activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {},
     createElement: () => {
       const handlers = {};
