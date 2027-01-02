@@ -3,7 +3,7 @@
 Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
 
 - **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
-- **Bản mới nhất:** `2.15.0` (02/01/2027, tag `v2.15.0`, mục `2.15.0` của `CHANGELOG.md`).
+- **Bản mới nhất:** `2.15.1` (02/01/2027, tag `v2.15.1`, mục `2.15.1` của `CHANGELOG.md`).
 - **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
 - **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
 
@@ -57,7 +57,8 @@
 | Rà soát giao diện và chuyển động 30/12 | 30 trang, lớp nổi, phông, chuyển động ở năm khung màn hình (`docs/thu-nghiem/2026-12-30-giao-dien/bao-cao.html`) | #84, #85 | Tìm được 109 mục, 11 nặng. Đã sửa cả 11 mục nặng và 8-10 (đổi thứ tự); còn 97 mục, chờ người học chọn đợt |
 | Linh vật mộc, mũm mĩm | Bỏ trang phục, đạo cụ của tám con, bơm tròn thân và má (`docs/ADR-008-linh-vat.md`) | #86 | Xong, người học đã duyệt hình |
 | Audit & căn chỉnh giao diện (UI/UX) | Hai luồng audit độc lập (73 phát hiện: `1 P0 · 28 P1 · 44 P2`), sửa thẳng hàng, viền, chiều cao điều khiển, sáng/tối và lời thoại; cổng kiểm ảnh Opus 5.6 `PASS (0 P0 · 0 P1)` | | Xong, đã gộp cục bộ vào `main` (`94d206b`), phát hành trong `2.14.0` |
-| Từ điển Anh–Việt offline, tra nhanh, Chép chính tả, giờ luyện, linh vật | Từ điển `data/tu-dien-vi.js`, ngăn kéo tra nhanh, `/api/news`, `/api/translate`; lá chắn phụ đề, cụm bài, gộp/tách bài; giờ luyện từng phút; dáng đi linh vật; sửa `Test-Recyclable` của bộ cài | | Xong trên nhánh `foxCon_9x/feat-vocab-quick-copy`, phát hành trong `2.15.0`; chờ gộp vào `main` |
+| Từ điển Anh–Việt offline, tra nhanh, Chép chính tả, giờ luyện, linh vật | Từ điển `data/tu-dien-vi.js`, ngăn kéo tra nhanh, `/api/news`, `/api/translate`; lá chắn phụ đề, cụm bài, gộp/tách bài; giờ luyện từng phút; dáng đi linh vật; sửa `Test-Recyclable` của bộ cài | | Đã gộp vào `main`, phát hành trong `2.15.0` |
+| Hệ tài liệu Spec-First, `ARCHITECTURE.md`, chuẩn 26 cỡ PC & Eval `pass@k` | `ARCHITECTURE.md`, `docs/README.md`, `docs/SPEC-MAU.md`, `docs/api-may-chu.md`, `docs/van-hanh-va-phat-hanh.md`, `.github/pull_request_template.md`, `tools/tests/spec.test.mjs`, chuẩn 26 màn hình PC, nhóm `ui` nhẹ trong `engine/pyproject.toml`, `grade.mjs summary` (`pass@k`/`pass^k`) | | Xong, gộp vào `main`, phát hành trong `2.15.1` |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
@@ -65,6 +66,7 @@
 | Phát hành | `2.11.0` | #80 | Người học duyệt gộp và phát hành ngày 27/12; chờ gộp vào `main` |
 | Phát hành | `2.14.0` | | Phát hành ngày 01/01/2027 (`v2.14.0`) |
 | Phát hành | `2.15.0` | | Phát hành ngày 02/01/2027 (`v2.15.0`) |
+| Phát hành | `2.15.1` | | Phát hành ngày 02/01/2027 (`v2.15.1`) |
 
 ## Phiên bản đã phát hành
 
@@ -87,6 +89,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.11.0` | 2026-12-27 | Linh vật đi dạo; báo thức học trên Windows; nút Thoát Nhịp sao lưu trước khi tắt; màu màn Luyện | v8 |
 | `2.14.0` | 2027-01-01 | Nâng cấp học từ vựng (Hướng B, 4 pha) & xây lại Từ điển (+50 từ TOEIC `v7-4`); Whisper `large-v3-turbo` & Kokoro `q8f16`; audit & căn chỉnh giao diện toàn ứng dụng | v8 |
 | `2.15.0` | 2027-01-02 | Từ điển Anh–Việt offline, ngăn kéo tra nhanh và câu báo thật; lá chắn phụ đề, cụm bài, gộp/tách bài chép chính tả; giờ luyện từng phút theo Part; dáng đi linh vật; sửa an toàn dữ liệu của bộ cài Windows | v8 |
+| `2.15.1` | 2027-01-02 | Hệ tài liệu Spec-First & `ARCHITECTURE.md`, hợp đồng HTTP `docs/api-may-chu.md`, sổ tay vận hành, ma trận 26 màn hình PC, cảm biến `spec.test.mjs`, nhóm `ui` nhẹ và thống kê `pass@k`/`pass^k` | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 

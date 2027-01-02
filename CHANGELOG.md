@@ -2,6 +2,21 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.15.1] — 2027-01-02
+
+Bản này chuẩn hoá hệ tài liệu kiến trúc và quy trình **Spec-First** cho người duy trì và trợ lý AI, mở rộng kiểm thử giao diện lên ma trận **26 màn hình PC**, thêm cảm biến tự động chống lệch giữa tài liệu với mã nguồn, và bổ sung thống kê **`pass@k` / `pass^k`** cho bộ eval. Không đổi định dạng dữ liệu học hay chức năng phía người học.
+
+### Tài liệu kiến trúc & Spec-First
+- **Hiến pháp & bản đồ sống:** thêm `ARCHITECTURE.md` (sơ đồ C4 Level 1–2, 3 luồng dữ liệu sống, 10 bất biến), bảng điều khiển `docs/README.md` (tách Spec sống, ADR, quy trình và lưu trữ), mẫu Spec 1 trang `docs/SPEC-MAU.md`, hợp đồng HTTP `docs/api-may-chu.md`, sổ tay `docs/van-hanh-va-phat-hanh.md`, và mẫu PR `.github/pull_request_template.md`.
+- **Rà soát & đồng bộ tài liệu gốc:** cập nhật `README.md` (số liệu từ điển lõi `11.970`, học tập `150`, Anh–Việt `7.682`, yêu cầu Node `22.13+`, macOS 14+ Apple Silicon), `SECURITY.md` (đúng tên kho `my-tempo`, phạm vi CSP HTTP-only), `AGENTS.md` (rút gọn `6.435 B`, bổ sung quy tắc Spec-First cho mọi mã), cùng hướng dẫn `docs/agent/` và `.agents/agents/`.
+- **Gói phát hành:** đưa `ARCHITECTURE.md`, `SECURITY.md`, `docs/README.md`, `docs/SPEC-MAU.md`, `docs/api-may-chu.md` vào gói tải về (`tools/package.mjs`).
+
+### Kiểm thử, Eval & Harness
+- **Ma trận 26 màn hình PC:** tập trung toàn bộ viewport PC (từ Zoom `683×384` đến `3840×2160` và Super Ultrawide `5120×1440`) tại `tools/tests/e2e_chung.py`, bỏ các kiểm tra màn hình điện thoại khỏi bộ smoke/E2E.
+- **Cảm biến chống lệch `tools/tests/spec.test.mjs`:** tự kiểm Unicode NFC, liên kết/neo `#anchor` (kể cả trong gói zip), số liệu `README.md`, mục lục ADR/agent, đối chiếu hai chiều `(METHOD, PATH)` giữa `tools/server.mjs` với `docs/api-may-chu.md`, khoá chặt 3 ngoại lệ `js/core → js/domain`, và kiểm nhóm `ui` nhẹ trong `engine/pyproject.toml`.
+- **Nhóm `ui` nhẹ:** thêm `ui = ["playwright>=1.65.2"]` vào `engine/pyproject.toml` và `engine/uv.lock` (không thêm dependency mới) để kiểm giao diện mà không cần tải `librosa`/Whisper.
+- **Eval đa lượt:** bổ sung `passAtK`, `passPowK`, `aggregateRuns`, lệnh CLI `summary` (kèm chống trùng thư mục, kiểm `marker.scenario`, `--k=…`, mã thoát `0/1/3`) vào `tools/evals/grade.mjs` và unit test trong `tools/tests/evals-ket-luan.test.mjs`.
+
 ## [2.15.0] — 2027-01-02
 
 Bản này thêm từ điển Anh–Việt dùng được khi không có mạng, ngăn kéo tra nhanh kèm câu báo thật, lá chắn phụ đề và cụm bài cho Chép chính tả, giờ luyện chỉnh từng phút cho từng Part, dáng đi riêng cho mỗi linh vật, và sửa một lỗi an toàn dữ liệu của bộ cài Windows.
