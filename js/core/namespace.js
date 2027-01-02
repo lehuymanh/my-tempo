@@ -3,7 +3,7 @@
   'use strict';
 
   const TA = global.TA || {};
-  TA.version = '2.14.0'; // bằng "version" của package.json (tools/tests/version.test.mjs kiểm); hiện ở chân trang và Cài đặt
+  TA.version = '2.15.0'; // bằng "version" của package.json (tools/tests/version.test.mjs kiểm); hiện ở chân trang và Cài đặt
   TA.appName = 'Nhịp';
   global.TA = TA;
 })(window);

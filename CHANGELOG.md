@@ -2,6 +2,36 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.15.0] — 2027-01-02
+
+Bản này thêm từ điển Anh–Việt dùng được khi không có mạng, ngăn kéo tra nhanh kèm câu báo thật, lá chắn phụ đề và cụm bài cho Chép chính tả, giờ luyện chỉnh từng phút cho từng Part, dáng đi riêng cho mỗi linh vật, và sửa một lỗi an toàn dữ liệu của bộ cài Windows.
+
+### Từ vựng và Từ điển
+- **Từ điển Anh–Việt trên máy** (`data/tu-dien-vi.js`): nghĩa Việt cho 7.682/11.970 từ (Wiktionary, CC BY-SA 4.0) và 4.318 cặp câu song ngữ (Tatoeba, CC BY 2.0 FR), không cần mạng.
+- **Ngăn kéo tra nhanh:** tra, dán, sửa và lưu từ ngay tại chỗ; mở Oxford, Cambridge, Merriam-Webster hoặc Merriam-Webster Learner's trong đúng một cửa sổ nhỏ dùng chung.
+- **Ví dụ thật từ báo:** chọn một trong 10 nguồn báo, cũng chỉ mở một cửa sổ; dán đoạn báo vừa chép để đọc và dùng làm ví dụ.
+- **Dán một chạm:** quay lại Nhịp sau khi chép thì có nút **Dán & điền ngay** (Nhịp chỉ đọc bảng nhớ tạm khi bạn bấm); nháp của từng từ được giữ tới khi đóng thẻ trình duyệt.
+- **Tải câu báo thật** qua máy chủ Nhịp (`/api/news`): VOA Learning English, Global Voices, Wikinews, kèm tác giả, giấy phép và liên kết gốc. Có khoá riêng trong `du-lieu/.guardian-key` thì thêm The Guardian (chỉ xem, không lưu).
+- **Gợi ý dịch máy** (`/api/translate`, MyMemory): chỉ gửi câu đi khi bạn bấm, ghi rõ là gợi ý máy và không tự lưu.
+- Mở hay đóng đoạn trích, huỷ tải câu báo không còn đưa tiêu điểm về nút Lưu, nên bấm `Enter` lần nữa không lưu nhầm thẻ. Trang **Nguồn và giấy phép** ghi đủ các nguồn mới.
+
+### Chép chính tả
+- **Lá chắn phụ đề:** tắt phụ đề của YouTube và của video có phụ đề nhúng chắc hơn; đề nghị tiện ích dịch, sửa chính tả đừng chen vào ô gõ. Nút **Che dải phụ đề** che đáy khung YouTube tới khi bạn kiểm tra câu.
+- **Dò tiện ích chen vào** (Grammarly, LanguageTool, Google Dịch, eJOY, Language Reactor, Immersive Translate): chỉ báo và chỉ cách tắt, không đụng tới tiện ích; thông báo hiện muộn không đẩy khung video.
+- **Cụm bài:** gom nhiều bài thành một danh sách học liền, có gợi ý cụm, bài tiếp theo và tự sang bài tiếp.
+- **Gộp và tách bài:** gộp các bài cùng video thành một bài có các phần, tách lại được; tiến độ, ghi chú và lỗi sai đi theo từng câu.
+
+### Linh vật
+- Sửa xem trước báo thức bị vỡ hình hoặc không thấy hình, và Bơ, Bưởi, Mật đứng yên trong Cài đặt.
+- Tám con vật có tám dáng đi riêng, đi tuần qua lại và đáp đúng đích, không vọt quá khoảng đi; tránh đậu lên nút, kể cả nút đang tắt.
+
+### Luyện đề Nghe và Đọc
+- Đặt giờ luyện **từng phút (1–180)** cho từng Part 1–7 và cho cả cụm Part; có nút **Về giờ chuẩn** và nhớ số phút theo đề. **Thi thật** giữ nguyên giờ và vẫn tĩnh hoàn toàn.
+
+### Bộ cài Windows
+- **An toàn dữ liệu khi gỡ Nhịp:** trước khi chuyển dữ liệu học vào Thùng rác, trình gỡ nhận ra cả thư mục có đường dẫn quá dài (trước đây bị bỏ sót, Windows có thể xoá hẳn) và giữ nguyên dữ liệu tại chỗ.
+- Gói cài kèm sẵn từ điển Anh–Việt.
+
 ## [2.14.0] — 2027-01-01
 
 Bản này nâng cấp toàn diện luồng học từ vựng và từ điển (Hướng B, 4 pha + lô thử 50 từ nghĩa Việt), nâng cấp mô hình nghe bài nói Whisper (`large-v3-turbo`, bỏ lặp encoder) và giọng đọc offline Kokoro-82M (`q8f16`), đồng thời audit và căn chỉnh thẳng hàng giao diện, viền, chiều cao điều khiển và lời thoại trên toàn ứng dụng.
