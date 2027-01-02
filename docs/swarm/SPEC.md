@@ -20,7 +20,7 @@ Mọi `[done]` của sub-agent phải được một `@exec-N` chạy lại lệ
 | `@test` | `tools/test.mjs`, `tools/tests/**`, `engine/tests/**` | mã sản phẩm | Test đỏ trước, xanh sau sửa; giữ assertion |
 | `@security` | không (chỉ đọc) | mọi tệp | Có tệp:dòng, tái hiện cục bộ, đề xuất vá; xác minh lại |
 | `@docs` | `docs/**`, `README.md`, `huong-dan.html`, `AGENTS.md`, `engine/README.md`, `engine/CHANGELOG.md` | mã, test | Khớp diff, NFC, test Harness qua |
-| `@ui` | không (chỉ đọc) | mã (báo `@code`) | Kiểm 1366, 1920, 375 px (sáng/tối); lỗi kèm ảnh |
+| `@ui` | không (chỉ đọc) | mã (báo `@code`) | Kiểm đa màn hình PC (960/1366/1920/2560/Ultrawide/4K + DPI/Zoom, sáng/tối; không test điện thoại); lỗi kèm ảnh |
 
 Không đụng `content/sessions/**`, `content/_inbox/**`, `tai-lieu/**` (trừ khi giao theo `docs/agent/them-bai-hoc.md`) hay `du-lieu/**`.
 

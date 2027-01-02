@@ -19,7 +19,7 @@ Phạm vi khoá 3 lớp: frontmatter `.agents/agents/<tên>.md` (`tools`, `permi
 - `node --test` (`tools/test.mjs`, `tools/tests/*`), `node --check <tệp>`
 - `node tools/evals/grade.mjs selftest|list|prompt *`
 - `engine/.venv/Scripts/python.exe -m pytest|ruff check|ruff format --check` (`uv run --project engine ...`)
-- `engine/.venv/Scripts/python.exe tools/ui-smoke.py*`, `engine/.venv/Scripts/python.exe tools/features-e2e.py*`
+- `engine/.venv/Scripts/python.exe tools/ui-smoke.py*`, `engine/.venv/Scripts/python.exe tools/features-e2e.py*`, `engine/.venv/Scripts/python.exe tools/mo-dau-e2e.py*`
 - `git status`, `git diff`, `git log`, `rg`
 
 **Danh sách B (dựng):** `npm run build`, `node tools/content.mjs clean`, `uv run --project engine ruff format <OWNS>`.

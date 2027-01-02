@@ -1,5 +1,5 @@
-"""Kiểm nhanh giao diện qua Playwright 1-shot (console/pageerror/HTTP, tràn ngang, CLS < 0.05, mạng lạ, file://); in 1 dòng JSON.
-Dùng: engine/.venv/Scripts/python.exe tools/ui-smoke.py [--url URL] [--routes ...] [--file-mode]."""
+"""Kiểm nhanh giao diện PC qua Playwright 1-shot (console/pageerror/HTTP, tràn ngang, tràn #main-nav, CLS < 0.05, mạng lạ, file://); in 1 dòng JSON.
+Dùng: engine/.venv/Scripts/python.exe tools/ui-smoke.py [--profile full|core] [--viewports ...] [--url URL] [--routes ...] [--file-mode]."""
 
 from __future__ import annotations
 
@@ -17,6 +17,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "tests"))
 from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
+from e2e_chung import (  # noqa: E402
+    DESKTOP_CORE_VIEWPORTS,
+    DESKTOP_MOTION_VIEWPORTS,
+    DESKTOP_SHOT_VIEWPORTS,
+    DESKTOP_VIEWPORTS,
+    parse_desktop_viewports,
+)
 DEFAULT_ROUTES = [
     "#/",
     "#/progress",
@@ -34,27 +41,9 @@ DEFAULT_ROUTES = [
     "#/visual-dict",
 ]
 
-# 12 màn hình desktop + Zoom 150%/200% trên 1366x768 + 1 màn hình điện thoại (12+1)
-# Mỗi mục: (tên, width_css, height_css, device_scale_factor)
-VIEWPORTS: list[tuple[str, int, int, float]] = [
-    ("1280x720", 1280, 720, 1.0),
-    ("1280x800", 1280, 800, 1.0),
-    ("1366x768", 1366, 768, 1.0),
-    ("1366x768@150%", 911, 512, 1.5),
-    ("1366x768@200%", 683, 384, 2.0),
-    ("1440x900", 1440, 900, 1.0),
-    ("1512x982", 1512, 982, 1.0),
-    ("1536x864", 1536, 864, 1.0),
-    ("1680x1050", 1680, 1050, 1.0),
-    ("1728x1117", 1728, 1117, 1.0),
-    ("1920x1080", 1920, 1080, 1.0),
-    ("2560x1440", 2560, 1440, 1.0),
-    ("3440x1440", 3440, 1440, 1.0),
-    ("3840x2160", 3840, 2160, 1.0),
-    ("375x812", 375, 812, 2.0),
-]
-
-MOTION_VIEWPORTS = {"1366x768", "1920x1080", "375x812"}
+# Chuẩn độ phân giải PC lấy từ tools/tests/e2e_chung.py (không kiểm tra điện thoại)
+VIEWPORTS: list[tuple[str, int, int, float]] = list(DESKTOP_VIEWPORTS)
+MOTION_VIEWPORTS: set[str] = set(DESKTOP_MOTION_VIEWPORTS)
 THEMES = ["light", "dark"]
 MOTIONS = ["full", "subtle", "off"]
 CLS_LIMIT = 0.05
@@ -158,14 +147,38 @@ def set_theme_and_motion(page, theme: str, motion: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Playwright 1-shot UI smoke cho Nhịp (12+1 màn hình, CLS, 3 mức motion)")
+    parser = argparse.ArgumentParser(description="Playwright 1-shot UI smoke cho Nhịp trên màn hình PC (CLS, #main-nav, 3 mức motion)")
     parser.add_argument("--url", default="", help="URL máy chủ đang chạy (bỏ trống sẽ tự mở server tạm)")
     parser.add_argument("--routes", default=",".join(DEFAULT_ROUTES), help="Danh sách hash route cách nhau bởi dấu phẩy")
+    parser.add_argument("--profile", choices=["full", "core"], default="full", help="full: toàn bộ 26 độ phân giải PC (mặc định); core: 6 khung PC cốt lõi")
+    parser.add_argument("--viewports", default="", help="Danh sách viewport PC (tên trong DESKTOP_VIEWPORTS hoặc WxH[@DPR]) cách nhau bởi dấu phẩy; ghi đè --profile")
+    parser.add_argument("--shot-viewports", default=",".join(DESKTOP_SHOT_VIEWPORTS), help="Danh sách viewport lưu ảnh khi bật --screenshot-dir")
+    parser.add_argument("--list-viewports", action="store_true", help="In JSON danh sách viewport PC đang chọn rồi thoát")
     parser.add_argument("--file-mode", action="store_true", help="Kiểm thêm chế độ mở trực tiếp file://")
-    parser.add_argument("--all-motion-viewports", action="store_true", help="Quét cả 3 mức motion trên toàn bộ 15 viewport (mặc định: full trên cả 15 viewport, subtle/off trên 1366/1920/375)")
+    parser.add_argument("--all-motion-viewports", action="store_true", help="Quét cả 3 mức motion trên toàn bộ viewport PC đã chọn")
     parser.add_argument("--cls-limit", type=float, default=CLS_LIMIT, help="Ngưỡng CLS tối đa cho phép (mặc định 0.05)")
     parser.add_argument("--screenshot-dir", default="", help="Thư mục lưu ảnh khi muốn chụp (vd .tmp/shots)")
     args = parser.parse_args()
+
+    if args.viewports.strip():
+        selected_viewports = parse_desktop_viewports(args.viewports)
+        profile_name = "custom"
+    elif args.profile == "core":
+        selected_viewports = list(DESKTOP_CORE_VIEWPORTS)
+        profile_name = "core"
+    else:
+        selected_viewports = list(VIEWPORTS)
+        profile_name = "full"
+
+    shot_viewports = {s.strip() for s in args.shot_viewports.split(",") if s.strip()}
+
+    if args.list_viewports:
+        print(json.dumps({
+            "profile": profile_name,
+            "count": len(selected_viewports),
+            "viewports": [{"name": n, "width": w, "height": h, "dpr": d} for n, w, h, d in selected_viewports],
+        }, ensure_ascii=False))
+        return 0
 
     from playwright.sync_api import sync_playwright
 
@@ -198,6 +211,7 @@ def main() -> int:
     http_errors: list[str] = []
     external_reqs: list[str] = []
     overflows: list[dict] = []
+    nav_overflows: list[dict] = []
     cls_violations: list[dict] = []
     motion_errors: list[str] = []
     max_cls = 0.0
@@ -214,7 +228,7 @@ def main() -> int:
             try:
                 # Nhóm viewport theo device_scale_factor để tái sử dụng context nhanh mà vẫn giữ đúng DPR/Zoom
                 by_dpr: dict[float, list[tuple[str, int, int, float]]] = {}
-                for vp in VIEWPORTS:
+                for vp in selected_viewports:
                     by_dpr.setdefault(vp[3], []).append(vp)
 
                 for dpr, vp_group in by_dpr.items():
@@ -243,14 +257,28 @@ def main() -> int:
                                         "() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(res, 60))))"
                                     )
                                     m = page.evaluate(
-                                        """() => ({
-                                          sw: document.documentElement.scrollWidth,
-                                          iw: window.innerWidth,
-                                          cls: Number(window.__nhipCls || 0),
-                                          dataMotion: document.documentElement.getAttribute('data-motion') || '',
-                                          motionLevel: (window.TA && window.TA.motion && typeof window.TA.motion.level === 'function')
-                                            ? window.TA.motion.level() : ''
-                                        })"""
+                                        """() => {
+                                          const nav = document.querySelector('#main-nav');
+                                          const navBad = [];
+                                          if (window.innerWidth >= 1024 && nav && nav.offsetParent !== null) {
+                                            for (const el of nav.querySelectorAll('a, button')) {
+                                              const r = el.getBoundingClientRect();
+                                              if (!r.width || !r.height) continue;
+                                              if (r.right > window.innerWidth + 1 || r.left < -1 || el.scrollWidth > el.clientWidth + 2) {
+                                                navBad.push((el.textContent || '').trim().slice(0, 32));
+                                              }
+                                            }
+                                          }
+                                          return {
+                                            sw: document.documentElement.scrollWidth,
+                                            iw: window.innerWidth,
+                                            cls: Number(window.__nhipCls || 0),
+                                            navBad,
+                                            dataMotion: document.documentElement.getAttribute('data-motion') || '',
+                                            motionLevel: (window.TA && window.TA.motion && typeof window.TA.motion.level === 'function')
+                                              ? window.TA.motion.level() : ''
+                                          };
+                                        }"""
                                     )
                                     checks += 1
                                     cls_val = round(float(m["cls"]), 4)
@@ -271,9 +299,19 @@ def main() -> int:
                                                 "innerWidth": m["iw"],
                                             }
                                         )
+                                    if m["navBad"]:
+                                        nav_overflows.append(
+                                            {
+                                                "theme": theme,
+                                                "motion": motion,
+                                                "viewport": vp_name,
+                                                "route": route,
+                                                "items": m["navBad"][:5],
+                                            }
+                                        )
                                     if m["dataMotion"] and m["dataMotion"] != motion:
                                         motion_errors.append(f"{vp_name}/{theme}/{route}: data-motion={m['dataMotion']} != {motion}")
-                                    if shot_dir and motion == "full" and vp_name in ("1366x768", "1920x1080", "375x812"):
+                                    if shot_dir and motion == "full" and vp_name in shot_viewports:
                                         slug = route.strip("#/").replace("/", "_").replace("?", "_") or "home"
                                         page.screenshot(path=str(shot_dir / f"{slug}-{theme}-{vp_name}.png"))
                     ctx.close()
@@ -309,19 +347,21 @@ def main() -> int:
 
     elapsed_s = round(time.perf_counter() - started, 2)
     ok = (
-        not (console_errors or page_errors or http_errors or external_reqs or overflows or cls_violations or motion_errors)
+        not (console_errors or page_errors or http_errors or external_reqs or overflows or nav_overflows or cls_violations or motion_errors)
         and (file_mode_ok is not False)
     )
     summary = {
         "ok": ok,
+        "profile": profile_name,
         "channel": channel,
         "elapsed_s": elapsed_s,
-        "viewports": len(VIEWPORTS),
+        "viewports": len(selected_viewports),
         "motions": MOTIONS,
         "checks": checks,
         "max_cls": max_cls,
         "cls_violations": cls_violations[:10],
         "overflows": overflows[:10],
+        "nav_overflows": nav_overflows[:10],
         "motion_errors": motion_errors[:10],
         "console_errors": console_errors[:10],
         "page_errors": page_errors[:10],

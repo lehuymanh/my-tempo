@@ -142,8 +142,10 @@ test('Harness v5/v6: .agents/agents/*.md & docs/swarm/*.md gọn byte, bỏ mode
   }
 
   const uiDoc = readUtf8('.agents/agents/ui.md');
-  assert.ok(uiDoc.includes('1366') && uiDoc.includes('1920') && uiDoc.includes('375'),
-    '.agents/agents/ui.md phải nêu đủ khung 1366, 1920 và smoke 375 px');
+  assert.ok(uiDoc.includes('960') && uiDoc.includes('1366') && uiDoc.includes('1920') && uiDoc.includes('2560') && uiDoc.includes('4K'),
+    '.agents/agents/ui.md phải nêu đủ khung PC 960, 1366, 1920, 2560 và 4K');
+  assert.match(uiDoc, /không test điện thoại/i, '.agents/agents/ui.md phải nêu rõ không test điện thoại');
+  assert.equal(uiDoc.includes('mobile-native'), false, '.agents/agents/ui.md không được nhắc mobile-native');
   assert.ok(uiDoc.includes('emilkowalski/skills'),
     '.agents/agents/ui.md phải tham chiếu chuẩn UI emilkowalski/skills');
   assert.ok(uiDoc.includes('tools/ui-smoke.py') && uiDoc.includes('Playwright'),
@@ -194,6 +196,11 @@ test('Harness v5/v6: tài liệu hướng dẫn gọn byte UTF-8, hết mâu thu
   assert.ok(suaMaBytes <= 8500, `docs/agent/sua-ma.md có ${suaMaBytes} byte, vượt trần 8500 byte`);
   for (const token of ['TA.motion', 'TA.selCard.placePill', 'ctx.guard', 'db?.close()', 'emilkowalski/skills', 'tools/ui-smoke.py']) {
     assert.ok(suaMa.includes(token), `docs/agent/sua-ma.md thiếu hướng dẫn "${token}"`);
+  }
+  assert.equal(suaMa.includes('Không cuộn ngang ở 375 px'), false, 'docs/agent/sua-ma.md không được còn ràng buộc 375 px điện thoại');
+  assert.equal(suaMa.includes('`mobile-native`'), false, 'docs/agent/sua-ma.md không được còn skill mobile-native');
+  for (const token of ['e2e_chung.py', '1920', '2560', '3840']) {
+    assert.ok(suaMa.includes(token), `docs/agent/sua-ma.md thiếu chuẩn màn hình PC "${token}"`);
   }
   assert.equal(suaMa.includes('.- '), false, 'docs/agent/sua-ma.md không được dính gạch đầu dòng ".- "');
   assert.match(suaMa, /@media\s*\(\s*hover:\s*hover\s*\)\s*and\s*\(\s*pointer:\s*fine\s*\)/,
@@ -259,5 +266,49 @@ test("Harness v5: cmdVerify dùng cache: 'read' và package.test.mjs nhận di�
 
   const pkgTest = readUtf8('tools/tests/package.test.mjs');
   assert.ok(pkgTest.includes('COPY_MARKER'), 'package.test.mjs phải kiểm COPY_MARKER khi chạy ở bản sao eval');
+});
+
+test('Harness desktop: ma trận màn hình PC tập trung ở e2e_chung.py, phủ đa màn hình & không còn viewport điện thoại', () => {
+  const shared = readUtf8('tools/tests/e2e_chung.py');
+  const block = shared.match(/DESKTOP_VIEWPORTS[^=]*=\s*\(([\s\S]*?)\n\)/);
+  assert.ok(block, 'e2e_chung.py thiếu hằng DESKTOP_VIEWPORTS');
+  const entries = [...block[1].matchAll(/\("([^"]+)",\s*(\d+),\s*(\d+),\s*([\d.]+)\)/g)].map((m) => ({
+    name: m[1],
+    w: Number(m[2]),
+    h: Number(m[3]),
+    dpr: Number(m[4]),
+  }));
+  assert.ok(entries.length >= 20, `DESKTOP_VIEWPORTS phải có >= 20 cấu hình PC, hiện có ${entries.length}`);
+  for (const vp of entries) {
+    assert.ok(vp.w >= 640, `Viewport ${vp.name} có bề rộng ${vp.w} < 640 px (lọt màn hình điện thoại)`);
+    assert.ok(vp.h >= 300 && vp.dpr >= 1.0, `Viewport ${vp.name} không hợp lệ: ${JSON.stringify(vp)}`);
+  }
+  const has = (w, h, dpr = null) => entries.some((v) => v.w === w && v.h === h && (dpr == null || v.dpr === dpr));
+  for (const [label, w, h, dpr] of [
+    ['nửa màn hình FHD', 960, 1080, 1.0],
+    ['nửa màn hình 2K', 1280, 1440, 1.0],
+    ['4:3 1024x768', 1024, 768, 1.0],
+    ['5:4 1280x1024', 1280, 1024, 1.0],
+    ['màn dọc PC', 1080, 1920, 1.0],
+    ['laptop HD', 1366, 768, 1.0],
+    ['FHD DPI 125%', 1536, 864, 1.25],
+    ['FHD DPI 150%', 1280, 720, 1.5],
+    ['Retina 14" 2x', 1512, 982, 2.0],
+    ['FHD 16:9', 1920, 1080, 1.0],
+    ['FHD 16:10', 1920, 1200, 1.0],
+    ['2K QHD', 2560, 1440, 1.0],
+    ['Ultrawide FHD', 2560, 1080, 1.0],
+    ['Ultrawide QHD', 3440, 1440, 1.0],
+    ['Super Ultrawide 32:9', 5120, 1440, 1.0],
+    ['4K UHD', 3840, 2160, 1.0],
+  ]) {
+    assert.ok(has(w, h, dpr), `DESKTOP_VIEWPORTS thiếu lớp PC: ${label} (${w}x${h} @${dpr})`);
+  }
+  for (const scriptPath of ['tools/ui-smoke.py', 'tools/features-e2e.py', 'tools/mo-dau-e2e.py']) {
+    const src = readUtf8(scriptPath);
+    assert.match(src, /from e2e_chung import[\s\S]*DESKTOP/, `${scriptPath} phải nạp cấu hình PC từ e2e_chung.py`);
+    assert.equal(src.includes('375x812'), false, `${scriptPath} không được còn viewport điện thoại 375x812`);
+    assert.equal(/360,\s*740/.test(src), false, `${scriptPath} không được còn viewport điện thoại 360x740`);
+  }
 });
 

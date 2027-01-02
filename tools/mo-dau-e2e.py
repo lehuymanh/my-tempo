@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "tests"))
 from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
+from e2e_chung import E2E_DESKTOP_VIEWPORTS  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
@@ -39,7 +40,7 @@ def launch(p):
     return p.chromium.launch(**kw)
 
 
-SIZES = [("1366x768", 1366, 768), ("375x812", 375, 812)]
+SIZES = list(E2E_DESKTOP_VIEWPORTS)
 
 
 def new_page(browser, w, h, theme="light", base=None):
@@ -70,7 +71,7 @@ def check(name):
 
 @check("lan-dau-1")
 def lan_dau_1(browser, base, shots, theme):
-    """Dữ liệu trống ở 375x812 và 1366x768: nút học đầu và liên kết tài liệu nằm trong màn đầu, không tràn ngang."""
+    """Dữ liệu trống trên các khung PC: nút học đầu và liên kết tài liệu nằm trong màn đầu, không tràn ngang."""
     out = []
     for label, w, h in SIZES:
         ctx, page = new_page(browser, w, h, theme)
@@ -87,16 +88,16 @@ def lan_dau_1(browser, base, shots, theme):
         assert r["docs"] and r["docs"] < h, f"{label}: liên kết tài liệu ngoài màn đầu {r}"
         assert not r["overflow"], f"{label}: tràn ngang"
         steps = page.evaluate("() => { const e = document.querySelector('.welcome__steps'); return e && getComputedStyle(e).display !== 'none'; }")
-        assert steps == (w > 640), f"{label}: .welcome__steps hiện={steps}"
+        assert steps, f"{label}: .welcome__steps phải hiện trên PC"
         ctx.close()
     # file://: chỉ thêm một dòng nhỏ, không có khối callout thứ hai
-    ctx, page = new_page(browser, 375, 812, theme)
+    ctx, page = new_page(browser, 1366, 768, theme)
     page.goto((ROOT / "index.html").as_uri() + "#/")
     page.wait_for_selector(".welcome", timeout=10000)
     page.wait_for_timeout(500)
     r = page.evaluate("() => ({ full: !!document.querySelector('[data-action=load-sample]'), callout: !!document.querySelector('.welcome .callout'), note: [...document.querySelectorAll('.welcome p.xs')].some(p => /Sổ này nằm riêng/.test(p.textContent)) })")
     if shots:
-        page.screenshot(path=str(shots / f"lan-dau-1-file-375-{theme}.png"), full_page=True)
+        page.screenshot(path=str(shots / f"lan-dau-1-file-1366-{theme}.png"), full_page=True)
     # Có nội dung lớp (content/sessions đã build) thì lời chào gọn, không có dòng này: chỉ kiểm khi là lời chào đầy đủ
     assert not r["callout"] and (r["note"] or not r["full"]), f"file://: {r}"
     ctx.close()
@@ -141,12 +142,33 @@ def lan_dau_3(browser, base, shots, theme):
             ov = page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
             assert not ov, f"{label} {route}: tràn ngang"
         ctx.close()
-    # thanh dưới ở 360 px: nhãn 12 px không bị cắt
-    ctx, page = new_page(browser, 360, 740, theme)
+    # 1. Thanh điều hướng trên #main-nav ở 1024x768 và 1366x768: mọi mục hiện đủ, không cắt chữ hay tràn khung
+    for label, w, h in (("1024x768", 1024, 768), ("1366x768", 1366, 768)):
+        ctx, page = new_page(browser, w, h, theme)
+        goto(page, base, "/")
+        nav_bad = page.evaluate("""() => {
+          const nav = document.querySelector('#main-nav');
+          if (!nav || nav.offsetParent === null) return ['không thấy #main-nav'];
+          const items = [...nav.querySelectorAll('a, button')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          });
+          if (!items.length) return ['không có mục trong #main-nav'];
+          return items
+            .filter((e) => {
+              const r = e.getBoundingClientRect();
+              return r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 2;
+            })
+            .map((e) => (e.textContent || '').trim());
+        }""")
+        assert not nav_bad, f"{label}: #main-nav bị cắt hoặc tràn {nav_bad}"
+        ctx.close()
+    # 2. Cửa sổ PC Zoom 200% (683x384): thanh dưới .tabbar hiện khi bề rộng <= 860 px và không cắt nhãn
+    ctx, page = new_page(browser, 683, 384, theme)
     goto(page, base, "/")
-    assert page.evaluate("() => document.querySelectorAll('.tabbar a, .tabbar button').length") >= 5, "không thấy thanh dưới"
+    assert page.evaluate("() => document.querySelectorAll('.tabbar a, .tabbar button').length") >= 5, "không thấy thanh dưới ở Zoom 200%"
     cut = page.evaluate("() => [...document.querySelectorAll('.tabbar a, .tabbar button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())")
-    assert not cut, f"360 px: nhãn thanh dưới bị cắt {cut}"
+    assert not cut, f"683x384 (Zoom 200%): nhãn thanh dưới bị cắt {cut}"
     ctx.close()
 
 

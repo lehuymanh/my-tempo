@@ -19,13 +19,19 @@ from urllib.parse import quote, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "tests"))
 from e2e_chung import CO_TRINH_DUYET, moi_truong_rieng  # noqa: E402
+from e2e_chung import (  # noqa: E402
+    DESKTOP_NARROW_WIDTHS,
+    DESKTOP_ROOM_WIDTHS,
+    E2E_DESKTOP_VIEWPORTS,
+    parse_desktop_viewports,
+)
 
 STATIC_ROUTES = [
     "#/", "#/calendar", "#/de-sach", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
     "#/dictation", "#/dictation/new", "#/sw", "#/visual-dict", "#/method", "#/nguon", "#/tai-len", "#/mock/new",
 ]
 SESSION_TABS = ["lesson", "notes", "vocab", "exercises", "dictation", "reflection"]
-VIEWPORTS = [("1366x768", 1366, 768), ("375x812", 375, 812)]
+VIEWPORTS = list(E2E_DESKTOP_VIEWPORTS)
 THEMES = ["light", "dark"]
 ALLOWED_EXTERNAL_HOSTS: set[str] = set()  # v8-5: không còn gọi Google Fonts
 
@@ -181,7 +187,7 @@ def discover(run: Run) -> list[str]:
     return list(dict.fromkeys(routes))
 
 
-def sweep(run: Run, routes: list[str]) -> str:
+def sweep(run: Run, routes: list[str], viewports: list[tuple[str, int, int]] = VIEWPORTS) -> str:
     problems: list[str] = []
     checks = 0
     for theme in THEMES:
@@ -189,7 +195,7 @@ def sweep(run: Run, routes: list[str]) -> str:
             "(t) => { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('nhip-toeic:theme', t); } catch {} }",
             theme,
         )
-        for vp, w, h in VIEWPORTS:
+        for vp, w, h in viewports:
             run.page.set_viewport_size({"width": w, "height": h})
             for r in routes:
                 before = len(run.errors)
@@ -210,7 +216,8 @@ def sweep(run: Run, routes: list[str]) -> str:
     run.page.evaluate("() => { document.documentElement.setAttribute('data-theme', 'light'); try { localStorage.setItem('nhip-toeic:theme', 'light'); } catch {} }")
     if problems:
         raise AssertionError("; ".join(problems[:12]))
-    return f"{checks} lượt = {len(routes)} trang × sáng/tối × 1366/375 px"
+    vp_list = "/".join(vp for vp, _, _ in viewports)
+    return f"{checks} lượt = {len(routes)} trang × sáng/tối × {vp_list}"
 
 
 # --- các luồng chính ----------------------------------------------------------------------------------------------
@@ -549,9 +556,9 @@ def flow_exam_keyboard(run: Run) -> str:
         said = page.evaluate("() => [...document.querySelectorAll('[aria-live], [role=status]')].map((e) => e.textContent).join(' | ')")
         if picked != ["1"] or "Đã chọn B" not in said:
             raise AssertionError(f"mũi tên rồi Enter phải chọn B và báo; đã chọn {picked}, báo {said[:160]!r}")
-        # Thanh trên ở điện thoại và cửa sổ hẹp: không nút nào bị ô khác đè (bấm đúng giữa nút phải trúng nút đó)
+        # Thanh trên phòng thi trên các cửa sổ PC (từ Zoom 200%, nửa màn hình tới 2K): không nút nào bị ô khác đè
         size = page.viewport_size
-        for width in (320, 360, 390, 700, 960):
+        for width in DESKTOP_NARROW_WIDTHS:
             page.set_viewport_size({"width": width, "height": 700})
             page.wait_for_timeout(120)
             covered = page.evaluate("""() => [...document.querySelectorAll('.exam-bar button')].filter((b) => {
@@ -674,16 +681,16 @@ def sw_status(run: Run) -> dict:
 
 
 def room_narrow(run: Run, exam_id: str) -> None:
-    """Đang làm bài (xem thử, không ghi âm) ở cửa sổ hẹp: thanh trên cùng không đẩy trang tràn ngang."""
+    """Đang làm bài (xem thử, không ghi âm) trên cửa sổ PC thu gọn/nửa màn hình: thanh trên cùng không đẩy trang tràn ngang."""
     page = run.page.context.new_page()   # tab riêng: đóng tab là rời phòng, không gặp hộp hỏi rời bài
     try:
-        page.set_viewport_size({"width": 375, "height": 812})
+        page.set_viewport_size({"width": 960, "height": 1080})
         page.goto(run.base + f"/#/sw/speaking/{quote(exam_id, safe='')}?preview=1&q=3&directions=0")
         page.locator("[data-sw-sp-begin]").click(timeout=20000)
         page.locator(".sw-room__bar-right").wait_for(timeout=10000)
         page.wait_for_timeout(600)
-        for width in (320, 375, 600):
-            page.set_viewport_size({"width": width, "height": 812})
+        for width in DESKTOP_ROOM_WIDTHS:
+            page.set_viewport_size({"width": width, "height": 800})
             page.wait_for_timeout(150)
             over = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
             if over > 0:
@@ -944,7 +951,14 @@ def main() -> int:
     ap.add_argument("--noi-viet", action="store_true", help="bộ máy Nói & Viết đã cài: chờ sẵn sàng và kiểm #/sw")
     ap.add_argument("--chi-noi-viet", action="store_true", help="chỉ kiểm Nói & Viết (sau khi vừa cài bộ máy)")
     ap.add_argument("--json", default="", help="ghi kết quả đầy đủ ra tệp JSON")
+    ap.add_argument("--viewports", default="", help="danh sách viewport PC cách nhau dấu phẩy (mặc định: 960x1080,1366x768,1920x1080,2560x1440)")
     args = ap.parse_args()
+
+    sweep_viewports = (
+        [(n, w, h) for n, w, h, _ in parse_desktop_viewports(args.viewports)]
+        if args.viewports.strip()
+        else list(VIEWPORTS)
+    )
 
     from playwright.sync_api import sync_playwright
 
@@ -993,7 +1007,7 @@ def main() -> int:
                 else:
                     routes = STATIC_ROUTES + discover(run)
                     pages = len(routes)
-                    run.step("quet-trang", lambda: sweep(run, routes))
+                    run.step("quet-trang", lambda: sweep(run, routes, sweep_viewports))
                     run.step("ho-so", lambda: flow_profile(run))
                     run.step("giao-dien-sang-toi", lambda: flow_theme(run))
                     run.step("chuyen-dong-3-muc", lambda: flow_motion(run))
