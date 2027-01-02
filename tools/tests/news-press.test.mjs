@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ALLOWED_HOSTS, USER_AGENT } from '../lib/wikimedia.mjs';
 import {
-  fetchNews, translateHint, readGuardianKey, newsStatus, isWireCopy, parseVoaArticle, wikinewsLicense, excerptAround,
+  fetchNews, translateHint, readGuardianKey, newsStatus, isWireCopy, parseVoaArticle, parseRss, isPartnerCopy, wikinewsLicense, excerptAround,
   EXCERPT_MAX, VOA_HOSTS, GV_HOSTS, WIKINEWS_HOSTS, GUARDIAN_HOSTS, MYMEMORY_HOSTS,
 } from '../lib/news-press.mjs';
 
@@ -82,7 +82,7 @@ test('VOA: chỉ giữ bài không có chữ của hãng tin; lọc thân bài, 
   const f = fake(voa(pages, voaItem('afp', 'AFP: a story about an invoice')));
   const r = await fetchNews('invoice', opts(f, { src: 'voa' }));
   assert.deepEqual(r.items, [{
-    title: 'Paying Bills', outlet: 'VOA Learning English', date: '2024-11-03', author: 'VOA Learning English',
+    source: 'voa', title: 'Paying Bills', outlet: 'VOA Learning English', date: '2024-11-03', author: 'VOA Learning English',
     license: 'Public Domain (VOA Learning English)', url: 'https://learningenglish.voanews.com/a/ok.html', excerpt: S,
   }]);
   assert.ok(!f.calls.some((u) => u.pathname === '/a/afp.html'), 'bài bị loại ngay từ RSS');
@@ -106,7 +106,80 @@ test('VOA: tra lại đọc tiếp bài chưa đọc, không đệm kết quả 
   } finally { db.close(); }
 });
 
+test('VOA: soi JSON-LD (đối tượng, mảng, xuống dòng, @graph, khối hỏng) và dòng tác giả ngoài thân bài', () => {
+  const page = (ld, { head = '', tail = '' } = {}) => `<html><head><script type="application/ld+json">${ld}</script></head><body><nav>AP</nav>${head}<div id="article-content"><p>${S}</p></div><div class="footer-toolbar"></div>${tail}</body></html>`;
+  const ok = { '@type': 'Person', name: 'VOA Learning English' };
+  assert.equal(parseVoaArticle(page(JSON.stringify({ author: ok }, null, 2))).author, 'VOA Learning English');
+  assert.equal(parseVoaArticle(page(JSON.stringify([{ '@graph': [{ author: [{ name: 'Jill Robbins' }, 'Dan Novak'] }] }]))).author, 'Jill Robbins, Dan Novak');
+  for (const ld of [{ author: { name: 'Associated Press' } }, { author: [ok, { name: 'AP' }] }, { author: 'Reuters' }, [{ '@graph': [{ author: [{ name: 'AFP' }] }] }]]) {
+    for (const text of [JSON.stringify(ld), JSON.stringify(ld, null, 4)]) assert.equal(parseVoaArticle(page(text)), null, text);
+  }
+  assert.equal(parseVoaArticle(page('{"author": {"name": "Associated Press",}}')), null, 'JSON hỏng vẫn soi');
+  assert.equal(parseVoaArticle(page('{"author":{"name":"\\u0041P"}}')), null, 'ký tự thoát');
+  const good = JSON.stringify({ author: ok });
+  for (const by of ['<div class="publishing-details"><div><span>November 3</span></div><div>Associated Press</div></div>', '<ul class="links byline"><li><a href="/x">AP</a></li></ul>', "<a rel='author'>Reuters</a>", '<h1>T</h1><p>By AFP</p>']) {
+    assert.equal(parseVoaArticle(page(good, { head: by })), null, by);
+  }
+  assert.equal(parseVoaArticle(page(good, { tail: '<div class="c-author">Agence France-Presse</div>' })), null);
+  assert.ok(parseVoaArticle(page(good, { head: '<h1>T</h1><div class="publishing-details">By Jill</div>', tail: '<p>Photo: AP</p>' })), 'chữ ngoài vùng tác giả không loại bài');
+});
+
+test('VOA: một chuyên mục lỗi vẫn có kết quả và không đệm là trọn vẹn; mọi chuyên mục lỗi mới báo lỗi', { skip }, async () => {
+  const base = voa({ ok: voaPage('V', `<p>${S}</p>`) })['learningenglish.voanews.com'];
+  let broken = (u) => u.pathname.includes('zkm-');
+  const f = fake({ 'learningenglish.voanews.com': (u) => (u.pathname.startsWith('/api/') && broken(u) ? reply('', 500) : base(u)) });
+  const db = memDb();
+  try {
+    assert.equal((await fetchNews('invoice', opts(f, { src: 'voa', db }))).items.length, 1);
+    assert.ok(!keys(db).includes('~news:voa:invoice'));
+    broken = () => false;
+    const n = f.calls.length;
+    await fetchNews('invoice', opts(f, { src: 'voa', db }));
+    assert.deepEqual(f.calls.slice(n).map((u) => u.pathname), ['/api/zkm-ql-vomx-tpej-rqi'], 'chỉ tải lại chuyên mục lỗi');
+    broken = () => true;
+    await assert.rejects(fetchNews('invoice', opts(f, { src: 'voa' })), { code: 'http' });
+  } finally { db.close(); }
+});
+
+test('Hạn tổng mỗi nguồn: VOA treo không chặn nguồn khác; treo giữa chừng vẫn trả phần đã đọc; quá hạn không gửi thêm', { timeout: 10000 }, async () => {
+  const hang = () => new Promise(() => {});
+  const g = gv(gvItem('GV', 'https://globalvoices.org/a', `<p>${S}</p>`));
+  const f = fake({ ...g, 'learningenglish.voanews.com': hang });
+  const t0 = Date.now();
+  const r = await fetchNews('invoice', opts(f, { deadlineMs: 300 }));
+  assert.ok(Date.now() - t0 < 3000);
+  assert.deepEqual([r.items.map((x) => x.outlet), r.sources[0].status], [['Global Voices'], 'error']);
+  assert.equal(f.calls.filter((u) => u.hostname === 'learningenglish.voanews.com').length, 1);
+  const base = voa({ a: voaPage('A', `<p>${S}</p>`), b: '' })['learningenglish.voanews.com'];
+  const half = fake({ 'learningenglish.voanews.com': (u) => (u.pathname === '/a/b.html' ? hang() : base(u)) });
+  assert.equal((await fetchNews('invoice', opts(half, { src: 'voa', deadlineMs: 300 }))).items.length, 1);
+});
+
+test('parseRss: thẻ <item> không đóng thì tuyến tính và không lẫn sang bài sau', () => {
+  const t0 = performance.now();
+  assert.deepEqual(parseRss('<item>'.repeat(400000)), []);
+  assert.equal(parseRss(`${'<item><title>'.repeat(100000)}</item>`).length, 1);
+  assert.ok(performance.now() - t0 < 2000);
+  const [x, ...rest] = parseRss('<items><item><link>https://a/1</link><item rdf:about="2"><title>B &amp;amp; C</title><link> https://a/2 </link></item><item><title>dở');
+  assert.deepEqual([x.title, x.link, x.content, rest.length], ['B &amp; C', 'https://a/2', '', 0]);
+});
+
 // ---------- Global Voices ----------
+test('Global Voices: nhận mọi kiểu lời báo đăng lại, kể cả sau dấu chấm; không thấy trọn bài thì bỏ', async () => {
+  for (const note of ['Reprinted from The Daily.', 'This story is used with permission.', 'Used with the author’s permission', 'as part of a media partnership with X', 'This article originally appeared on Example.org.',
+    'It was originally published by Foo Inc. last week.', 'under a partnership agreement', 'Republished from Example.org', 'republished by Foo Inc. and Example.org on Global Voices with permission', 'content-sharing agreement',
+    'content <em>partnership</em>', '<p>This was first</p><p>published elsewhere</p>', 'An edited version is re-published here under an agreement.', 'All rights reserved']) {
+    assert.equal(isPartnerCopy({ content: `<p>${S}</p><p>${note}</p>` }), true, note);
+  }
+  for (const text of [S, 'The printer and the partner signed an agreement.', 'They asked for permission to travel.', 'The report was published on Monday.']) assert.equal(isPartnerCopy({ content: `<p>${text}</p>` }), false, text);
+  const body = `<p>${S}</p>`;
+  assert.equal(isPartnerCopy({ title: 'Reprinted: bills', content: body }), true);
+  assert.equal(isPartnerCopy({ author: 'Republished from Example.org', content: body }), true);
+  for (const content of ['', '<p></p>', `<p>${S} [&#8230;]</p>`, `<p>${S} [...]</p>`]) assert.equal(isPartnerCopy({ summary: S, content }), true, content);
+  const item = `<item><title>T</title><link>https://globalvoices.org/a</link><description>${S}</description></item>`;
+  assert.deepEqual((await fetchNews('invoice', opts(fake(gv(item)), { src: 'globalvoices' }))).items, []);
+});
+
 test('Global Voices: CC BY 3.0, tác giả, ngày, link; không HTML, không chú thích ảnh; bỏ bài của đối tác và link lạ', async () => {
   const f = fake(gv(
     gvItem('Small firms &amp; <b>bills</b>', 'https://globalvoices.org/2026/03/02/bills/', `<figure><img src="x"><figcaption>invoice photo by Someone</figcaption></figure><p class="wp-caption-text">invoice photo</p><p>${S} <script>alert("invoice")</script><a href="javascript:x">It&#8217;s &lt;img src=x onerror=y&gt; paid.</a></p>`),
@@ -116,7 +189,7 @@ test('Global Voices: CC BY 3.0, tác giả, ngày, link; không HTML, không ch�
   ));
   const r = await fetchNews('invoice', opts(f, { src: 'globalvoices' }));
   assert.deepEqual(r.items, [{
-    title: 'Small firms & bills', outlet: 'Global Voices', date: '2026-03-02', author: 'Lan Tran', license: 'CC BY 3.0 (Global Voices)',
+    source: 'globalvoices', title: 'Small firms & bills', outlet: 'Global Voices', date: '2026-03-02', author: 'Lan Tran', license: 'CC BY 3.0 (Global Voices)',
     url: 'https://globalvoices.org/2026/03/02/bills/', excerpt: `${S} It’s paid.`,
   }]);
   assert.deepEqual([f.calls[0].searchParams.get('s'), f.calls[0].searchParams.get('feed')], ['invoice', 'rss2']);
@@ -136,7 +209,14 @@ test('Wikinews: CC BY 2.5 trước 2024-12-16, CC BY 4.0 từ ngày đó; Api-Us
   assert.deepEqual(items.map((x) => [x.title, x.date, x.license, x.excerpt]), [
     ['Before', '2024-12-15', 'CC BY 2.5 (Wikinews)', S], ['After', '2024-12-16', 'CC BY 4.0 (Wikinews)', S], ['Revision', '2025-02-03', 'CC BY 4.0 (Wikinews)', S],
   ]);
+  assert.ok(items.every((x) => x.source === 'wikinews' && !('ephemeral' in x)));
   assert.ok(f.headers.every((h) => h['Api-User-Agent'] === USER_AGENT && h['User-Agent'] === USER_AGENT));
+});
+
+test('Wikinews: bỏ bài trước 2005-09-25 (chưa dùng CC BY 2.5)', async () => {
+  const f = fake(wikinews({ Old: { extract: `Saturday, September 24, 2005\n${S}` }, First: { extract: `Sunday, September 25, 2005\n${S}` } }));
+  const { items } = await fetchNews('invoice', opts(f, { src: 'wikinews' }));
+  assert.deepEqual(items.map((x) => [x.title, x.date, x.license]), [['First', '2005-09-25', 'CC BY 2.5 (Wikinews)']]);
 });
 
 // ---------- Guardian ----------
@@ -165,7 +245,7 @@ test('Guardian: không khoá thì 0 yêu cầu; có khoá thì chỉ giữ RAM �
       assert.equal(f.calls.length, 0);
       fs.writeFileSync(path.join(dataDir, '.guardian-key'), `guardian=${KEY}\n`);
       const r = await fetchNews('invoice', o);
-      assert.deepEqual(r.items, [{ title: 'Firms pay late', outlet: 'The Guardian', date: '2026-04-05', author: 'A Writer', license: 'Powered by the Guardian (API cá nhân)', url: 'https://www.theguardian.com/business/late', excerpt: S }]);
+      assert.deepEqual(r.items, [{ source: 'guardian', ephemeral: true, title: 'Firms pay late', outlet: 'The Guardian', date: '2026-04-05', author: 'A Writer', license: 'Powered by the Guardian (API cá nhân)', url: 'https://www.theguardian.com/business/late', excerpt: S }]);
       assert.equal((await fetchNews('invoice', o)).cached, true);
       assert.equal(f.calls.length, 1);
       assert.deepEqual(keys(db), [], 'không ghi nội dung Guardian xuống đĩa');
@@ -209,6 +289,17 @@ test('Đệm SQLite: trúng đệm 0 yêu cầu, quá 7 ngày tra lại, mất m
     clock += 7 * DAY;
     f.down = true;
     assert.deepEqual(await fetchNews('invoice', o).then((r) => [r.cached, r.items.length]), [true, 1]);
+  } finally { db.close(); }
+});
+
+test('Dọn đệm: ghi mới thì xoá dòng "~news:", "~mt:" quá hạn, không đụng dòng còn hạn hay của từ điển', { skip }, async () => {
+  const db = memDb(), t = Date.parse('2027-01-02T00:00:00Z');
+  const put = (word, pos, days) => db.prepare('INSERT INTO dict_cache VALUES (?, ?, ?, ?)').run(word, pos, '{}', new Date(t - days * DAY).toISOString());
+  try {
+    for (const [word, old, fresh] of [['~news:voa:a', 8, 6], ['~news:voa-rss:a', 8, 6], ['~news:voa-doc:a', 181, 179], ['~mt:a', 181, 179]]) { put(word, '', old); put(`${word}-con`, '', fresh); }
+    put('record', 'n', 900); put('invoice', '~govuk', 900);
+    await translateHint('hello', opts(mm(okMm('chào')), { db, now: () => t }));
+    assert.deepEqual(keys(db), ['invoice', 'record', '~mt:a-con', '~mt:hello', '~news:voa-doc:a-con', '~news:voa-rss:a-con', '~news:voa:a-con']);
   } finally { db.close(); }
 });
 
