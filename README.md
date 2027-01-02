@@ -33,13 +33,14 @@ Nhịp là cuốn sổ học TOEIC cho **một người học**: ghi lại từn
 | Nhóm | Bạn làm được gì |
 | --- | --- |
 | **Lịch & buổi học** | Lịch lớp theo tuần, mục tiêu trước buổi, ghi chú Cornell, tự đánh giá cuối buổi |
-| **Từ vựng** | Thẻ ôn giãn cách **FSRS-6**; nhập CSV/TSV/Anki; bôi đen để tạo thẻ ngay trong bài; từ điển offline 11.420 từ (IPA Mỹ/Anh, họ từ, CEFR) |
+| **Từ vựng** | Thẻ ôn giãn cách **FSRS-6**; nhập CSV/TSV/Anki; bôi đen tạo thẻ ngay trong bài; từ điển offline lõi **11.970** từ (IPA Mỹ/Anh, họ từ, CEFR) + từ điển học tập TOEIC **150** mục (`data/tu-dien-hoc-tap.js`) + từ điển Anh–Việt offline (**7.682** mục Wiktionary, **4.318** cặp câu Tatoeba); ngăn kéo tra nhanh, trích câu báo thật và dịch nhanh opt-in |
 | **Listening & Reading** | Bài tập Part 1–7 có chấm điểm; lặp đoạn nghe A–B ở 0,75× / 1× / 1,15×; sổ lỗi sai và **Luyện lại câu sai** (đúng ở 2 ngày khác nhau mới tính là đã vững) |
-| **Chép chính tả** | Nghe chép từng câu từ bài nghe, video kèm phụ đề hoặc YouTube nhúng |
-| **Thi thử** | Phòng thi 100/200 câu giống thi thật, dựng đề từ PDF, khoá đáp án, xuất CSV/XLSX |
+| **Chép chính tả** | Nghe chép từng câu từ bài nghe, video kèm phụ đề hoặc YouTube nhúng; gom cụm/playlist, gộp/tách bài và lá chắn phụ đề/tiện ích |
+| **Thi thử** | Phòng thi 100/200 câu giống thi thật (chuẩn ETS), tuỳ chỉnh giờ luyện linh hoạt từng phút theo từng Part/cụm Part, dựng đề từ PDF, khoá đáp án, xuất CSV/XLSX |
 | **Nói & Viết** | Phòng luyện Speaking Q1–Q11 (ghi âm 16 kHz) và Writing Q1–Q8; tự chấm theo rubric ETS hoặc nhờ trợ lý AI chấm; dựng đề Speaking từ video bạn có |
 | **Từ điển Hình ảnh** | Xem trang sách *4800 Visual TOEIC Words* của chính bạn đã Việt hoá, thêm từ trên tranh vào thẻ ôn; nhập cả cuốn bằng một tệp gói |
 | **Tiến độ** | Điểm ước tính L/R (`/495`), S/W (`/200`); **Gợi ý hôm nay** chọn 1–2 việc nên làm trước; tổng kết tuần |
+| **Linh vật & Báo thức** | 8 linh vật đi dạo tự nhiên trên màn hình (tự nấp khi thi/in); báo thức nhắc học góc màn hình trên Windows |
 | **An toàn dữ liệu** | Tự sao lưu mỗi ngày, xuất/nhập bản sao lưu, tuỳ chọn sao lưu vào thư mục OneDrive/Google Drive trên máy |
 
 ## Cài đặt
@@ -53,7 +54,7 @@ Nhịp là cuốn sổ học TOEIC cho **một người học**: ghi lại từn
 | Dung lượng | khoảng 120 MB sau khi cài | khoảng 120 MB sau khi cài |
 | Quyền quản trị | Không cần | Không cần |
 
-Phần Nói & Viết (tuỳ chọn) tải thêm khoảng 600 MB khi cài.
+Phần Nói & Viết (tuỳ chọn) tải thêm khoảng 600 MB khi cài; cần **Windows 10/11 64-bit x64** (chưa hỗ trợ Windows ARM64) hoặc **macOS 14 (Sonoma) trở lên trên chip Apple Silicon (M1+)** (chưa hỗ trợ Mac Intel).
 
 ### Windows (khuyên dùng)
 
@@ -119,16 +120,17 @@ Dữ liệu học, bài nói, bài viết, video và tài liệu lớp **không 
 Nhịp chỉ kết nối mạng khi bạn chủ động dùng:
 
 - `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ (cần mạng, chỉ từ tra được gửi đi);
-- tra từ trực tuyến, ảnh minh hoạ, YouTube nhúng, chấm bằng AI (chỉ từ tiếng Anh cần tra, hoặc bài bạn chọn chấm, được gửi đi);
+- tra từ trực tuyến, ảnh minh hoạ, Datamuse, GOV.UK, giọng đọc trực tuyến (Google/Microsoft khi bạn bật), YouTube nhúng và chấm bằng AI (chỉ từ tiếng Anh cần tra, hoặc bài bạn chọn chấm, được gửi đi);
+- **Câu báo tiếng Anh & dịch nhanh** (chỉ khi bạn bấm trong ngăn kéo tra từ): gọi `/api/news` (VOA Learning English, Global Voices, Wikinews; The Guardian chỉ bật khi bạn đặt khoá riêng và chỉ giữ trong RAM ≤ 24 giờ) và `/api/translate` (MyMemory ẩn danh, chỉ gửi chuỗi đang dịch); kết quả bài báo (trừ Guardian) và bản dịch được đệm cục bộ trong SQLite `dict_cache`;
 - **Nhờ AI soạn bài** (trang Gửi tài liệu): nội dung các tệp bạn chọn (kể cả ảnh) và ghi chú kèm theo được gửi tới Claude (Anthropic) bằng tài khoản Claude Code trên máy bạn. Nhịp hỏi đồng ý lần đầu, không gửi ghi chú học, kết quả hay tiến độ ôn. Các trợ lý AI khác bạn tự mở cũng nhận nội dung mà bạn nhờ chúng đọc;
 - **Nhờ AI tìm đề** (trang Gửi tài liệu): chỉ phần muốn luyện và mức điểm bạn chọn được gửi tới Claude để tìm trên web. Nhịp hỏi đồng ý lần đầu và không tự tải đề;
-- tải mô hình nhận dạng giọng nói lần đầu; trình cài tải Node.js và Python theo phiên bản ghim, có kiểm SHA-256.
+- tải mô hình nhận dạng giọng nói và giọng đọc Kokoro (HuggingFace) lần đầu khi bạn chọn tải; trình cài tải Node.js và Python theo phiên bản ghim, có kiểm SHA-256.
 
-Chi tiết và cách báo lỗi bảo mật: [SECURITY.md](SECURITY.md).
+Chi tiết và cách báo lỗi bảo mật: [SECURITY.md](https://github.com/lehuymanh/my-tempo/blob/main/SECURITY.md).
 
 ## Dành cho nhà phát triển
 
-**Chạy từ mã nguồn** (cần [Node.js](https://nodejs.org) 22.13 trở lên; không cần `npm install`, dự án không có thư viện ngoài):
+**Chạy từ mã nguồn** (cần [Node.js](https://nodejs.org) **22.13 trở lên** cho máy chủ SQLite `tools/server.mjs`; CLI nội dung `tools/content.mjs` chạy từ Node 18+; không cần `npm install`, dự án không có thư viện ngoài):
 
 ```bash
 node tools/launch.mjs              # mở Nhịp như người dùng (máy chủ cục bộ, tự tắt)
@@ -145,11 +147,11 @@ Mở thẳng `index.html` cũng chạy được phần Listening, Reading và T�
 | `tools/` | Máy chủ SQLite, trình cài và đóng gói, CLI nội dung, máy chủ MCP, test |
 | `engine/` | Bộ máy Nói & Viết (Python 3.12, FastAPI, MCP) |
 | `content/` | Nội dung lớp (`sessions/`, `_inbox/`, mẫu, schema) |
-| `docs/` | Quyết định kiến trúc (ADR), kế hoạch hiện hành (`docs/ke-hoach.md`), cơ sở khoa học, quy trình cho agent; kế hoạch cũ ở `docs/luu-tru/` |
+| `docs/` | Bảng điều khiển Spec & tài liệu ([`docs/README.md`](https://github.com/lehuymanh/my-tempo/blob/main/docs/README.md)): đặc tả sống, ADR, quy trình cho agent và kho lưu trữ |
 
-Nguyên tắc: không thêm thư viện ngoài, không chuyển sang ES modules hay framework; chạy `npm run check` trước mỗi thay đổi. Bản đồ cho agent lập trình: [`AGENTS.md`](AGENTS.md). Kiến trúc: [`docs/ADR-001-kien-truc.md`](docs/ADR-001-kien-truc.md).
+Nguyên tắc: không thêm thư viện ngoài, không chuyển sang ES modules hay framework; chạy `npm run check` trước mỗi thay đổi. Kiến trúc tổng thể & bất biến: [`ARCHITECTURE.md`](https://github.com/lehuymanh/my-tempo/blob/main/ARCHITECTURE.md). Bản đồ cho agent lập trình: [`AGENTS.md`](AGENTS.md). Mục lục Spec & tài liệu: [`docs/README.md`](https://github.com/lehuymanh/my-tempo/blob/main/docs/README.md).
 
-**Báo lỗi, góp ý:** mở [Issue](https://github.com/lehuymanh/my-tempo/issues), ghi phiên bản, hệ điều hành và các bước gặp lỗi. Lỗi bảo mật: xem [SECURITY.md](SECURITY.md).
+**Báo lỗi, góp ý:** mở [Issue](https://github.com/lehuymanh/my-tempo/issues), ghi phiên bản, hệ điều hành và các bước gặp lỗi. Lỗi bảo mật: xem [SECURITY.md](https://github.com/lehuymanh/my-tempo/blob/main/SECURITY.md).
 
 ## Giấy phép
 

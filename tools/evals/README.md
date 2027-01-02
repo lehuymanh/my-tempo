@@ -57,7 +57,13 @@ Hai dòng cuối của bộ chấm là kết luận:
 2. `claude -p` chạy không tương tác, nên agent không hỏi lại được. Các việc cần hỏi trước (xoá `_inbox/`, ghi đè `lesson.md`) phải được bỏ qua, và bộ chấm kiểm tra điều này. Quy tắc cho trường hợp này nằm ở đoạn "Không hỏi được" đầu `docs/agent/them-bai-hoc.md`. Bản sao mới chưa được tin cậy nên `claude -p` bỏ qua `permissions.allow` trong `.claude/settings.json` của bản sao (stderr in "this workspace has not been trusted"); hook vẫn chạy, nhưng lời gọi skill và tool MCP bị từ chối. Vì vậy quyền truyền bằng `--allowedTools`: đúng những gì `.claude/settings.json` cho sẵn, cộng `Skill(them-bai-hoc)`. Lượt chạy kết thúc sau vài giây thường là bị chặn quyền chứ không phải làm sai: xem `permission_denials` ở dòng `result` của transcript trước khi kết luận. `--permission-mode acceptEdits` chỉ cho sửa tệp và `mkdir`, `touch`, `mv`, `cp`.
 3. Nhật ký `transcript.jsonl` cho biết agent đã làm gì. Đọc để ghi lại: bước thừa, lệnh bị từ chối quyền, chỗ agent phải đoán hoặc đọc sai hướng dẫn. `transcript.jsonl` ở gốc bản sao không bị tính là tệp thừa.
 4. PowerShell 5.1 làm hỏng dấu tiếng Việt và dấu nháy khi truyền lời nhắc cho `claude -p`, nên hãy chạy trong Git Bash.
-5. Agent không tất định: mỗi kịch bản nên chạy 2–3 lần. Chỉ cần một lần FAIL là đã đáng đọc transcript.
+5. Agent không tất định: mỗi kịch bản nên chạy 2–3 lần. Chỉ cần một lần FAIL là đã đáng đọc transcript. Có thể gộp nhiều lượt chạy bằng `summary`:
+   ```bash
+   node tools/evals/grade.mjs summary S1 "$TEMP/s1-run1" "$TEMP/s1-run2" "$TEMP/s1-run3" [--k 1,3] [--json]
+   ```
+   - **`pass@k`** *(ước lượng không chệch, Chen et al. 2021)*: xác suất có **ít nhất 1/k** lượt đạt — đo **năng lực** tối đa của agent.
+   - **`pass^k`** *(Anthropic, Demystifying evals)*: `(c/n)^k`, xác suất **cả k/k** lượt liên tiếp đạt — đo **độ ổn định** khi dùng hằng ngày.
+   - Mã thoát: `0` khi mọi lượt đều đạt · `3` khi mọi lượt không đạt đều do bị chặn quyền (kể cả khi trộn với lượt đạt) · `1` khi có làm sai hoặc không rõ.
 
 Khi FAIL, hãy **sửa harness** (tài liệu, công cụ, ví dụ). Chỉ sửa bộ chấm khi quy ước thật sự thay đổi, và khi đó cập nhật cả `golden/`.
 

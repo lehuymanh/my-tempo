@@ -19,7 +19,7 @@ Mọi `[done]` của sub-agent phải được một `@exec-N` chạy lại lệ
 | `@code` | Mã trong brief (`js/**`, `css/**`, `index.html`, `tools/*.mjs`, `tools/lib/**`, `engine/src/**`) | test, tài liệu, `.agents/**` | Lệnh brief thoát 0 & `@exec` `PASS` |
 | `@test` | `tools/test.mjs`, `tools/tests/**`, `engine/tests/**` | mã sản phẩm | Test đỏ trước, xanh sau sửa; giữ assertion |
 | `@security` | không (chỉ đọc) | mọi tệp | Có tệp:dòng, tái hiện cục bộ, đề xuất vá; xác minh lại |
-| `@docs` | `docs/**`, `README.md`, `huong-dan.html`, `AGENTS.md`, `engine/README.md`, `engine/CHANGELOG.md` | mã, test | Khớp diff, NFC, test Harness qua |
+| `@docs` | `docs/**`, `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `huong-dan.html`, `AGENTS.md`, `engine/README.md`, `engine/CHANGELOG.md` | mã, test | Khớp diff, NFC, Harness + `spec.test.mjs` qua |
 | `@ui` | không (chỉ đọc) | mã (báo `@code`) | Kiểm đa màn hình PC (960/1366/1920/2560/Ultrawide/4K + DPI/Zoom, sáng/tối; không test điện thoại); lỗi kèm ảnh |
 
 Không đụng `content/sessions/**`, `content/_inbox/**`, `tai-lieu/**` (trừ khi giao theo `docs/agent/them-bai-hoc.md`) hay `du-lieu/**`.
@@ -28,7 +28,7 @@ Không đụng `content/sessions/**`, `content/_inbox/**`, `tai-lieu/**` (trừ 
 
 1. **Chỉ swarm khi tách độc lập được.** Việc nối tiếp (bước sau cần kết quả bước trước) chạy một agent; chỉ mở swarm cho lane song song độc lập.
 2. **Mỗi task một chủ, `OWNS` không chồng lấn.** Brief ghi `OWNS`, `MUST NOT TOUCH`, `DONE MEANS`. Hai lane không sửa chung tệp. Nhiều worker cùng sửa dùng working copy riêng (worktree / `workspace: "share"`) và land trước khi gỡ.
-3. **Tool theo phạm vi.** Chỉ dùng tool/lệnh trong `QUY-TAC-TOOL.md`; agent chỉ đọc khoá bằng `permissionMode: plan` + `tools`. `@coordinator` kiểm `git diff --stat` khớp `OWNS`.
+3. **Tool theo phạm vi.** Chỉ dùng tool/lệnh trong `QUY-TAC-TOOL.md`; agent chỉ đọc khoá bằng `permissionMode: plan` + `tools`. `@coordinator` kiểm `git status --short` và `git diff --stat` khớp `OWNS`.
 4. **Mọi output kèm bằng chứng.** `[done]` gồm lệnh, mã thoát, dòng tóm tắt, tệp:dòng (từ 1), diff tóm tắt. Không nêu số liệu nếu thiếu lệnh; không xoá/nới assertion hay bỏ qua test.
 5. **Ngữ cảnh chuẩn.** Đọc `AGENTS.md`, `docs/swarm/SPEC.md`, `docs/swarm/QUY-TAC-TOOL.md`, `docs/swarm/BO-NHO.md` và spec việc; board là kênh trao đổi duy nhất.
 6. **Không tự deploy, push hay merge khi chưa được yêu cầu.** Cấm tự `git push`, merge, tag, phát hành, `npm run package`, `setup-ai --apply`, hay gọi mạng ngoài danh sách. `@coordinator` chỉ nộp tổng hợp, diff và nháp PR.

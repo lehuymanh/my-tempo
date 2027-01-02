@@ -14,7 +14,7 @@ import { SELF_FILES } from './install.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Tệp và thư mục được đưa vào gói (tính từ gốc dự án). */
-export const INCLUDE_FILES = ['.claude/settings.json', 'index.html', 'huong-dan.html', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
+export const INCLUDE_FILES = ['.claude/settings.json', 'index.html', 'huong-dan.html', 'README.md', 'ARCHITECTURE.md', 'SECURITY.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
   'content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md', '.vscode/mcp.json', '.cursor/mcp.json',
   'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'data/tu-dien-hoc-tap.js', 'data/tu-dien-hoc-tap.NOTICE.md',
   'data/tu-dien-vi.js', 'data/tu-dien-vi.NOTICE.md',
@@ -29,7 +29,7 @@ export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', '
 // tự biết không có bài kiểm thử (tools/check.mjs isInstalled). install.mjs dọn chúng khỏi bản cài cũ khi cập nhật (pruneStale).
 const DEV_ONLY = [/^tools\/(tests|evals)\//, /^tools\/test\.mjs$/, /^tools\/[^/]*(-e2e|ui-smoke)\.(mjs|py)$/, /^tools\/linh-vat-khung\.py$/, /^tools\/linh-vat(?:\.mjs|\/)/];
 // docs/: chỉ tài liệu mà AGENTS.md, docs/agent/, README.md, huong-dan.html dẫn tới; báo cáo, nghiên cứu, kế hoạch cũ ở lại kho mã
-const DOCS_KEEP = /^docs\/(agent\/|mau\/|ADR-[^/]+\.md$|khoa-hoc-hoc-tap\.md$|ke-hoach\.md$|nghien-cuu-phu-de-whisper\.md$)/;
+const DOCS_KEEP = /^docs\/(agent\/|mau\/|ADR-[^/]+\.md$|README\.md$|SPEC-MAU\.md$|api-may-chu\.md$|khoa-hoc-hoc-tap\.md$|ke-hoach\.md$|nghien-cuu-phu-de-whisper\.md$)/;
 const EXCLUDE = [/^docs\/thu-nghiem\//, /^\.claude\/launch\.json$/, /^\.claude\/worktrees\//, /(^|\/)settings\.local\.json$/, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/i, /(^|\/)~\$/, /\.tmp$/, /\.private\.json$/, /(^|\/)__pycache__\//, /\.py[co]$/, /^engine\/\.venv\//, /^engine\/\.(?:pytest|ruff)_cache\//];
 /** Đường dẫn cấm (dữ liệu và tài liệu riêng của người học). Chỉ README.md giữ chỗ được phép. */
 const FORBIDDEN = [/^du-lieu\//, /^\.git\//, /^\.tmp\//, /^dist\//, /^node_modules\//, /^engine\/\.venv\//, /^data\/(?!(content\.js|tu-dien-loi\.js|tu-dien-loi\.NOTICE\.md|tu-dien-hoc-tap\.js|tu-dien-hoc-tap\.NOTICE\.md|tu-dien-vi\.js|tu-dien-vi\.NOTICE\.md)$)/];

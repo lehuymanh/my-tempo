@@ -57,6 +57,11 @@ dev = [
     "jiwer>=4.0.0",
     "psutil>=7.2.2",
 ]
+# Kiểm giao diện PC (26 cỡ: tools/ui-smoke.py, tools/features-e2e.py) không cần cài librosa/llvmlite/Whisper:
+# UV_PROJECT_ENVIRONMENT=../.tmp/venv-ui uv sync --project engine --locked --only-group ui
+ui = [
+    "playwright>=1.65.2",
+]
 # Phase 5-PA measurements only (export to ONNX, compare models). Never needed to run the app:
 # `uv sync --group pa --inexact --no-install-project`.
 pa = [

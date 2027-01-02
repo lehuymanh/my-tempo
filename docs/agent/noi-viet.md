@@ -1,6 +1,6 @@
 # Nói & Viết (bộ máy `engine/`)
 
-Đọc khi làm Speaking, Writing (chấm bài, hoàn thiện đề, đánh mốc video) hoặc sửa `engine/`. Kiến trúc: `docs/ADR-006-gop-noi-viet.md`; kế hoạch: `docs/ke-hoach.md`.
+Đọc khi làm Speaking/Writing (chấm, đề, mốc video) hoặc sửa `engine/`. Spec: `docs/SPEC-MAU.md`; ADR: `docs/ADR-006-gop-noi-viet.md`; kế hoạch: `docs/ke-hoach.md`.
 
 ## Bộ máy & TTS
 

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { ROOT } from '../lib/content.mjs';
 
 const EVALS = path.join(ROOT, 'tools', 'evals', 'grade.mjs');
@@ -50,4 +51,110 @@ test('Eval: lệnh chạy ghi transcript.jsonl; kịch bản MCP chỉ có tool 
   assert.match(f17, /mcp__nhip__nhip_set_explain/);
   assert.match(f17, /mcp__nhip__nhip_get_session/);
   assert.doesNotMatch(f17, /Bash|acceptEdits/);
+});
+
+test('Eval: toán học pass@k (không chệch) và pass^k (ổn định)', { skip }, async () => {
+  const { passAtK, passPowK, aggregateRuns } = await import(pathToFileURL(EVALS).href);
+  const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-12, `${msg}: ${a} !== ${b}`);
+
+  close(passAtK(5, 0, 1), 0, 'c=0');
+  close(passAtK(5, 5, 3), 1, 'c=n');
+  close(passAtK(5, 3, 3), 1, 'n-c<k');
+  close(passAtK(5, 1, 1), 1 / 5, 'n=5,c=1,k=1');
+  close(passAtK(5, 1, 2), 2 / 5, 'n=5,c=1,k=2');
+  close(passAtK(5, 1, 3), 3 / 5, 'n=5,c=1,k=3');
+  close(passAtK(4, 2, 2), 5 / 6, 'n=4,c=2,k=2');
+
+  close(passPowK(5, 0, 3), 0, 'pow c=0');
+  close(passPowK(5, 5, 4), 1, 'pow c=n');
+  close(passPowK(3, 2, 3), 8 / 27, 'n=3,c=2,k=3');
+
+  assert.throws(() => passAtK(0, 0, 1), RangeError);
+  assert.throws(() => passAtK(3, 4, 1), RangeError);
+  assert.throws(() => passAtK(3, 1, 4), RangeError);
+  assert.throws(() => passPowK(3, -1, 1), RangeError);
+  assert.throws(() => passPowK(3, 1, 0), RangeError);
+  assert.throws(() => aggregateRuns([]), RangeError);
+  assert.throws(() => aggregateRuns([{ pass: true, verdict: 'dat' }], [2]), RangeError);
+});
+
+test('Eval: lệnh CLI summary S4 gộp pass@k/pass^k và trả đúng mã thoát', { skip }, async () => {
+  const g = await import(pathToFileURL(EVALS).href);
+  const golden = path.join(ROOT, 'tools', 'evals', 'golden', 'dap-an-den-muon');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-eval-sum-'));
+  try {
+    const runPass = path.join(base, 'r1');
+    const runFail = path.join(base, 'r2');
+    const runBlock = path.join(base, 'r3');
+    g.setup('S4', runPass, { minimal: true });
+    fs.cpSync(golden, runPass, { recursive: true, force: true });
+    spawnSync(process.execPath, [path.join(runPass, 'tools', 'content.mjs'), 'build'], { cwd: runPass, stdio: 'ignore' });
+    g.writeTranscript(runPass, { text: 'ok', denials: [] });
+
+    g.setup('S4', runFail, { minimal: true });
+    g.writeTranscript(runFail, { text: 'sai', denials: [] });
+
+    g.setup('S4', runBlock, { minimal: true });
+    g.writeTranscript(runBlock, { text: 'chặn', denials: [{ tool_name: 'Bash', tool_input: { command: 'node tools/content.mjs answers x y -' } }] });
+
+    const rMix = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, runFail, runBlock, '--k', '1,2,3', '--json'], { encoding: 'utf8' });
+    assert.equal(rMix.status, 1, rMix.stderr || rMix.stdout);
+    const j = JSON.parse(rMix.stdout);
+    assert.equal(j.n, 3);
+    assert.equal(j.passed, 1);
+    assert.equal(j.failed, 1);
+    assert.equal(j.blocked, 1);
+    assert.equal(j.unknown, 0);
+    assert.ok(Math.abs(j.ks[0].passAtK - 1 / 3) < 1e-12);
+    assert.ok(Math.abs(j.ks[1].passAtK - 2 / 3) < 1e-12);
+    assert.ok(Math.abs(j.ks[2].passAtK - 1) < 1e-12);
+    assert.ok(Math.abs(j.ks[2].passPowK - 1 / 27) < 1e-12);
+
+    const rText = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, runFail, runBlock], { encoding: 'utf8' });
+    assert.equal(rText.status, 1);
+    assert.match(rText.stdout, /pass@k/);
+    assert.match(rText.stdout, /pass\^k/);
+    assert.match(rText.stdout, /BỊ CHẶN QUYỀN/);
+
+    const rAllPass = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass], { encoding: 'utf8' });
+    assert.equal(rAllPass.status, 0, rAllPass.stderr || rAllPass.stdout);
+
+    const rOnlyBlocked = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runBlock], { encoding: 'utf8' });
+    assert.equal(rOnlyBlocked.status, 3, rOnlyBlocked.stderr || rOnlyBlocked.stdout);
+
+    // Trộn lượt đạt + lượt bị chặn quyền (không có làm sai / không rõ) -> thoát 3
+    const rPassAndBlock = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, runBlock, '--k=1,2', '--json'], { encoding: 'utf8' });
+    assert.equal(rPassAndBlock.status, 3, rPassAndBlock.stderr || rPassAndBlock.stdout);
+    const jpb = JSON.parse(rPassAndBlock.stdout);
+    assert.equal(jpb.passed, 1);
+    assert.equal(jpb.blocked, 1);
+    assert.equal(jpb.failed, 0);
+    assert.equal(jpb.unknown, 0);
+
+    // Thiếu transcript.jsonl (khong-ro) -> thoát 1
+    const runUnknown = path.join(base, 'r4');
+    g.setup('S4', runUnknown, { minimal: true });
+    const rUnknown = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runUnknown, '--json'], { encoding: 'utf8' });
+    assert.equal(rUnknown.status, 1, rUnknown.stderr || rUnknown.stdout);
+    assert.equal(JSON.parse(rUnknown.stdout).unknown, 1);
+
+    // Chặn trùng thư mục (V1), lệch kịch bản theo marker (V2), trùng cờ --k và --k > n
+    const rDup = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, runPass], { encoding: 'utf8' });
+    assert.equal(rDup.status, 1);
+    assert.match(rDup.stderr, /trùng lặp/);
+
+    const rWrongSc = spawnSync(process.execPath, [EVALS, 'summary', 'S1', runPass], { encoding: 'utf8' });
+    assert.equal(rWrongSc.status, 1);
+    assert.match(rWrongSc.stderr, /thuộc kịch bản/);
+
+    const rDupK = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, '--k', '1', '--k', '1'], { encoding: 'utf8' });
+    assert.equal(rDupK.status, 1);
+    assert.match(rDupK.stderr, /chỉ dùng một cờ --k/);
+
+    const rBigK = spawnSync(process.execPath, [EVALS, 'summary', 'S4', runPass, '--k', '5'], { encoding: 'utf8' });
+    assert.equal(rBigK.status, 1);
+    assert.match(rBigK.stderr, /vượt quá số lượt/);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,13 @@
 # Sửa mã ứng dụng (js/, css/)
 
-Đọc trước khi sửa `js/`, `css/` hoặc `index.html`. Nhiệm vụ chỉ là thêm nội dung lớp thì **không** sửa mã; hỏi người học trước. Kiến trúc: `docs/ADR-001-kien-truc.md`.
+Đọc trước khi sửa `js/`, `css/` hoặc `index.html`. Nhiệm vụ chỉ là thêm nội dung lớp thì **không** sửa mã; hỏi người học trước. Kiến trúc: `ARCHITECTURE.md` (tổng thể & bất biến), `docs/ADR-001-kien-truc.md`.
+
+## Quy trình Spec-First
+
+- Sửa nhỏ không đổi hành vi (chữ, lỗi đánh máy, vá lỗi về đúng hành vi đã có) không cần Spec — ghi lý do 1 câu trong PR. Đổi hành vi hoặc tính năng mới (kể cả diff < 100 dòng): lập Spec theo `docs/SPEC-MAU.md` (lưu ở thư mục docs/specs/ theo mẫu `<YYYY-MM-DD>-<slug>.md`), đối chiếu `ARCHITECTURE.md` và `docs/api-may-chu.md`.
+- Khi Spec ở `Draft`: tự do đọc mã, thử nghiệm và đo đạc trong `.tmp/` (chưa sửa mã sản phẩm).
+- Khi chủ dự án đổi trạng thái sang `Approved`: triển khai đúng `REQ-*` đã duyệt; cấm xoá, nới hay thêm `skip` assertion để làm xanh test (đổi `REQ-*` phải hỏi duyệt lại).
+- Báo xong bằng **Bảng Audit (Mục 6 `docs/SPEC-MAU.md`)**: mã `REQ-*`, tệp sửa, kết quả `npm run check`, xác nhận `git status --short` + `git diff --stat main...HEAD`, và mọi assertion đã đổi.
 
 ## Ràng buộc
 

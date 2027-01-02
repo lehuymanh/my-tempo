@@ -1807,6 +1807,9 @@ pa = [
     { name = "torchaudio" },
     { name = "transformers" },
 ]
+ui = [
+    { name = "playwright" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1853,6 +1856,9 @@ pa = [
     { name = "torch", specifier = ">=2.6" },
     { name = "torchaudio", specifier = ">=2.6" },
     { name = "transformers", specifier = ">=4.50" },
+]
+ui = [
+    { name = "playwright", specifier = ">=1.65.2" },
 ]
 
 [[package]]

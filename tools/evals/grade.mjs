@@ -7,9 +7,10 @@
  *   node tools/evals/grade.mjs setup <kịch-bản> <thư-mục>    tạo bản sao dự án mới cho kịch bản (xoá bản sao cũ ở đó)
  *   node tools/evals/grade.mjs prompt <kịch-bản>             in lời nhắc của người học (đưa cho claude -p)
  *   node tools/evals/grade.mjs <kịch-bản> <thư-mục>          chấm bản sao: PASS/FAIL từng kiểm tra, mã thoát 0 = đạt
+ *   node tools/evals/grade.mjs summary <kịch-bản> <d1>…      gộp nhiều lượt độc lập: pass@k / pass^k [--k 1,3] [--json]
  *   node tools/evals/grade.mjs selftest [kịch-bản…]          lời giải mẫu và biến thể đúng phải đạt; bản chưa giải và bản cố tình sai phải trượt
  *
- * <kịch-bản>: id (docx-co-dap-an) hoặc mã (S1). Mã thoát: 0 đạt · 1 không đạt hoặc dùng sai lệnh.
+ * <kịch-bản>: id (docx-co-dap-an) hoặc mã (S1). Mã thoát: 0 đạt · 1 làm sai hoặc dùng sai · 3 mọi lượt không đạt đều do bị chặn quyền.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1410,7 +1411,99 @@ const HELP =`Eval cho harness agent (Nhịp TOEIC). Hướng dẫn: tools/evals/
   node tools/evals/grade.mjs setup S1 "%TEMP%/nhip-eval-s1"
   node tools/evals/grade.mjs prompt S1
   node tools/evals/grade.mjs S1 "%TEMP%/nhip-eval-s1"
+  node tools/evals/grade.mjs summary S1 <dir1> <dir2> [dir3 …] [--k 1,3] [--json]
   node tools/evals/grade.mjs selftest [S13 …]   (chỉ các kịch bản nêu tên; không nêu thì chạy hết)`;
+
+/**
+ * Ước lượng không chệch pass@k (Chen et al., 2021): xác suất có ít nhất 1 lượt đạt trong k lượt lấy mẫu.
+ * Nhân tỉ lệ trực tiếp thay vì tính giai thừa để tránh tràn số.
+ */
+export function passAtK(n, c, k) {
+  if (!Number.isInteger(n) || n < 1) throw new RangeError(`passAtK: n phải là số nguyên >= 1 (nhận ${n})`);
+  if (!Number.isInteger(c) || c < 0 || c > n) throw new RangeError(`passAtK: c phải nằm trong 0..${n} (nhận ${c})`);
+  if (!Number.isInteger(k) || k < 1 || k > n) throw new RangeError(`passAtK: k phải nằm trong 1..${n} (nhận ${k})`);
+  if (n - c < k) return 1;
+  let miss = 1;
+  for (let i = 0; i < k; i++) miss *= (n - c - i) / (n - i);
+  return 1 - miss;
+}
+
+/**
+ * pass^k (Anthropic, "Demystifying evals for AI agents"): ước lượng độ ổn định khi đòi k lượt liên tiếp đều đạt.
+ */
+export function passPowK(n, c, k) {
+  if (!Number.isInteger(n) || n < 1) throw new RangeError(`passPowK: n phải là số nguyên >= 1 (nhận ${n})`);
+  if (!Number.isInteger(c) || c < 0 || c > n) throw new RangeError(`passPowK: c phải nằm trong 0..${n} (nhận ${c})`);
+  if (!Number.isInteger(k) || k < 1) throw new RangeError(`passPowK: k phải là số nguyên >= 1 (nhận ${k})`);
+  return (c / n) ** k;
+}
+
+/** Tổng hợp nhiều lượt chạy độc lập của cùng một kịch bản thành thống kê pass@k và pass^k. */
+export function aggregateRuns(runs, ks = null) {
+  if (!Array.isArray(runs) || runs.length < 1) throw new RangeError('aggregateRuns: cần ít nhất 1 lượt chạy');
+  const n = runs.length;
+  let passed = 0, failed = 0, blocked = 0, unknown = 0;
+  for (const r of runs) {
+    if (r.pass) passed++;
+    else if (r.verdict === 'bi-chan') blocked++;
+    else if (r.verdict === 'khong-ro') unknown++;
+    else failed++;
+  }
+  const kList = ks == null
+    ? (n === 1 ? [1] : [...new Set([1, 3, n].filter((k) => k <= n))].sort((a, b) => a - b))
+    : [...new Set(ks)].sort((a, b) => a - b);
+  for (const k of kList) {
+    if (!Number.isInteger(k) || k < 1 || k > n) throw new RangeError(`k phải là số nguyên trong 1..${n} (nhận ${k})`);
+  }
+  return {
+    n,
+    passed,
+    failed,
+    blocked,
+    unknown,
+    passRate: passed / n,
+    ks: kList.map((k) => ({ k, passAtK: passAtK(n, passed, k), passPowK: passPowK(n, passed, k) })),
+  };
+}
+
+/** Định dạng bảng tổng hợp pass@k / pass^k tiếng Việt (NFC). */
+export function formatAggregate(sc, agg) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const lines = [
+    `Tổng hợp ${sc.code} · ${sc.id}: ${sc.title}`,
+    `  Số lượt: ${agg.passed}/${agg.n} đạt (${pct(agg.passRate)})`,
+    `  Phân loại: đạt ${agg.passed} · làm sai ${agg.failed} · bị chặn quyền ${agg.blocked} · không rõ ${agg.unknown}`,
+    '  k    pass@k (năng lực)    pass^k (ổn định)',
+  ];
+  for (const row of agg.ks) {
+    lines.push(`  ${String(row.k).padEnd(4)} ${pct(row.passAtK).padEnd(20)} ${pct(row.passPowK)}`);
+  }
+  if (agg.blocked > 0) {
+    lines.push(`  ▲ Có ${agg.blocked} lượt BỊ CHẶN QUYỀN: xem lại --allowedTools/settings trước khi kết luận năng lực agent.`);
+  }
+  return lines.join('\n');
+}
+
+function parseSummaryArgs(args) {
+  const dirs = [];
+  let ks = null;
+  let asJson = false;
+  for (let i = 0; i < args.length; i++) {
+    const t = args[i];
+    if (t === '--json') { asJson = true; continue; }
+    if (t === '--k' || t.startsWith('--k=')) {
+      if (ks !== null) throw new UsageError('chỉ dùng một cờ --k');
+      const val = t === '--k' ? args[++i] : t.slice(4);
+      if (!val) throw new UsageError('thiếu giá trị sau --k (vd. --k 1,3)');
+      ks = val.split(',').map((s) => Number(s.trim()));
+      if (!ks.length || ks.some((x) => !Number.isInteger(x) || x < 1)) throw new UsageError(`--k không hợp lệ: "${val}"`);
+      continue;
+    }
+    if (t.startsWith('--')) throw new UsageError(`cờ không hỗ trợ cho summary: ${t}`);
+    dirs.push(t);
+  }
+  return { dirs, ks, asJson };
+}
 
 async function main(argv) {
   const [cmd, a, b] = argv;
@@ -1420,6 +1513,40 @@ async function main(argv) {
     return 0;
   }
   if (cmd === 'prompt') { console.log(findScenario(a).prompt); return 0; }
+  if (cmd === 'summary') {
+    if (!a) throw new UsageError('dùng: node tools/evals/grade.mjs summary <kịch-bản> <thư-mục-1> [thư-mục-2 …] [--k 1,3] [--json]');
+    const sc = findScenario(a);
+    const { dirs, ks, asJson } = parseSummaryArgs(argv.slice(2));
+    if (!dirs.length) throw new UsageError('summary cần ít nhất một thư mục bản sao đã chạy eval');
+    if (ks && ks.some((k) => k > dirs.length)) {
+      throw new UsageError(`giá trị --k vượt quá số lượt (${dirs.length}): ${ks.join(',')}`);
+    }
+    const seen = new Set();
+    for (const d of dirs) {
+      const abs = realish(d);
+      const key = process.platform === 'win32' ? abs.toLowerCase() : abs;
+      if (seen.has(key)) throw new UsageError(`summary có thư mục trùng lặp: ${d}`);
+      seen.add(key);
+      const marker = readMarker(abs);
+      if (marker && marker.scenario && marker.scenario !== sc.id) {
+        throw new UsageError(`thư mục ${d} thuộc kịch bản "${marker.scenario}", không phải "${sc.id}"`);
+      }
+    }
+    const runs = [];
+    for (const d of dirs) {
+      const r = await grade(sc.id, d);
+      runs.push({ dir: r.dir, pass: r.pass, verdict: r.verdict });
+    }
+    const agg = aggregateRuns(runs, ks);
+    if (asJson) {
+      console.log(JSON.stringify({ scenario: { code: sc.code, id: sc.id, title: sc.title }, ...agg, runs }, null, 2));
+    } else {
+      console.log(formatAggregate(sc, agg));
+    }
+    if (agg.passed === agg.n) return 0;
+    if (agg.blocked > 0 && agg.failed === 0 && agg.unknown === 0) return 3;
+    return 1;
+  }
   if (cmd === 'setup') {
     if (!a || !b) throw new UsageError('dùng: node tools/evals/grade.mjs setup <kịch-bản> <thư-mục>');
     const r = setup(a, b);

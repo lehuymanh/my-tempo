@@ -1,6 +1,6 @@
 # Quy tắc tool của swarm
 
-Phạm vi khoá 3 lớp: frontmatter `.agents/agents/<tên>.md` (`tools`, `permissionMode`, `commandExecutionPolicy`), `OWNS` trong brief, `@coordinator` kiểm `git diff --stat`. Lệnh ngoài danh sách hỏi `@coordinator`.
+Phạm vi khoá 3 lớp: frontmatter `.agents/agents/<tên>.md` (`tools`, `permissionMode`, `commandExecutionPolicy`), `OWNS` trong brief, `@coordinator` kiểm `git status --short` & `git diff --stat`. Lệnh ngoài danh sách hỏi `@coordinator`.
 
 ## Bảng quyền
 
