@@ -42,6 +42,7 @@
   };
   const NEWS_SITE_KEYS = Object.keys(NEWS_SITES);
   const NEWS_SITE_KEY = 'nhip-toeic:news-site';
+  const POPUP_META_KEY = 'nhip-toeic:mw-popup';
   const MAX_LEN = 60;          // số ký tự tối đa của từ hoặc cụm từ tra
   const MAX_WORDS = 4;         // bôi đen tối đa bấy nhiêu từ thì mới hiện biểu tượng
   const POS_KEY = 'nhip-toeic:mw-pos';
@@ -259,10 +260,14 @@
     try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site: key, word, name: NEWS_SITES[key].name, kind: 'news' };
+      popupMeta = { site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: nextPopupAt() };
+      saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
+    popupWin = null;
+    popupMeta = null;
+    saveLastPopup({ site: key, word, name: NEWS_SITES[key].name, kind: 'news', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${NEWS_SITES[key].name}).`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
@@ -320,6 +325,51 @@
   // ---------- Mở trang tra ----------
   let popupWin = null;
   let popupMeta = null;
+  let memLastPopup = null;
+  let lastPopupAt = 0;
+  const nextPopupAt = () => { const now = Date.now(); lastPopupAt = now > lastPopupAt ? now : lastPopupAt + 1; return lastPopupAt; };
+
+  function normPopupMeta(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const kind = raw.kind === 'news' ? 'news' : 'dict';
+    const table = kind === 'news' ? NEWS_SITES : EXT_SITES;
+    const keys = kind === 'news' ? NEWS_SITE_KEYS : EXT_KEYS;
+    if (!keys.includes(raw.site)) return null;
+    const word = clean(raw.word);
+    if (!word) return null;
+    const at = typeof raw.at === 'number' && Number.isFinite(raw.at) && raw.at > 0 ? raw.at : 0;
+    return { site: raw.site, word, name: table[raw.site].name, kind, at };
+  }
+
+  function saveLastPopup(meta) {
+    const cleanMeta = normPopupMeta(meta);
+    if (!cleanMeta) return;
+    memLastPopup = cleanMeta;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(POPUP_META_KEY, JSON.stringify(cleanMeta));
+    } catch { /* file:// hoặc chặn */ }
+  }
+
+  function clearLastPopup() {
+    memLastPopup = null;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(POPUP_META_KEY);
+    } catch { /* bỏ qua */ }
+  }
+
+  function lastPopupInfo() {
+    if (hasLivePopup() && popupMeta) return { ...popupMeta };
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const raw = sessionStorage.getItem(POPUP_META_KEY);
+        if (raw) {
+          const parsed = normPopupMeta(JSON.parse(raw));
+          if (parsed) return parsed;
+        }
+      }
+    } catch { /* file:// hoặc JSON hỏng */ }
+    return memLastPopup ? { ...memLastPopup } : null;
+  }
 
   /** Chuỗi đặc điểm của cửa sổ nhỏ: 520 × 720, đặt ở bên phải cửa sổ ứng dụng (cùng màn hình). */
   function popupFeatures() {
@@ -349,13 +399,28 @@
     return `popup,width=${w},height=${height},left=${Math.round(left)},top=${top},resizable=yes,scrollbars=yes`;
   }
 
-  const hasPopup = () => !!(popupWin && !popupWin.closed);
-  const popupInfo = () => (hasPopup() && popupMeta ? { ...popupMeta } : null);
-  function closePopup() {
-    if (!hasPopup()) { popupWin = null; popupMeta = null; return false; }
+  const hasLivePopup = () => !!(popupWin && !popupWin.closed);
+  const hasPopup = hasLivePopup;
+  const popupInfo = () => (hasLivePopup() && popupMeta ? { ...popupMeta } : null);
+  function closePopup(opts = {}) {
+    if (!hasLivePopup()) {
+      popupWin = null;
+      popupMeta = null;
+      if (!opts.quiet && TA.ui && TA.ui.toast) {
+        const last = lastPopupInfo();
+        TA.ui.toast(
+          last
+            ? `Không còn liên kết tới cửa sổ ${last.name} (có thể đã tải lại trang). Bạn có thể tự đóng cửa sổ kia.`
+            : 'Hiện không có cửa sổ từ điển nhỏ nào đang mở.',
+          { type: 'info' },
+        );
+      }
+      return false;
+    }
     try { popupWin.close(); } catch { /* bỏ qua */ }
     popupWin = null;
     popupMeta = null;
+    clearLastPopup();
     return true;
   }
 
@@ -379,10 +444,14 @@
     try { w = window.open(url, DICT_WIN_NAME, popupFeaturesFor()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site, word, name: EXT_SITES[site].name };
+      popupMeta = { site, word, name: EXT_SITES[site].name, kind: 'dict', at: nextPopupAt() };
+      saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
+    popupWin = null;
+    popupMeta = null;
+    saveLastPopup({ site, word, name: EXT_SITES[site].name, kind: 'dict', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới (${EXT_SITES[site].name}).`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
@@ -424,10 +493,14 @@
     try { w = window.open(url, WIN_NAME, popupFeatures()); } catch { w = null; }
     if (w && !w.closed) {
       popupWin = w;
-      popupMeta = { site: settings().site, word, name: SITES[settings().site].name };
+      popupMeta = { site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: nextPopupAt() };
+      saveLastPopup(popupMeta);
       try { w.focus(); } catch { /* bỏ qua */ }
       return true;
     }
+    popupWin = null;
+    popupMeta = null;
+    saveLastPopup({ site: settings().site, word, name: SITES[settings().site].name, kind: 'dict', at: nextPopupAt() });
     openTab(url);
     TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới. Cho phép cửa sổ bật lên cho trang này để dùng cửa sổ nhỏ.`, {
       type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
@@ -901,7 +974,7 @@
   /** Đưa giao diện về đúng cài đặt và trạng thái: nút nổi chỉ khi bật và không phải thi thật; thi thật thì đóng ô tra, biểu tượng. */
   function sync() {
     const lock = locked();
-    if (lock) { closeBox({ restore: false }); closePopup(); hideSel(); }
+    if (lock) { closeBox({ restore: false }); closePopup({ quiet: true }); hideSel(); }
     if (settings().fab && !lock) ensureFab(); else removeFab();
     if (!settings().selection) hideSel();
   }
@@ -951,7 +1024,7 @@
     SITES, EXT_SITES, NEWS_SITES, DICT_SITE_KEYS, NEWS_SITE_KEYS, WIN_NAME, DICT_WIN_NAME, POPUP, SIDE_POPUP,
     clean, urlFor, urlForSite, newsUrlFor, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures, popupFeaturesFor,
     settings, preferredSite, setPreferredSite, preferredNewsSite, setPreferredNewsSite, locked, loadPos, savePos, recent: readRecent,
-    open, openSite, openNews, openPreferred, hasPopup, popupInfo, closePopup, openBox, closeBox, isOpen, sync, pickWord, button, row,
+    open, openSite, openNews, openPreferred, hasPopup, hasLivePopup, popupInfo, lastPopupInfo, closePopup, openBox, closeBox, isOpen, sync, pickWord, button, row,
     ui: () => ui,
   };
 })(window.TA);

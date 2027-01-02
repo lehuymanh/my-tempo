@@ -1288,11 +1288,103 @@ test('Mã mw.js không gọi mạng nền, không nhúng iframe, chỉ các gố
   assert.match(code, /const url = urlFor\(word, settings\(\)\.site\)/);
   assert.match(code, /const url = urlForSite\(site, word\)/);
   assert.match(code, /const url = newsUrlFor\(key, word\)/);
-  // Mọi chỗ đọc, ghi localStorage đều bọc try/catch
-  for (const m of code.matchAll(/localStorage\.\w+\(/g)) {
-    const before = code.slice(Math.max(0, m.index - 220), m.index);
-    assert.match(before, /try \{[^}]*$/, `localStorage không bọc try/catch gần: ${before.slice(-60)}`);
+  // Mọi chỗ đọc, ghi localStorage và sessionStorage đều bọc try/catch
+  for (const m of code.matchAll(/(?:localStorage|sessionStorage)\.\w+\(/g)) {
+    const before = code.slice(Math.max(0, m.index - 320), m.index);
+    assert.match(before, /try \{[^}]*$/, `storage không bọc try/catch gần: ${before.slice(-80)}`);
   }
-  // Không lưu dữ liệu học vào localStorage: chỉ các khoá tiện ích từng máy
-  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:dict-site', 'nhip-toeic:mw-pos', 'nhip-toeic:mw-recent', 'nhip-toeic:news-site']);
+  // Không lưu dữ liệu học vào localStorage/sessionStorage: chỉ các khoá tiện ích từng máy
+  assert.deepEqual([...code.matchAll(/'(nhip-toeic:[\w-]+)'/g)].map((m) => m[1]).sort(), ['nhip-toeic:dict-site', 'nhip-toeic:mw-popup', 'nhip-toeic:mw-pos', 'nhip-toeic:mw-recent', 'nhip-toeic:news-site']);
+});
+
+test('hasLivePopup, lastPopupInfo (sessionStorage), và closePopup() khi mất handle sau tải lại trang', () => {
+  const ss = fakeStorage();
+  const makeEnv = () => {
+    const doc = new FakeTarget();
+    doc.nodeType = 9;
+    doc.body = new FakeEl('body', doc);
+    doc.body.isConnected = true;
+    doc.body.parentNode = doc;
+    doc.activeElement = doc.body;
+    doc.createElement = (tag) => new FakeEl(tag, doc);
+    doc.getElementById = (id) => doc.body.querySelectorAll(`#${id}`)[0] || null;
+    doc.querySelector = (sel) => doc.body.querySelector(sel);
+    const ls = fakeStorage();
+    const timers = fakeTimers();
+    const win = new FakeTarget();
+    const env = { opened: [], popups: [] };
+    Object.assign(win, {
+      innerWidth: 1280, innerHeight: 800, outerWidth: 1300, screenX: 0, screenY: 0, TA_CONTENT: null,
+      open(...args) {
+        env.opened.push(args);
+        const w = { closed: false, focused: 0, focus() { this.focused += 1; }, close() { this.closed = true; } };
+        env.popups.push(w);
+        return w;
+      },
+      matchMedia: () => ({ matches: false }),
+      getSelection: () => null,
+    });
+    const ctx = vm.createContext({
+      window: win, document: doc, localStorage: ls, sessionStorage: ss, console, Intl, Date, Math, JSON, URL, URLSearchParams, Blob: class {},
+      setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, setInterval() {}, clearInterval() {},
+      location: { hash: '', protocol: 'file:' },
+    });
+    for (const f of [...CORE, ...DOMAIN, ...UI, 'js/features/mw.js']) vm.runInContext(read(f), ctx, { filename: f });
+    const TA = win.TA;
+    const state = TA.store.defaults();
+    TA.store.get = () => state;
+    TA.store.update = (fn) => fn(state);
+    TA.router = { current: null };
+    const toasts = [];
+    TA.ui = { toast: (message, opts) => toasts.push({ message, opts }), announce() {} };
+    return { TA, env, toasts };
+  };
+
+  // Mở popup ở phiên 1
+  const s1 = makeEnv();
+  assert.equal(s1.TA.mw.hasLivePopup(), false);
+  assert.equal(s1.TA.mw.lastPopupInfo(), null);
+  assert.equal(s1.TA.mw.openSite('cambridge', 'agenda'), true);
+  assert.equal(s1.TA.mw.hasLivePopup(), true);
+  assert.equal(s1.TA.mw.lastPopupInfo().site, 'cambridge');
+  assert.equal(s1.TA.mw.lastPopupInfo().word, 'agenda');
+  assert.equal(s1.TA.mw.lastPopupInfo().kind, 'dict');
+  assert.ok(s1.TA.mw.lastPopupInfo().at > 0);
+
+  // Giả lập F5: vm mới, mất handle popupWin nhưng vẫn còn sessionStorage
+  const s2 = makeEnv();
+  assert.equal(s2.TA.mw.hasLivePopup(), false);
+  assert.equal(s2.TA.mw.hasPopup(), false);
+  assert.equal(s2.TA.mw.popupInfo(), null);
+  const last = s2.TA.mw.lastPopupInfo();
+  assert.equal(last.site, 'cambridge');
+  assert.equal(last.word, 'agenda');
+  assert.equal(last.name, 'Cambridge Anh–Việt');
+
+  // closePopup() khi mất handle → trả false và báo toast trung thực tiếng Việt
+  assert.equal(s2.TA.mw.closePopup(), false);
+  assert.equal(s2.toasts.length, 1);
+  assert.match(s2.toasts[0].message, /Không còn liên kết tới cửa sổ Cambridge Anh–Việt/);
+
+  // quiet: true không hiện toast (dùng khi khoá Thi thật)
+  s2.toasts.length = 0;
+  assert.equal(s2.TA.mw.closePopup({ quiet: true }), false);
+  assert.equal(s2.toasts.length, 0);
+
+  // Dữ liệu hỏng/giả mạo trong sessionStorage bị lọc sạch
+  ss.setItem('nhip-toeic:mw-popup', JSON.stringify({ site: 'cambridge', word: 'budget', name: '<script>x</script>', kind: 'dict', at: 123 }));
+  assert.equal(s2.TA.mw.lastPopupInfo().name, 'Cambridge Anh–Việt');
+  ss.setItem('nhip-toeic:mw-popup', JSON.stringify({ site: 'evil-site', word: 'https://evil.com', kind: 'dict', at: 123 }));
+  assert.equal(s2.TA.mw.lastPopupInfo(), null);
+
+  // Đóng popup thật khi còn handle → xoá luôn sessionStorage
+  assert.equal(s1.TA.mw.closePopup(), true);
+  assert.equal(s1.env.popups[0].closed, true);
+  assert.equal(s1.TA.mw.hasLivePopup(), false);
+  assert.equal(ss.getItem('nhip-toeic:mw-popup'), null);
+
+  // Không có cửa sổ nào từng mở → toast báo trung thực
+  s2.toasts.length = 0;
+  assert.equal(s2.TA.mw.closePopup(), false);
+  assert.match(s2.toasts[0].message, /Hiện không có cửa sổ từ điển nhỏ nào đang mở/);
 });

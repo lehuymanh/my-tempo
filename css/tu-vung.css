@@ -329,7 +329,29 @@ button.ra-1t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .lk-ext-row .btn, .lk-paste-row .btn { min-height: 32px; }
 .lk-site-select { flex: 1 1 140px; min-width: 120px; min-height: 32px; }
 .lk-copy-close { margin-left: auto; }
+.lk-reopen { flex: none; }
 .lk-src-chip { font-size: var(--fs-xs); }
+.lk-draft-badge { font-size: var(--fs-xs); margin-left: auto; }
+.lk-return-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--ink);
+  animation: lk-banner-in var(--dur-2) var(--ease-out);
+}
+@keyframes lk-banner-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.lk-return-banner__text { margin: 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--ink); }
+.lk-return-banner__text strong { color: var(--accent-text); font-weight: 600; }
+.lk-return-banner__acts { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; }
+.lk-return-banner__acts .btn { min-height: 32px; min-width: 24px; }
+:root[data-motion="off"] .lk-return-banner { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lk-return-banner { animation: none; } }
 .lk-paste-box { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 
 .lk-draft-details { border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
@@ -361,5 +383,5 @@ button.ra-1t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .lk-reader__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .lk-mark { background: var(--accent-soft); color: var(--accent-text); padding: 0 2px; border-radius: var(--r-xs); }
 @media (pointer: coarse) {
-  .lk-ext-row .btn, .lk-paste-row .btn, .lk-reader__item { min-height: 44px; }
+  .lk-ext-row .btn, .lk-paste-row .btn, .lk-return-banner__acts .btn, .lk-reader__item { min-height: 44px; }
 }
